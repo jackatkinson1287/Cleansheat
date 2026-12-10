@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CleanSheet — Instant CSV Cleaner for Shopify & QuickBooks</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: #f8fafc; color: #0f172a; line-height: 1.6; }
+    .nav { background: #ffffff; border-bottom: 1px solid #e2e8f0; padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; }
+    .logo { font-weight: 800; font-size: 18px; color: #0f172a; }
+    .logo span { color: #2563eb; }
+    .badge { font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: #e2e8f0; color: #334155; }
+    .badge.pro { background: #dcfce7; color: #166534; }
+    .container { max-width: 780px; margin: 0 auto; padding: 36px 20px; }
+    .hero { text-align: center; margin-bottom: 28px; }
+    .hero h1 { font-size: 32px; font-weight: 800; margin-bottom: 10px; }
+    .hero p { font-size: 16px; color: #475569; max-width: 600px; margin: 0 auto; }
+    .app-card { background: #ffffff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 24px; box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04); }
+    .label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; color: #334155; }
+    select { width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; background: #ffffff; font-size: 14px; margin-bottom: 14px; }
+    .options { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 18px; font-size: 13px; color: #334155; }
+    .options label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+    .drop-zone { border: 2px dashed #94a3b8; border-radius: 10px; background: #f8fafc; padding: 32px 16px; text-align: center; cursor: pointer; transition: 0.15s; margin-bottom: 14px; }
+    .drop-zone:hover, .drop-zone.dragover { border-color: #2563eb; background: #eff6ff; }
+    .drop-zone p { font-size: 15px; color: #1e293b; }
+    .file-name { display: block; margin-top: 6px; font-size: 13px; color: #64748b; }
+    .stats { background: #eff6ff; border-left: 4px solid #2563eb; padding: 12px 14px; font-size: 13px; color: #1e293b; margin-bottom: 14px; border-radius: 6px; }
+    .btn { width: 100%; padding: 12px 16px; border: none; border-radius: 8px; font-size: 15px; font-weight: 600; cursor: pointer; }
+    .btn.primary { background: #2563eb; color: #ffffff; }
+    .btn.primary:disabled { background: #94a3b8; cursor: not-allowed; }
+    .btn.upgrade { margin-top: 10px; background: #0f172a; color: #ffffff; text-decoration: none; display: block; text-align: center; }
+    .hidden { display: none; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-top: 32px; }
+    .card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 20px; }
+    .card h3 { font-size: 16px; margin-bottom: 6px; }
+    .card p { font-size: 14px; color: #475569; }
+    .privacy { margin-top: 32px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 24px; font-size: 13px; color: #475569; }
+    .privacy h2 { font-size: 18px; color: #0f172a; margin-bottom: 10px; }
+    .privacy p { margin-bottom: 8px; }
+    .license-bar { margin-top: 12px; text-align: center; font-size: 12px; color: #64748b; }
+    .license-bar a { color: #2563eb; cursor: pointer; text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <nav class="nav">
+    <div class="logo">Clean<span>Sheet</span></div>
+    <span id="planBadge" class="badge">Free: 3 cleans left this month</span>
+  </nav>
+
+  <div class="container">
+    <div class="hero">
+      <h1>Clean &amp; Format Messy Vendor CSVs in Seconds</h1>
+      <p>Automatically strip broken characters, remove duplicate rows, and map columns for Shopify and QuickBooks—processed 100% locally in your browser.</p>
+    </div>
+
+    <div class="app-card">
+      <label for="presetSelect" class="label">1. Choose Target Format Preset</label>
+      <select id="presetSelect">
+        <option value="general">General Clean (Trim Spaces, Strip BOM, Deduplicate)</option>
+        <option value="shopify">Shopify Product Import (Map Headers &amp; Normalize SKUs)</option>
+        <option value="quickbooks">QuickBooks Bank/Expense CSV (Standardize Dates &amp; Amounts)</option>
+      </select>
+
+      <div class="options">
+        <label><input type="checkbox" id="optTrim" checked /> Trim extra spaces &amp; hidden characters</label>
+        <label><input type="checkbox" id="optDedupe" checked /> Remove exact duplicate rows</label>
+        <label><input type="checkbox" id="optEmpty" checked /> Drop completely blank rows</label>
+      </div>
+
+      <label class="label">2. Upload Your Messy .CSV File</label>
+      <div id="dropZone" class="drop-zone">
+        <p><strong>Drag &amp; drop your .CSV file here</strong> or click to browse</p>
+        <span id="fileName" class="file-name">No file selected</span>
+        <input type="file" id="fileInput" accept=".csv,text/csv" hidden />
+      </div>
+
+      <div id="statsBox" class="stats hidden"></div>
+
+      <button id="cleanBtn" class="btn primary" disabled>Clean &amp; Download CSV</button>
+      <!-- Replace # with your Stripe Payment Link once created -->
+      <a id="upgradeBtn" href="#" target="_blank" class="btn upgrade hidden">Upgrade to Pro ($19/mo) — Unlimited CSV Cleans</a>
+
+      <div class="license-bar">
+        <span id="unlockWrap">Already purchased Pro? <a id="unlockLink">Enter Pro Access Code</a></span>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h3>100% Private &amp; Local</h3>
+        <p>Your supplier catalogs, pricing, and financial exports never leave your browser.</p>
+      </div>
+      <div class="card">
+        <h3>Shopify &amp; QuickBooks Ready</h3>
+        <p>Auto-maps messy vendor columns into clean, import-ready headers in one click.</p>
+      </div>
+      <div class="card">
+        <h3>Simple Pricing</h3>
+        <p>Clean up to 3 CSV files per month free, or unlock unlimited cleaning for $19/month.</p>
+      </div>
+    </div>
+
+    <section class="privacy">
+      <h2>Privacy Policy &amp; Terms</h2>
+      <p><strong>Local-Only Processing:</strong> CleanSheet processes all CSV files strictly inside your browser's local memory. File contents are never uploaded to or stored on external servers.</p>
+      <p><strong>Billing:</strong> Optional Pro subscriptions ($19/month) are processed securely via Stripe. You may cancel anytime via your Stripe customer portal link.</p>
+    </section>
+  </div>
+
+  <script>
+    const FREE_MONTHLY_LIMIT = 3;
+    // Set your own secret unlock code here and include it in your Stripe confirmation message:
+    const PRO_ACCESS_CODE = 'CLEANSHEET-PRO-2026';
+    let rawCsvText = '';
+    let uploadedFileName = 'cleaned.csv';
+
+    const dropZone = document.getElementById('dropZone');
+    const fileInput = document.getElementById('fileInput');
+    const fileNameEl = document.getElementById('fileName');
+    const cleanBtn = document.getElementById('cleanBtn');
+    const upgradeBtn = document.getElementById('upgradeBtn');
+    const statsBox = document.getElementById('statsBox');
+    const planBadge = document.getElementById('planBadge');
+    const unlockLink = document.getElementById('unlockLink');
+    const unlockWrap = document.getElementById('unlockWrap');
+
+    function getUsageState() {
+      const currentMonth = new Date().toISOString().slice(0, 7);
+      const savedMonth = localStorage.getItem('cs_month');
+      let count = parseInt(localStorage.getItem('cs_count') || '0', 10);
+      const isPro = localStorage.getItem('cs_pro') === 'true';
+
+      if (savedMonth !== currentMonth) {
+        count = 0;
+        localStorage.setItem('cs_month', currentMonth);
+        localStorage.setItem('cs_count', '0');
+      }
+      return { count, isPro };
+    }
+
+    function updateQuotaUI() {
+      const { count, isPro } = getUsageState();
+      if (isPro) {
+        planBadge.textContent = 'Pro Unlimited Active';
+        planBadge.className = 'badge pro';
+        upgradeBtn.classList.add('hidden');
+        unlockWrap.classList.add('hidden');
+      } else {
+        const remaining = Math.max(0, FREE_MONTHLY_LIMIT - count);
+        planBadge.textContent = `Free: ${remaining} cleans left this month`;
+        planBadge.className = 'badge';
+        if (remaining === 0) upgradeBtn.classList.remove('hidden');
+      }
+    }
+
+    updateQuotaUI();
+
+    unlockLink.addEventListener('click', () => {
+      const code = prompt('Enter the Pro Access Code from your Stripe receipt:');
+      if (code && code.trim().toUpperCase() === PRO_ACCESS_CODE) {
+        localStorage.setItem('cs_pro', 'true');
+        updateQuotaUI();
+        alert('Pro Unlimited unlocked!');
+      } else if (code !== null) {
+        alert('Invalid code. Please check your Stripe confirmation receipt.');
+      }
+    });
+
+    dropZone.addEventListener('click', () => fileInput.click());
+    dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('dragover');
+      if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+    });
+    fileInput.addEventListener('change', (e) => { if (e.target.files.length) handleFile(e.target.files[0]); });
+
+    function handleFile(file) {
+      uploadedFileName = file.name.replace(/\.csv$/i, '') + '_cleaned.csv';
+      fileNameEl.textContent = `${file.name} (${Math.ceil(file.size / 1024)} KB)`;
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        rawCsvText = event.target.result;
+        cleanBtn.disabled = false;
+        statsBox.classList.add('hidden');
+      };
+      reader.readAsText(file);
+    }
+
+    function parseCSV(text) {
+      const cleanText = text.replace(/^\uFEFF/, '');
+      const rows = [];
+      let row = [], current = '', inQuotes = false;
+      for (let i = 0; i < cleanText.length; i++) {
+        const char = cleanText[i], next = cleanText[i + 1];
+        if (inQuotes) {
+          if (char === '"' && next === '"') { current += '"'; i++; }
+          else if (char === '"') { inQuotes = false; }
+          else { current += char; }
+        } else {
+          if (char === '"') { inQuotes = true; }
+          else if (char === ',') { row.push(current); current = ''; }
+          else if (char === '\r' && next === '\n') { row.push(current); rows.push(row); row = []; current = ''; i++; }
+          else if (char === '\n' || char === '\r') { row.push(current); rows.push(row); row = []; current = ''; }
+          else { current += char; }
+        }
+      }
+      if (current.length > 0 || row.length > 0) { row.push(current); rows.push(row); }
+      return rows;
+    }
+
+    function serializeCSV(rows) {
+      return rows.map(row => row.map(cell => {
+        const str = String(cell ?? '');
+        return /[",\r\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
+      }).join(',')).join('\r\n');
+    }
+
+    function normalizeHeaders(headers, preset) {
+      const shopifyMap = {
+        'product title': 'Title', 'name': 'Title', 'item name': 'Title',
+        'sku': 'Variant SKU', 'item sku': 'Variant SKU',
+        'price': 'Variant Price', 'cost': 'Cost per item',
+        'qty': 'Variant Inventory Qty', 'quantity': 'Variant Inventory Qty',
+        'description': 'Body (HTML)'
+      };
+      const qbMap = {
+        'transaction date': 'Date', 'posting date': 'Date',
+        'memo': 'Description', 'details': 'Description', 'payee': 'Description',
+        'total': 'Amount', 'value': 'Amount'
+      };
+      return headers.map(h => {
+        const trimmed = h.trim(), key = trimmed.toLowerCase();
+        if (preset === 'shopify' && shopifyMap[key]) return shopifyMap[key];
+        if (preset === 'quickbooks' && qbMap[key]) return qbMap[key];
+        return trimmed;
+      });
+    }
+
+    function cleanCellValue(val, colName, preset, trimEnabled) {
+      let out = String(val ?? '').replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '');
+      if (trimEnabled) out = out.replace(/\s+/g, ' ').trim();
+      if (preset === 'shopify' && colName === 'Variant SKU') out = out.toUpperCase().replace(/\s+/g, '-');
+      if (preset === 'quickbooks' && colName === 'Amount') out = out.replace(/[$,]/g, '');
+      return out;
+    }
+
+    cleanBtn.addEventListener('click', () => {
+      const { count, isPro } = getUsageState();
+      if (!isPro && count >= FREE_MONTHLY_LIMIT) {
+        statsBox.textContent = 'Free monthly limit reached (3/3). Upgrade to Pro for unlimited files.';
+        statsBox.classList.remove('hidden');
+        upgradeBtn.classList.remove('hidden');
+        return;
+      }
+
+      const preset = document.getElementById('presetSelect').value;
+      const trimEnabled = document.getElementById('optTrim').checked;
+      const dedupeEnabled = document.getElementById('optDedupe').checked;
+      const dropEmptyEnabled = document.getElementById('optEmpty').checked;
+
+      const parsed = parseCSV(rawCsvText);
+      if (!parsed.length) return;
+
+      const originalRowCount = Math.max(0, parsed.length - 1);
+      const headers = normalizeHeaders(parsed[0], preset);
+      const seen = new Set();
+      const cleanedRows = [headers];
+      let removedEmpty = 0, removedDupes = 0;
+
+      for (let i = 1; i < parsed.length; i++) {
+        const rawRow = parsed[i];
+        const cleanRow = headers.map((col, idx) => cleanCellValue(rawRow[idx] ?? '', col, preset, trimEnabled));
+        if (dropEmptyEnabled && cleanRow.every(cell => cell === '')) { removedEmpty++; continue; }
+        const rowKey = JSON.stringify(cleanRow);
+        if (dedupeEnabled) {
+          if (seen.has(rowKey)) { removedDupes++; continue; }
+          seen.add(rowKey);
+        }
+        cleanedRows.push(cleanRow);
+      }
+
+      const outputCsv = serializeCSV(cleanedRows);
+      const blob = new Blob([outputCsv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = uploadedFileName;
+      a.click();
+      URL.revokeObjectURL(url);
+
+      localStorage.setItem('cs_count', String(count + 1));
+      updateQuotaUI();
+
+      statsBox.innerHTML = `<strong>Done!</strong> Exported ${cleanedRows.length - 1} of ${originalRowCount} rows (${removedDupes} duplicates &amp; ${removedEmpty} blank rows removed).`;
+      statsBox.classList.remove('hidden');
+    });
+  </script>
+</body>
+</html>
