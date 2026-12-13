@@ -1,0 +1,3 @@
+Handle,Title,Body (HTML),Vendor,Option1 Name,Option1 Value,Variant SKU,Variant Price,Variant Inventory Qty
+Black Tee,Black Tee,<p>Soft</p>,Acme,Size,S,tee-s,$20.00,3
+black-tee,,,,Size,M,tee-m,20,4
