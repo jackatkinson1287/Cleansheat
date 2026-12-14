@@ -1,0 +1,9 @@
+Description,,Summary Amt.
+Beginning balance as of 11/01/2026,,"5,000.00"
+Total credits,,"1,000.00"
+
+Date,Description,Amount,Running Bal.
+TUE 11/03/2026,Payroll,"1,000.00","6,000.00"
+2026-11-04,Rent,"-2,000.00","4,000.00"
+"Nov 5, 2026",Coffee shop,4.50-,"3,995.50"
+46000,Excel serial date row,10 DR,"3,985.50"
