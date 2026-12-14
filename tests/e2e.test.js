@@ -15,7 +15,7 @@ try { ({ chromium } = require('playwright')); } catch (e) {
 const ROOT = path.join(__dirname, '..');
 const FIX = path.join(__dirname, 'fixtures');
 const SHOTS = process.env.SHOTS_DIR;
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2' };
 
 function serve() {
   return new Promise((resolve) => {
@@ -132,7 +132,35 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
       await p2.goto(base + '?unlock=CLEANSHEET-PRO-2026');
       await p2.waitForFunction(() => document.getElementById('planBadge').textContent.includes('Pro'));
       assert.equal(new URL(p2.url()).search, '', 'code is removed from the address bar');
+      assert.ok(await p2.isVisible('#welcome'), 'welcome dialog shows the access code');
+      assert.equal(await p2.textContent('#welcomeCode'), 'CLEANSHEET-PRO-2026');
+      await p2.click('#welcome button[value=ok]');
+      assert.ok(await p2.isHidden('#welcome'));
       await ctx2.close();
+    });
+
+    await t.test('Excel .xlsx files are read and cleaned', async () => {
+      const ctx5 = await browser.newContext({ acceptDownloads: true });
+      const p5 = await ctx5.newPage();
+      await p5.goto(base);
+      await p5.click('label[for=p-shopify]');
+      await p5.setInputFiles('#fileInput', path.join(FIX, 'supplier.xlsx'));
+      await p5.waitForSelector('#result:not(.hidden)');
+      assert.match(await p5.textContent('#notices'), /Price list/);
+      const [dl] = await Promise.all([p5.waitForEvent('download'), p5.click('#downloadBtn')]);
+      assert.equal(dl.suggestedFilename(), 'supplier_cleaned.csv');
+      const lines = fs.readFileSync(await dl.path(), 'utf8').trim().split('\n');
+      assert.equal(lines[0], 'Title,SKU,Price,Inventory quantity,Added');
+      assert.equal(lines[1], 'Black Sunglasses,BS-001,24.99,1200,2026-11-03');
+      assert.equal(lines.length, 4, 'duplicate row removed');
+      await p5.click('label[for=p-quickbooks]');
+      await p5.setInputFiles('#fileInput', path.join(FIX, 'bank.xlsx'));
+      await p5.waitForFunction(() => document.querySelector('#preview th') && document.querySelector('#preview th').textContent === 'Date');
+      assert.equal(await p5.textContent('#preview tbody tr td'), '11/03/2026');
+      await p5.setInputFiles('#fileInput', { name: 'old.xls', mimeType: 'application/vnd.ms-excel', buffer: Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, 0, 0]) });
+      await p5.waitForSelector('.notice.error');
+      assert.match(await p5.textContent('.notice.error'), /\.xls/);
+      await ctx5.close();
     });
 
     await t.test('an Excel file gets a helpful message', async () => {
@@ -153,6 +181,73 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
       assert.ok(overflow2 <= 0, 'after cleaning, page is ' + overflow2 + 'px too wide');
       if (SHOTS) await p3.screenshot({ path: path.join(SHOTS, 'mobile-full.png'), fullPage: true });
       await ctx3.close();
+    });
+
+    await t.test('every button and link works', async () => {
+      const ctx4 = await browser.newContext({ viewport: { width: 1360, height: 900 } });
+      const p4 = await ctx4.newPage();
+      const errs = [];
+      p4.on('pageerror', (e) => errs.push(e.message));
+      p4.on('requestfailed', (r) => { if (r.url().startsWith(base)) errs.push('failed: ' + r.url()); });
+      p4.on('response', (r) => { if (r.url().startsWith(base) && r.status() >= 400) errs.push(r.status() + ' ' + r.url()); });
+      await p4.goto(base);
+      await p4.evaluate(() => document.fonts.ready);
+      assert.ok(await p4.evaluate(() => document.fonts.check('600 16px Inter')), 'Inter font loaded');
+
+      // Every in-page link points at a section that exists.
+      const anchors = await p4.$$eval('a[href^="#"]', (as) => as.map((a) => a.getAttribute('href')).filter((h) => h.length > 1));
+      for (const h of new Set(anchors)) assert.ok(await p4.$(h), 'missing target ' + h);
+
+      // Nav links scroll to their section.
+      for (const h of ['#features', '#how', '#pricing', '#faq']) {
+        await p4.click(`.nav-links a[href="${h}"]`);
+        await p4.waitForFunction((sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return r.top >= -2 && r.top < 160; }, h);
+      }
+      // Hero buttons.
+      await p4.click('.hero-ctas a[href="#tool"]');
+      await p4.waitForFunction(() => { const r = document.getElementById('tool').getBoundingClientRect(); return r.top >= -2 && r.top < 160; });
+      await p4.click('.hero-ctas a[href="#pricing"]').catch(async () => { await p4.evaluate(() => scrollTo(0, 0)); await p4.click('.hero-ctas a[href="#pricing"]'); });
+      await p4.waitForFunction(() => { const r = document.getElementById('pricing').getBoundingClientRect(); return r.top >= -2 && r.top < 160; });
+
+      // Preset tabs switch the help text and options.
+      await p4.click('label[for=p-quickbooks]');
+      assert.ok(await p4.isVisible('#qbOptions'));
+      await p4.click('label[for=p-general]');
+      assert.ok(await p4.isHidden('#qbOptions'));
+      await p4.click('label[for=p-shopify]');
+
+      // "Try a sample" buttons in the feature tiles load the right sample and scroll to the tool.
+      await p4.click('.js-try[data-preset="quickbooks"]');
+      await p4.waitForSelector('#result:not(.hidden)');
+      assert.ok(await p4.isChecked('#p-quickbooks'));
+      assert.equal(await p4.textContent('#preview th'), 'Date');
+      await p4.click('.js-try[data-preset="shopify"]');
+      await p4.waitForFunction(() => document.querySelector('#preview th').textContent === 'Title');
+
+      // Drop zone opens the file picker.
+      const [chooser] = await Promise.all([p4.waitForEvent('filechooser'), p4.click('#dropZone')]);
+      assert.ok(chooser);
+
+      // FAQ items open and close.
+      const first = p4.locator('.faq details').first();
+      await first.locator('summary').click();
+      assert.equal(await first.getAttribute('open'), '');
+      await first.locator('summary').click();
+      assert.equal(await first.getAttribute('open'), null);
+
+      // Access code form toggles.
+      await p4.click('#unlockToggle');
+      assert.ok(await p4.isVisible('#unlockForm'));
+
+      // Checkout buttons open Stripe in a new tab (not followed, so no real checkout).
+      const targets = await p4.$$eval('.js-checkout', (as) => as.map((a) => [a.href, a.target]));
+      targets.forEach(([href]) => assert.equal(href, 'https://buy.stripe.com/28E14odT7dGCbNk5i7fnO01'));
+
+      // Every visible button has a readable size.
+      const small = await p4.$$eval('.btn', (bs) => bs.filter((b) => b.offsetParent && b.getBoundingClientRect().height < 36).map((b) => b.textContent.trim()));
+      assert.deepEqual(small, []);
+      assert.deepEqual(errs, []);
+      await ctx4.close();
     });
 
     await t.test('privacy: no request ever leaves the site, and no page errors', async () => {

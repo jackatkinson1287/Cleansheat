@@ -6,10 +6,23 @@
   <title>CleanSheet — Fix messy CSVs for Shopify &amp; QuickBooks, privately in your browser</title>
   <meta name="description" content="Clean supplier price lists for Shopify product import and bank exports for QuickBooks Online. Fix headers, dates, amounts, duplicates and broken characters in seconds. Files never leave your browser. 3 free files a month." />
   <meta property="og:title" content="CleanSheet — Fix messy CSVs for Shopify & QuickBooks" />
-  <meta property="og:description" content="Turn messy supplier and bank CSVs into import-ready files in seconds. 100% in your browser." />
+  <meta property="og:description" content="Turn messy supplier and bank files into import-ready CSVs in seconds. Free to try, no sign-up, 100% in your browser." />
   <meta property="og:type" content="website" />
-  <meta name="theme-color" content="#2453e6" />
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232453e6'/%3E%3Cpath d='M9 16.5l4.5 4.5L23 11.5' stroke='white' stroke-width='3.2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <meta property="og:url" content="https://cleansheet.cleansheet.workers.dev/" />
+  <meta property="og:site_name" content="CleanSheet" />
+  <meta property="og:image" content="https://cleansheet.cleansheet.workers.dev/assets/og.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="CleanSheet turns a messy supplier CSV into an import-ready file" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="CleanSheet: fix messy CSVs for Shopify &amp; QuickBooks" />
+  <meta name="twitter:description" content="Turn messy supplier and bank files into import-ready CSVs in seconds. Free to try, 100% in your browser." />
+  <meta name="twitter:image" content="https://cleansheet.cleansheet.workers.dev/assets/og.png" />
+  <link rel="canonical" href="https://cleansheet.cleansheet.workers.dev/" />
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
+  <meta name="theme-color" content="#05070f" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%237c6cff'/%3E%3Cpath d='M9 16.5l4.5 4.5L23 11.5' stroke='white' stroke-width='3.2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="preload" href="/assets/fonts/inter-var.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="/assets/styles.css" />
   <script type="application/ld+json">
   {"@context":"https://schema.org","@type":"SoftwareApplication","name":"CleanSheet","applicationCategory":"BusinessApplication","operatingSystem":"Web browser",
@@ -19,218 +32,221 @@
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-    <symbol id="i-check" viewBox="0 0 20 20"><circle cx="10" cy="10" r="10" fill="#e8f7ef"/><path d="M6 10.3l2.6 2.6L14 7.5" stroke="#0f7a4a" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c9cff"/><stop offset=".5" stop-color="#a78bfa"/><stop offset="1" stop-color="#22d3ee"/></linearGradient></defs>
+    <symbol id="i-check" viewBox="0 0 20 20"><circle cx="10" cy="10" r="10" fill="rgba(52,211,153,.16)"/><path d="M6 10.3l2.6 2.6L14 7.5" stroke="#34d399" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-lock" viewBox="0 0 20 20"><rect x="4" y="9" width="12" height="8" rx="2" fill="currentColor"/><path d="M7 9V6.5a3 3 0 016 0V9" stroke="currentColor" stroke-width="2" fill="none"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 20 20"><path d="M4 10h11M10.5 5.5L15 10l-4.5 4.5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-play" viewBox="0 0 20 20"><path d="M7 5.5v9l7.5-4.5z" fill="currentColor"/></symbol>
+    <symbol id="i-text" viewBox="0 0 24 24"><path d="M4 7V5h16v2M9 19h6M12 5v14" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2.5" stroke="currentColor" stroke-width="2" fill="none"/><path d="M16 8V6a2 2 0 00-2-2H6a2 2 0 00-2 2v8a2 2 0 002 2h2" stroke="currentColor" stroke-width="2" fill="none"/><path d="M11.5 14h5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7.5 3v5.5c0 4.6-3.2 8.3-7.5 9.5-4.3-1.2-7.5-4.9-7.5-9.5V6z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"/><path d="M8.8 12.2l2.2 2.2 4.3-4.4" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="logo" viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="url(#g1)"/><path d="M9 16.5l4.5 4.5L23 11.5" stroke="#fff" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   </svg>
+
+  <div class="bg-glow" aria-hidden="true"></div>
 
   <nav class="nav" aria-label="Main">
     <div class="wrap">
-      <a class="logo" href="/" aria-label="CleanSheet home">
-        <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#2453e6"/><path d="M9 16.5l4.5 4.5L23 11.5" stroke="#fff" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        <b>Clean<span>Sheet</span></b>
-      </a>
+      <a class="logo" href="/" aria-label="CleanSheet home"><svg width="28" height="28"><use href="#logo"/></svg><b>Clean<span>Sheet</span></b></a>
       <div class="nav-links">
+        <a href="#features">Features</a>
         <a href="#how">How it works</a>
-        <a href="#shopify">Shopify</a>
-        <a href="#quickbooks">QuickBooks</a>
         <a href="#pricing">Pricing</a>
         <a href="#faq">FAQ</a>
       </div>
       <span id="planBadge" class="badge">Free: 3 files left this month</span>
-      <a class="btn btn-dark btn-sm go-pro js-checkout" href="#pricing">Go Pro — $10/mo</a>
+      <a class="btn btn-white btn-sm go-pro js-checkout" href="#pricing">Go Pro · $10/mo</a>
     </div>
   </nav>
 
   <header class="hero">
+    <div class="wrap hero-copy">
+      <span class="eyebrow"><i></i>Built for Shopify sellers &amp; QuickBooks bookkeepers</span>
+      <h1>Messy CSV in.<br><em>Import-ready</em> file out.</h1>
+      <p class="lede">Drop in the supplier price list or bank export that Shopify or QuickBooks keeps rejecting. CleanSheet fixes the headers, dates, prices, duplicates and garbled text, and hands back a file that imports first time.</p>
+      <div class="hero-ctas">
+        <a class="btn btn-primary btn-lg" href="#tool">Clean a file free<svg class="btn-ic" width="18" height="18" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+        <a class="btn btn-secondary btn-lg" href="#pricing">See pricing</a>
+      </div>
+      <ul class="trust">
+        <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>No sign-up</li>
+        <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>Files never leave your browser</li>
+        <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>Works with CSV and Excel</li>
+        <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>3 free files every month</li>
+      </ul>
+    </div>
+
     <div class="wrap">
-      <div>
-        <span class="eyebrow">For Shopify sellers &amp; QuickBooks bookkeepers</span>
-        <h1>Messy CSV in. <em>Import-ready</em> file out.</h1>
-        <p class="lede">CleanSheet fixes the supplier price lists and bank exports that Shopify and QuickBooks reject: wrong headers, mixed date formats, “$1,234.00” prices, duplicate rows and garbled characters.</p>
-        <ul class="checks">
-          <li><svg width="18" height="18"><use href="#i-check"/></svg>Maps your columns to the exact headers Shopify and QuickBooks expect</li>
-          <li><svg width="18" height="18"><use href="#i-check"/></svg>Preview every change before you download</li>
-          <li><svg width="18" height="18"><use href="#i-check"/></svg>Your file never leaves your computer. No upload, no account</li>
-        </ul>
-        <p class="hero-note">Free for 3 files a month. Pro is $10/month for unlimited files.</p>
-      </div>
-
-      <div class="tool" id="tool">
-        <div class="tool-head">
-          <h2>Clean a CSV</h2>
-          <span class="lock"><svg width="14" height="14"><use href="#i-lock"/></svg>Runs only in your browser</span>
+      <div class="app" id="tool">
+        <div class="app-bar">
+          <span class="dots"><i></i><i></i><i></i></span>
+          <span class="app-title">CleanSheet</span>
+          <span class="lock"><svg width="13" height="13"><use href="#i-lock"/></svg>Runs only in your browser</span>
         </div>
+        <div class="app-body">
+          <div class="app-left">
+            <span class="step-label" id="presetLabel">1 · Where is this file going?</span>
+            <div class="segmented" role="radiogroup" aria-labelledby="presetLabel">
+              <input type="radio" name="preset" id="p-shopify" value="shopify" checked />
+              <label for="p-shopify">Shopify<small>Product import</small></label>
+              <input type="radio" name="preset" id="p-quickbooks" value="quickbooks" />
+              <label for="p-quickbooks">QuickBooks<small>Bank transactions</small></label>
+              <input type="radio" name="preset" id="p-general" value="general" />
+              <label for="p-general">Anything else<small>General clean</small></label>
+            </div>
+            <p class="preset-help" id="presetHelp"></p>
 
-        <span class="step-label" id="presetLabel">1. Where is this file going?</span>
-        <div class="segmented" role="radiogroup" aria-labelledby="presetLabel">
-          <input type="radio" name="preset" id="p-shopify" value="shopify" checked />
-          <label for="p-shopify">Shopify<small>Product import</small></label>
-          <input type="radio" name="preset" id="p-quickbooks" value="quickbooks" />
-          <label for="p-quickbooks">QuickBooks<small>Bank transactions</small></label>
-          <input type="radio" name="preset" id="p-general" value="general" />
-          <label for="p-general">Anything else<small>General clean</small></label>
-        </div>
-        <p class="preset-help" id="presetHelp"></p>
+            <div class="qb-options hidden" id="qbOptions">
+              <label>Date format in QuickBooks
+                <select id="dateFormat">
+                  <option value="MDY">MM/DD/YYYY (US)</option>
+                  <option value="DMY">DD/MM/YYYY (UK, AU, CA)</option>
+                </select>
+              </label>
+              <label>Columns
+                <select id="qbLayout">
+                  <option value="3">Date, Description, Amount</option>
+                  <option value="4">Date, Description, Credit, Debit</option>
+                </select>
+              </label>
+            </div>
 
-        <div class="qb-options hidden" id="qbOptions">
-          <label>Date format in QuickBooks
-            <select id="dateFormat">
-              <option value="MDY">MM/DD/YYYY (US)</option>
-              <option value="DMY">DD/MM/YYYY (UK, AU, CA)</option>
-            </select>
-          </label>
-          <label>Columns
-            <select id="qbLayout">
-              <option value="3">Date, Description, Amount</option>
-              <option value="4">Date, Description, Credit, Debit</option>
-            </select>
-          </label>
-        </div>
+            <div class="options">
+              <label><input type="checkbox" id="optTrim" checked /> Fix spaces &amp; broken characters</label>
+              <label><input type="checkbox" id="optDedupe" checked /> Remove duplicate rows</label>
+              <label><input type="checkbox" id="optEmpty" checked /> Drop blank rows</label>
+              <label class="hidden" id="qbOnlyWrap"><input type="checkbox" id="optQbOnly" checked /> Keep only QuickBooks columns</label>
+            </div>
 
-        <div class="options">
-          <label><input type="checkbox" id="optTrim" checked /> Fix spaces &amp; broken characters</label>
-          <label><input type="checkbox" id="optDedupe" checked /> Remove duplicate rows</label>
-          <label><input type="checkbox" id="optEmpty" checked /> Drop blank rows</label>
-          <label class="hidden" id="qbOnlyWrap"><input type="checkbox" id="optQbOnly" checked /> Keep only QuickBooks columns</label>
-        </div>
+            <span class="step-label">2 · Add your file</span>
+            <div id="dropZone" class="drop" role="button" tabindex="0" aria-describedby="dropSub">
+              <svg class="drop-ic" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="url(#g1)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/></svg>
+              <div class="drop-title">Drop a CSV or Excel file, or click to browse</div>
+              <div class="drop-sub" id="dropSub">Works with .csv, .xlsx, and semicolon or tab-separated files</div>
+              <div id="fileChip" class="file-chip hidden"></div>
+              <input type="file" id="fileInput" accept=".csv,.tsv,.txt,.xlsx,.xlsm,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden />
+            </div>
+            <p class="sample-row">No file handy? <button type="button" class="link-btn" id="sampleBtn">Try a sample file</button></p>
 
-        <span class="step-label">2. Add your file</span>
-        <div id="dropZone" class="drop" role="button" tabindex="0" aria-describedby="dropSub">
-          <div class="drop-title">Drop a .csv file here or click to browse</div>
-          <div class="drop-sub" id="dropSub">Also reads semicolon and tab-separated files</div>
-          <div id="fileChip" class="file-chip hidden"></div>
-          <input type="file" id="fileInput" accept=".csv,.tsv,.txt,text/csv" hidden />
-        </div>
-        <p class="sample-row">No file handy? <button type="button" class="link-btn" id="sampleBtn">Try a sample file</button></p>
-
-        <div id="result" class="result hidden" aria-live="polite">
-          <div class="chips" id="chips"></div>
-          <div id="notices"></div>
-          <div class="mapping" id="mapping"></div>
-          <div class="preview" id="preview"></div>
-          <p class="preview-caption" id="previewCaption"></p>
-          <div class="paywall hidden" id="paywall">
-            <strong>You’ve used your 3 free files this month.</strong>
-            Your cleaned file is ready. Go Pro to download it now and clean unlimited files, or come back next month.
-            <a class="btn btn-primary btn-block js-checkout" href="#pricing" target="_blank" rel="noopener">Unlock unlimited for $10/month</a>
+            <div class="tool-foot" id="unlockWrap">
+              Already Pro? <button type="button" class="link-btn" id="unlockToggle">Enter your access code</button>
+              <form class="unlock-form hidden" id="unlockForm">
+                <label for="unlockInput" class="sr-only">Pro access code</label>
+                <input id="unlockInput" autocomplete="off" placeholder="Access code from your receipt" />
+                <button class="btn btn-primary btn-sm" type="submit">Unlock</button>
+              </form>
+              <div class="unlock-msg" id="unlockMsg" role="status"></div>
+            </div>
           </div>
-          <button id="downloadBtn" class="btn btn-primary btn-block" type="button">Download cleaned CSV</button>
-        </div>
 
-        <div class="tool-foot" id="unlockWrap">
-          Already Pro? <button type="button" class="link-btn" id="unlockToggle">Enter your access code</button>
-          <form class="unlock-form hidden" id="unlockForm">
-            <label for="unlockInput" class="sr-only">Pro access code</label>
-            <input id="unlockInput" autocomplete="off" placeholder="Access code from your receipt" />
-            <button class="btn btn-dark btn-sm" type="submit">Unlock</button>
-          </form>
-          <div class="unlock-msg" id="unlockMsg" role="status"></div>
+          <div class="app-right">
+            <div id="result" class="result hidden" aria-live="polite">
+              <span class="step-label">3 · Check &amp; download</span>
+              <div class="chips" id="chips"></div>
+              <div id="notices"></div>
+              <div class="mapping" id="mapping"></div>
+              <div class="preview" id="preview"></div>
+              <p class="preview-caption" id="previewCaption"></p>
+              <div class="paywall hidden" id="paywall">
+                <strong>You’ve used your 3 free files this month.</strong>
+                Your cleaned file is ready. Go Pro to download it now and clean unlimited files, or come back next month.
+                <a class="btn btn-primary btn-block js-checkout" href="#pricing" target="_blank" rel="noopener">Unlock unlimited for $10/month</a>
+              </div>
+              <button id="downloadBtn" class="btn btn-primary btn-block" type="button">Download cleaned CSV</button>
+            </div>
+            <div class="empty-state" aria-hidden="true">
+              <span class="step-label">3 · Your cleaned file appears here</span>
+              <div class="demo">
+                <div class="demo-panel">
+                  <span class="demo-tag bad">Before</span>
+                  <div class="demo-row head"><span>Product Name</span><span>Item SKU</span><span>Retail Price</span></div>
+                  <div class="demo-row"><span><mark class="bad">··</mark>Black<mark class="bad">··</mark>Sunglasses</span><span>bs 001</span><span><mark class="bad">$1,029.00</mark></span></div>
+                  <div class="demo-row"><span>Caf<mark class="bad">Ã©</mark> Mug</span><span>mug-02</span><span><mark class="bad">12.5</mark></span></div>
+                  <div class="demo-row dupe"><span>Black Sunglasses</span><span>bs 001</span><span>$1,029.00</span></div>
+                </div>
+                <div class="demo-arrow"><span><svg width="14" height="14" aria-hidden="true"><use href="#i-arrow"/></svg>Cleaned in 0.1s</span></div>
+                <div class="demo-panel good">
+                  <span class="demo-tag good">After</span>
+                  <div class="demo-row head"><span>Title</span><span>SKU</span><span>Price</span></div>
+                  <div class="demo-row"><span>Black Sunglasses</span><span><mark class="good">BS-001</mark></span><span><mark class="good">1029.00</mark></span></div>
+                  <div class="demo-row"><span>Caf<mark class="good">é</mark> Mug</span><span><mark class="good">MUG-02</mark></span><span><mark class="good">12.50</mark></span></div>
+                </div>
+              </div>
+              <p class="empty-note">Drop a file or try the sample. You’ll see every change before you download anything.</p>
+            </div>
+          </div>
         </div>
       </div>
+    </div>
+
+    <div class="wrap works-with">
+      <span class="ww-label">Made for files headed to</span>
+      <ul class="ww-list"><li>Shopify</li><li>QuickBooks Online</li><li>Excel</li><li>Google Sheets</li><li>Supplier price lists</li><li>Bank &amp; card exports</li></ul>
     </div>
   </header>
 
-  <div class="works-with">
+  <section id="features">
     <div class="wrap">
-      <span>Built for files headed to</span>
-      <b>Shopify product import</b>
-      <b>QuickBooks Online bank upload</b>
-      <span>from</span>
-      <b>Excel</b><b>Google Sheets</b><b>supplier price lists</b><b>bank &amp; card exports</b>
+      <div class="section-head">
+        <span class="kicker">Features</span>
+        <h2>Every fix you’d otherwise do by hand</h2>
+        <p>The two imports that fail the most, handled properly, plus the cleanup every messy spreadsheet needs.</p>
+      </div>
+      <div class="bento">
+        <article class="tile tile-lg" id="shopify">
+          <span class="tag">Shopify</span>
+          <h3>Supplier price lists, ready for Shopify</h3>
+          <p>Renames 60+ common supplier headers to Shopify’s own: Title, SKU, Price, Compare-at price, Cost per item, Inventory quantity and more. It turns “$1,029.00” into 1029.00 and flags duplicate SKUs and missing titles.</p>
+          <div class="map">
+            <div><code>Product Name</code><span>→</span><code class="ok">Title</code></div>
+            <div><code>Item SKU</code><span>→</span><code class="ok">SKU</code></div>
+            <div><code>Retail Price</code><span>→</span><code class="ok">Price</code></div>
+            <div><code>Qty On Hand</code><span>→</span><code class="ok">Inventory quantity</code></div>
+          </div>
+          <button type="button" class="btn btn-secondary js-try" data-preset="shopify"><svg class="btn-ic" width="16" height="16" aria-hidden="true"><use href="#i-play"/></svg>Try a Shopify sample</button>
+        </article>
+        <article class="tile tile-lg" id="quickbooks">
+          <span class="tag tag-b">QuickBooks</span>
+          <h3>Bank exports, ready for QuickBooks</h3>
+          <p>Reads 10+ date styles and writes one format. It handles (45.00), 45.00-, DR and CR, currency signs and separate debit and credit columns, skips bank summary lines, and outputs either QuickBooks layout.</p>
+          <div class="map">
+            <div><code>TUE 11/03/2026</code><span>→</span><code class="ok">11/03/2026</code></div>
+            <div><code>Nov 5, 2026</code><span>→</span><code class="ok">11/05/2026</code></div>
+            <div><code>(45.00)</code><span>→</span><code class="ok">-45.00</code></div>
+            <div><code>1,250.00 CR</code><span>→</span><code class="ok">1250.00</code></div>
+          </div>
+          <button type="button" class="btn btn-secondary js-try" data-preset="quickbooks"><svg class="btn-ic" width="16" height="16" aria-hidden="true"><use href="#i-play"/></svg>Try a QuickBooks sample</button>
+        </article>
+        <article class="tile">
+          <div class="big-ic"><svg width="24" height="24" aria-hidden="true"><use href="#i-text"/></svg></div>
+          <h3>Repairs garbled text</h3>
+          <p>Fixes Excel’s broken characters, invisible spaces and old Windows encodings.</p>
+        </article>
+        <article class="tile">
+          <div class="big-ic"><svg width="24" height="24" aria-hidden="true"><use href="#i-copy"/></svg></div>
+          <h3>Removes duplicates</h3>
+          <p>Drops repeated and empty rows, and warns about rows with too many columns.</p>
+        </article>
+        <article class="tile">
+          <div class="big-ic"><svg width="24" height="24" aria-hidden="true"><use href="#i-shield"/></svg></div>
+          <h3>Private by design</h3>
+          <p>Cleaning runs in your browser tab. Your file is never uploaded, stored or seen.</p>
+        </article>
+      </div>
     </div>
-  </div>
+  </section>
 
   <section id="how">
     <div class="wrap">
       <div class="section-head">
         <span class="kicker">How it works</span>
         <h2>Three steps, about ten seconds</h2>
-        <p>No sign-up, no install and no waiting on an upload. CleanSheet does the tedious spreadsheet fixes so your import works the first time.</p>
       </div>
-      <div class="steps">
-        <div class="step"><div class="num">1</div><h3>Pick where it’s going</h3><p>Choose Shopify, QuickBooks or a general clean. CleanSheet knows the columns and formats each one needs.</p></div>
-        <div class="step"><div class="num">2</div><h3>Drop in your CSV</h3><p>Your browser reads the file on your own computer. It’s never sent to a server, so supplier costs and bank data stay private.</p></div>
-        <div class="step"><div class="num">3</div><h3>Check and download</h3><p>See which columns were renamed, what was fixed and anything that needs a look, then download the import-ready file.</p></div>
-      </div>
-    </div>
-  </section>
-
-  <section class="soft">
-    <div class="wrap">
-      <div class="section-head">
-        <span class="kicker">Before &amp; after</span>
-        <h2>The fixes you’d otherwise do by hand</h2>
-      </div>
-      <div class="ba">
-        <div class="ba-card before">
-          <header>bank_export.csv <span class="tag">Rejected</span></header>
-<pre>Posting Date,Details,Amount,Balance
-<span class="bad">TUE 11/03/2026</span>,Payroll,<span class="bad">"$1,000.00"</span>,...
-<span class="bad">2026-11-04</span>,Rent,<span class="bad">(2,000.00)</span>,...
-<span class="bad">Nov 5, 2026</span>,Caf<span class="bad">Ã©</span> Nero,<span class="bad">4.50-</span>,...
-<span class="bad">Nov 5, 2026</span>,Caf<span class="bad">Ã©</span> Nero,<span class="bad">4.50-</span>,...</pre>
-        </div>
-        <svg class="ba-arrow" width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
-        <div class="ba-card after">
-          <header>bank_export_cleaned.csv <span class="tag">Ready for QuickBooks</span></header>
-<pre><span class="good">Date,Description,Amount</span>
-<span class="good">11/03/2026</span>,Payroll,<span class="good">1000.00</span>
-<span class="good">11/04/2026</span>,Rent,<span class="good">-2000.00</span>
-<span class="good">11/05/2026</span>,Caf<span class="good">é</span> Nero,<span class="good">-4.50</span>
-<span class="good">(duplicate removed)</span></pre>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section>
-    <div class="wrap">
-      <div class="section-head">
-        <span class="kicker">Use cases</span>
-        <h2>Made for the two imports that fail the most</h2>
-      </div>
-      <div class="uses">
-        <div class="use" id="shopify">
-          <div class="use-icon" style="background:#e9f7ee"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0f7a4a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 7h12l-1 13H7L6 7z"/><path d="M9 7a3 3 0 016 0"/></svg></div>
-          <h3>Supplier price list → Shopify products</h3>
-          <p>Your vendor sends “Product Name, Item SKU, Retail Price, Qty On Hand”. Shopify wants its own headers and plain numbers.</p>
-          <ul>
-            <li><svg width="16" height="16"><use href="#i-check"/></svg>Renames 60+ common supplier headers to Shopify’s: Title, SKU, Price, Compare-at price, Cost per item, Inventory quantity, Vendor and more</li>
-            <li><svg width="16" height="16"><use href="#i-check"/></svg>Turns “$1,029.00” into 1029.00 and “1,200” units into 1200</li>
-            <li><svg width="16" height="16"><use href="#i-check"/></svg>Normalizes SKUs and URL handles, flags duplicate SKUs and missing titles</li>
-            <li><svg width="16" height="16"><use href="#i-check"/></svg>Saves UTF-8 with the line endings Shopify asks for</li>
-          </ul>
-          <button type="button" class="btn btn-ghost js-try" data-preset="shopify">Try a Shopify sample</button>
-        </div>
-        <div class="use" id="quickbooks">
-          <div class="use-icon" style="background:#eef3ff"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2453e6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/></svg></div>
-          <h3>Bank or card export → QuickBooks Online</h3>
-          <p>QuickBooks only takes Date, Description, Amount (or Credit and Debit) with one date format. Most bank exports don’t match.</p>
-          <ul>
-            <li><svg width="16" height="16"><use href="#i-check"/></svg>Reads 10+ date styles, including weekday prefixes, “Nov 5, 2026” and Excel date numbers, and writes one format</li>
-            <li><svg width="16" height="16"><use href="#i-check"/></svg>Handles (45.00), 45.00-, “DR/CR”, currency signs and separate debit and credit columns</li>
-            <li><svg width="16" height="16"><use href="#i-check"/></svg>Skips the summary lines some banks put above the header</li>
-            <li><svg width="16" height="16"><use href="#i-check"/></svg>Outputs the 3-column or 4-column layout QuickBooks accepts</li>
-          </ul>
-          <button type="button" class="btn btn-ghost js-try" data-preset="quickbooks">Try a QuickBooks sample</button>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section class="soft">
-    <div class="wrap privacy-band">
-      <div>
-        <span class="kicker">Private by design</span>
-        <h2>Your numbers stay on your computer</h2>
-        <p>Supplier costs, margins and bank transactions are sensitive. CleanSheet is built so we never see them: all the cleaning runs as code inside your browser tab.</p>
-        <p>You can even load the page, disconnect from the internet and it still works.</p>
-      </div>
-      <div class="privacy-points">
-        <div><b>No upload</b>Files are read with your browser’s built-in file reader and never sent over the network.</div>
-        <div><b>No account</b>There’s nothing to sign up for. Your free-file count is kept in your own browser.</div>
-        <div><b>No tracking of your data</b>We don’t store, log or look at the contents of any file.</div>
-      </div>
+      <ol class="steps">
+        <li><span class="num">1</span><h3>Pick where it’s going</h3><p>Shopify, QuickBooks or a general clean. CleanSheet knows what each one needs.</p></li>
+        <li><span class="num">2</span><h3>Drop in your CSV</h3><p>Your browser reads it on your own computer. Nothing is uploaded.</p></li>
+        <li><span class="num">3</span><h3>Check and download</h3><p>See what was renamed, fixed or flagged, then download the import-ready file.</p></li>
+      </ol>
     </div>
   </section>
 
@@ -238,7 +254,7 @@
     <div class="wrap">
       <div class="section-head">
         <span class="kicker">Pricing</span>
-        <h2>Simple, cheaper than an hour of cleanup</h2>
+        <h2>Cheaper than an hour of cleanup</h2>
         <p>Start free. Upgrade when CleanSheet is saving you time every month.</p>
       </div>
       <div class="pricing">
@@ -247,32 +263,32 @@
           <div class="price">$0</div>
           <p class="sub">For the occasional file</p>
           <ul>
-            <li><svg width="16" height="16"><use href="#i-check"/></svg>3 cleaned files per month</li>
-            <li><svg width="16" height="16"><use href="#i-check"/></svg>Shopify, QuickBooks and general cleaning</li>
-            <li><svg width="16" height="16"><use href="#i-check"/></svg>Unlimited previews</li>
-            <li><svg width="16" height="16"><use href="#i-check"/></svg>100% private, in your browser</li>
+            <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>3 cleaned files per month</li>
+            <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>All three cleaning modes</li>
+            <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>Unlimited previews</li>
+            <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>100% private, in your browser</li>
           </ul>
-          <a class="btn btn-ghost btn-block" href="#tool">Clean a file now</a>
+          <a class="btn btn-secondary btn-block btn-lg" href="#tool">Start free</a>
         </div>
         <div class="plan featured">
-          <span class="ribbon">Unlimited</span>
+          <span class="ribbon">Best value</span>
           <h3>Pro</h3>
           <div class="price">$10<small> /month</small></div>
-          <p class="sub">For sellers and bookkeepers who import every week</p>
+          <p class="sub">For weekly importers</p>
           <ul>
-            <li><svg width="16" height="16"><use href="#i-check"/></svg>Unlimited files every month</li>
-            <li><svg width="16" height="16"><use href="#i-check"/></svg>Everything in Free</li>
-            <li><svg width="16" height="16"><use href="#i-check"/></svg>Instant unlock after checkout</li>
-            <li><svg width="16" height="16"><use href="#i-check"/></svg>Cancel anytime</li>
+            <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>Unlimited files every month</li>
+            <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>Everything in Free</li>
+            <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>Instant unlock after checkout</li>
+            <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>Cancel anytime</li>
           </ul>
-          <a class="btn btn-primary btn-block js-checkout" href="#pricing" target="_blank" rel="noopener">Get Pro for $10/month</a>
+          <a class="btn btn-primary btn-block btn-lg js-checkout" href="#pricing" target="_blank" rel="noopener">Get Pro for $10/month<svg class="btn-ic" width="18" height="18" aria-hidden="true"><use href="#i-arrow"/></svg></a>
         </div>
       </div>
       <p class="pricing-note">Secure checkout by Stripe. Cancel anytime, no questions asked.</p>
     </div>
   </section>
 
-  <section class="soft" id="faq">
+  <section id="faq">
     <div class="wrap">
       <div class="section-head"><span class="kicker">FAQ</span><h2>Questions</h2></div>
       <div class="faq">
@@ -280,19 +296,18 @@
         <details><summary>Which Shopify columns does it produce?</summary><p>It renames supplier headers to Shopify’s current product CSV names, such as Title, URL handle, Description, Vendor, Type, Tags, SKU, Barcodes, Price, Compare-at price, Cost per item, Inventory quantity and Product image URL. If your file is already a Shopify export, its headers are kept and only the values are cleaned. Columns it doesn’t recognise are kept as they are.</p></details>
         <details><summary>Which QuickBooks format does it create?</summary><p>QuickBooks Online’s bank upload accepts either 3 columns (Date, Description, Amount, with money out as negative numbers) or 4 columns (Date, Description, Credit, Debit). CleanSheet can produce either, with every date in the one format you choose.</p></details>
         <details><summary>What if something can’t be fixed automatically?</summary><p>CleanSheet leaves the value as it was and tells you how many rows need a look, for example a price that says “call us” or a date it can’t read. Nothing is silently dropped except exact duplicates and empty rows, and you can turn those off.</p></details>
-        <details><summary>Does it work with Excel files?</summary><p>Save your sheet as CSV first (File → Save As → CSV UTF-8). CleanSheet also reads semicolon and tab-separated files and older Excel CSVs that show characters like “Ã©”.</p></details>
-        <details><summary>How does Pro work, and how do I cancel?</summary><p>Pay through Stripe’s secure checkout and you’ll get an access code that unlocks unlimited files in your browser. You can cancel anytime through Stripe and you won’t be charged again.</p></details>
+        <details><summary>Does it work with Excel files?</summary><p>Yes. Drop in an .xlsx file and CleanSheet reads its first sheet, including dates, and gives you back a clean CSV ready to import. It also reads semicolon and tab-separated files and older Excel CSVs that show characters like “Ã©”. For very old .xls files, save them as .xlsx or CSV first.</p></details>
+        <details><summary>How does Pro work, and how do I cancel?</summary><p>Pay through Stripe’s secure checkout and you’re brought straight back to CleanSheet with Pro unlocked. You’ll also see your access code, so you can unlock Pro on your other computers and browsers. You can cancel anytime through Stripe and you won’t be charged again.</p></details>
         <details><summary>Is CleanSheet made by Shopify or Intuit?</summary><p>No. CleanSheet is an independent tool. Shopify and QuickBooks are trademarks of their respective owners.</p></details>
-      </div>
     </div>
   </section>
 
-  <section>
+  <section class="cta-wrap">
     <div class="wrap">
       <div class="cta">
         <h2>Stop fixing CSVs by hand</h2>
         <p>Drop in your next supplier list or bank export and see the cleaned version in seconds. Free, private, no sign-up.</p>
-        <a class="btn btn-primary" href="#tool">Clean a file free</a>
+        <a class="btn btn-white btn-lg" href="#tool">Clean a file free<svg class="btn-ic" width="18" height="18" aria-hidden="true"><use href="#i-arrow"/></svg></a>
       </div>
     </div>
   </section>
@@ -300,10 +315,14 @@
   <footer id="privacy">
     <div class="wrap">
       <div>
-        <a class="logo" href="/"><svg width="24" height="24" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#2453e6"/><path d="M9 16.5l4.5 4.5L23 11.5" stroke="#fff" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><b>Clean<span>Sheet</span></b></a>
+        <a class="logo" href="/"><svg width="24" height="24"><use href="#logo"/></svg><b>Clean<span>Sheet</span></b></a>
         <p style="margin-top:10px">Import-ready CSVs for Shopify and QuickBooks, cleaned privately in your browser.</p>
         <p>© <span id="year">2026</span> CleanSheet</p>
       </div>
+      <nav class="foot-links" aria-label="Footer">
+        <h4>Product</h4>
+        <a href="#tool">Clean a file</a><a href="#features">Features</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a>
+      </nav>
       <div class="legal">
         <h4>Privacy policy &amp; terms</h4>
         <p><b>Local-only processing.</b> CleanSheet processes CSV files entirely in your browser’s memory. File contents are never uploaded to, stored on or logged by any server. Your free-file count and Pro status are kept in your browser’s local storage.</p>
@@ -313,6 +332,16 @@
     </div>
   </footer>
 
+  <dialog class="welcome" id="welcome" aria-labelledby="welcomeTitle">
+    <form method="dialog">
+      <div class="welcome-ic"><svg width="28" height="28" aria-hidden="true"><use href="#i-check"/></svg></div>
+      <h2 id="welcomeTitle">Welcome to CleanSheet Pro</h2>
+      <p>You now have unlimited cleaned files in this browser. Save this access code to unlock Pro on your other computers and browsers:</p>
+      <div class="code-box"><code id="welcomeCode"></code><button type="button" class="btn btn-secondary btn-sm" id="welcomeCopy">Copy code</button></div>
+      <button class="btn btn-primary btn-lg btn-block" value="ok" autofocus>Start cleaning</button>
+    </form>
+  </dialog>
+  <script src="/assets/xlsx.js"></script>
   <script src="/assets/cleaner.js"></script>
   <script src="/assets/app.js"></script>
 </body>
