@@ -188,12 +188,19 @@
 
     els.mapping.innerHTML = '';
     if (s.headerChanges.length) {
-      els.mapping.append('Columns: ');
-      s.headerChanges.forEach((c, i) => {
+      const det = document.createElement('details');
+      const sum = document.createElement('summary');
+      sum.textContent = 'See renamed columns (' + s.headerChanges.length + ')';
+      const list = document.createElement('div'); list.className = 'map-list';
+      s.headerChanges.forEach((c) => {
+        const row = document.createElement('div');
         const a = document.createElement('code'); a.textContent = c.from;
-        const b = document.createElement('code'); b.textContent = c.to;
-        els.mapping.append(a, ' → ', b, i < s.headerChanges.length - 1 ? ',  ' : '');
+        const arrow = document.createElement('span'); arrow.textContent = '→';
+        const b = document.createElement('code'); b.className = 'ok'; b.textContent = c.to;
+        row.append(a, arrow, b); list.appendChild(row);
       });
+      det.append(sum, list); els.mapping.appendChild(det);
+
     }
 
     const table = document.createElement('table');

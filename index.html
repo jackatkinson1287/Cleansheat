@@ -9,7 +9,8 @@
   <meta property="og:description" content="Turn messy supplier and bank CSVs into import-ready files in seconds. 100% in your browser." />
   <meta property="og:type" content="website" />
   <meta name="theme-color" content="#05070f" />
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232453e6'/%3E%3Cpath d='M9 16.5l4.5 4.5L23 11.5' stroke='white' stroke-width='3.2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%237c6cff'/%3E%3Cpath d='M9 16.5l4.5 4.5L23 11.5' stroke='white' stroke-width='3.2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="preload" href="/assets/fonts/inter-var.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="/assets/styles.css" />
   <script type="application/ld+json">
   {"@context":"https://schema.org","@type":"SoftwareApplication","name":"CleanSheet","applicationCategory":"BusinessApplication","operatingSystem":"Web browser",
@@ -22,6 +23,11 @@
     <defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c9cff"/><stop offset=".5" stop-color="#a78bfa"/><stop offset="1" stop-color="#22d3ee"/></linearGradient></defs>
     <symbol id="i-check" viewBox="0 0 20 20"><circle cx="10" cy="10" r="10" fill="rgba(52,211,153,.16)"/><path d="M6 10.3l2.6 2.6L14 7.5" stroke="#34d399" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-lock" viewBox="0 0 20 20"><rect x="4" y="9" width="12" height="8" rx="2" fill="currentColor"/><path d="M7 9V6.5a3 3 0 016 0V9" stroke="currentColor" stroke-width="2" fill="none"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 20 20"><path d="M4 10h11M10.5 5.5L15 10l-4.5 4.5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-play" viewBox="0 0 20 20"><path d="M7 5.5v9l7.5-4.5z" fill="currentColor"/></symbol>
+    <symbol id="i-text" viewBox="0 0 24 24"><path d="M4 7V5h16v2M9 19h6M12 5v14" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2.5" stroke="currentColor" stroke-width="2" fill="none"/><path d="M16 8V6a2 2 0 00-2-2H6a2 2 0 00-2 2v8a2 2 0 002 2h2" stroke="currentColor" stroke-width="2" fill="none"/><path d="M11.5 14h5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7.5 3v5.5c0 4.6-3.2 8.3-7.5 9.5-4.3-1.2-7.5-4.9-7.5-9.5V6z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"/><path d="M8.8 12.2l2.2 2.2 4.3-4.4" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="logo" viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="url(#g1)"/><path d="M9 16.5l4.5 4.5L23 11.5" stroke="#fff" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   </svg>
 
@@ -37,7 +43,7 @@
         <a href="#faq">FAQ</a>
       </div>
       <span id="planBadge" class="badge">Free: 3 files left this month</span>
-      <a class="btn btn-white btn-sm go-pro js-checkout" href="#pricing">Go Pro — $10/mo</a>
+      <a class="btn btn-white btn-sm go-pro js-checkout" href="#pricing">Go Pro · $10/mo</a>
     </div>
   </nav>
 
@@ -47,8 +53,8 @@
       <h1>Messy CSV in.<br><em>Import-ready</em> file out.</h1>
       <p class="lede">CleanSheet fixes the supplier price lists and bank exports that Shopify and QuickBooks reject. It maps your headers, unifies dates, fixes prices and amounts, and removes duplicates and garbled characters in seconds.</p>
       <div class="hero-ctas">
-        <a class="btn btn-primary btn-lg" href="#tool">Clean a file free</a>
-        <a class="btn btn-glass btn-lg" href="#pricing">See pricing</a>
+        <a class="btn btn-primary btn-lg" href="#tool">Clean a file free<svg class="btn-ic" width="18" height="18" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+        <a class="btn btn-secondary btn-lg" href="#pricing">See pricing</a>
       </div>
       <ul class="trust">
         <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>No sign-up</li>
@@ -61,7 +67,7 @@
       <div class="app" id="tool">
         <div class="app-bar">
           <span class="dots"><i></i><i></i><i></i></span>
-          <span class="app-title">cleansheet · local session</span>
+          <span class="app-title">CleanSheet</span>
           <span class="lock"><svg width="13" height="13"><use href="#i-lock"/></svg>Runs only in your browser</span>
         </div>
         <div class="app-body">
@@ -114,7 +120,7 @@
               <form class="unlock-form hidden" id="unlockForm">
                 <label for="unlockInput" class="sr-only">Pro access code</label>
                 <input id="unlockInput" autocomplete="off" placeholder="Access code from your receipt" />
-                <button class="btn btn-white btn-sm" type="submit">Unlock</button>
+                <button class="btn btn-primary btn-sm" type="submit">Unlock</button>
               </form>
               <div class="unlock-msg" id="unlockMsg" role="status"></div>
             </div>
@@ -138,14 +144,20 @@
             <div class="empty-state" aria-hidden="true">
               <span class="step-label">3 · Your cleaned file appears here</span>
               <div class="demo">
-                <div class="demo-row head"><span>Product Name</span><span>Item SKU</span><span>Retail Price</span></div>
-                <div class="demo-row"><span>&nbsp; Black  Sunglasses</span><span>bs 001</span><span class="bad">$1,029.00</span></div>
-                <div class="demo-row"><span>Caf<b class="bad">Ã©</b> Mug</span><span>mug-02</span><span class="bad">12.5</span></div>
-                <div class="demo-row dupe"><span>&nbsp; Black  Sunglasses</span><span>bs 001</span><span class="bad">$1,029.00</span></div>
-                <div class="demo-arrow">↓ CleanSheet</div>
-                <div class="demo-row head good"><span>Title</span><span>SKU</span><span>Price</span></div>
-                <div class="demo-row"><span>Black Sunglasses</span><span>BS-001</span><span class="good">1029.00</span></div>
-                <div class="demo-row"><span>Caf<b class="good">é</b> Mug</span><span>MUG-02</span><span class="good">12.50</span></div>
+                <div class="demo-panel">
+                  <span class="demo-tag bad">Before</span>
+                  <div class="demo-row head"><span>Product Name</span><span>Item SKU</span><span>Retail Price</span></div>
+                  <div class="demo-row"><span><mark class="bad">··</mark>Black<mark class="bad">··</mark>Sunglasses</span><span>bs 001</span><span><mark class="bad">$1,029.00</mark></span></div>
+                  <div class="demo-row"><span>Caf<mark class="bad">Ã©</mark> Mug</span><span>mug-02</span><span><mark class="bad">12.5</mark></span></div>
+                  <div class="demo-row dupe"><span>Black Sunglasses</span><span>bs 001</span><span>$1,029.00</span></div>
+                </div>
+                <div class="demo-arrow"><span><svg width="14" height="14" aria-hidden="true"><use href="#i-arrow"/></svg>Cleaned in 0.1s</span></div>
+                <div class="demo-panel good">
+                  <span class="demo-tag good">After</span>
+                  <div class="demo-row head"><span>Title</span><span>SKU</span><span>Price</span></div>
+                  <div class="demo-row"><span>Black Sunglasses</span><span><mark class="good">BS-001</mark></span><span><mark class="good">1029.00</mark></span></div>
+                  <div class="demo-row"><span>Caf<mark class="good">é</mark> Mug</span><span><mark class="good">MUG-02</mark></span><span><mark class="good">12.50</mark></span></div>
+                </div>
               </div>
               <p class="empty-note">Drop a file or try the sample. You’ll see every change before you download anything.</p>
             </div>
@@ -155,8 +167,8 @@
     </div>
 
     <div class="wrap works-with">
-      <span>Built for files headed to</span>
-      <b>Shopify</b><b>QuickBooks Online</b><span>from</span><b>Excel</b><b>Google Sheets</b><b>Supplier price lists</b><b>Bank &amp; card exports</b>
+      <span class="ww-label">Made for files headed to</span>
+      <ul class="ww-list"><li>Shopify</li><li>QuickBooks Online</li><li>Excel</li><li>Google Sheets</li><li>Supplier price lists</li><li>Bank &amp; card exports</li></ul>
     </div>
   </header>
 
@@ -170,7 +182,7 @@
       <div class="bento">
         <article class="tile tile-lg" id="shopify">
           <span class="tag">Shopify</span>
-          <h3>Supplier price list → Shopify products</h3>
+          <h3>Supplier price lists, ready for Shopify</h3>
           <p>Renames 60+ common supplier headers to Shopify’s own: Title, SKU, Price, Compare-at price, Cost per item, Inventory quantity and more. It turns “$1,029.00” into 1029.00 and flags duplicate SKUs and missing titles.</p>
           <div class="map">
             <div><code>Product Name</code><span>→</span><code class="ok">Title</code></div>
@@ -178,31 +190,32 @@
             <div><code>Retail Price</code><span>→</span><code class="ok">Price</code></div>
             <div><code>Qty On Hand</code><span>→</span><code class="ok">Inventory quantity</code></div>
           </div>
-          <button type="button" class="btn btn-glass btn-sm js-try" data-preset="shopify">Try a Shopify sample</button>
+          <button type="button" class="btn btn-secondary js-try" data-preset="shopify"><svg class="btn-ic" width="16" height="16" aria-hidden="true"><use href="#i-play"/></svg>Try a Shopify sample</button>
         </article>
         <article class="tile tile-lg" id="quickbooks">
           <span class="tag tag-b">QuickBooks</span>
-          <h3>Bank or card export → QuickBooks Online</h3>
-          <p>Reads 10+ date styles and writes one format. It handles (45.00), 45.00-, DR and CR, currency signs and separate debit and credit columns, skips bank summary lines, and outputs the 3-column or 4-column layout.</p>
-          <div class="pills">
-            <span class="bad">TUE 11/03/2026</span><span class="bad">2026-11-04</span><span class="bad">Nov 5, 2026</span>
-            <span class="arrow">→</span>
-            <span class="good">11/03/2026</span><span class="good">11/04/2026</span><span class="good">11/05/2026</span>
+          <h3>Bank exports, ready for QuickBooks</h3>
+          <p>Reads 10+ date styles and writes one format. It handles (45.00), 45.00-, DR and CR, currency signs and separate debit and credit columns, skips bank summary lines, and outputs either QuickBooks layout.</p>
+          <div class="map">
+            <div><code>TUE 11/03/2026</code><span>→</span><code class="ok">11/03/2026</code></div>
+            <div><code>Nov 5, 2026</code><span>→</span><code class="ok">11/05/2026</code></div>
+            <div><code>(45.00)</code><span>→</span><code class="ok">-45.00</code></div>
+            <div><code>1,250.00 CR</code><span>→</span><code class="ok">1250.00</code></div>
           </div>
-          <button type="button" class="btn btn-glass btn-sm js-try" data-preset="quickbooks">Try a QuickBooks sample</button>
+          <button type="button" class="btn btn-secondary js-try" data-preset="quickbooks"><svg class="btn-ic" width="16" height="16" aria-hidden="true"><use href="#i-play"/></svg>Try a QuickBooks sample</button>
         </article>
         <article class="tile">
-          <div class="big-ic">Ã© → é</div>
+          <div class="big-ic"><svg width="24" height="24" aria-hidden="true"><use href="#i-text"/></svg></div>
           <h3>Repairs garbled text</h3>
           <p>Fixes Excel’s broken characters, invisible spaces and old Windows encodings.</p>
         </article>
         <article class="tile">
-          <div class="big-ic">2 → 1</div>
+          <div class="big-ic"><svg width="24" height="24" aria-hidden="true"><use href="#i-copy"/></svg></div>
           <h3>Removes duplicates</h3>
           <p>Drops repeated and empty rows, and warns about rows with too many columns.</p>
         </article>
         <article class="tile">
-          <div class="big-ic"><svg width="30" height="30"><use href="#i-lock"/></svg></div>
+          <div class="big-ic"><svg width="24" height="24" aria-hidden="true"><use href="#i-shield"/></svg></div>
           <h3>Private by design</h3>
           <p>Cleaning runs in your browser tab. Your file is never uploaded, stored or seen.</p>
         </article>
@@ -238,24 +251,24 @@
           <p class="sub">For the occasional file</p>
           <ul>
             <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>3 cleaned files per month</li>
-            <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>Shopify, QuickBooks and general cleaning</li>
+            <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>All three cleaning modes</li>
             <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>Unlimited previews</li>
             <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>100% private, in your browser</li>
           </ul>
-          <a class="btn btn-glass btn-block" href="#tool">Clean a file now</a>
+          <a class="btn btn-secondary btn-block btn-lg" href="#tool">Start free</a>
         </div>
         <div class="plan featured">
-          <span class="ribbon">Unlimited</span>
+          <span class="ribbon">Best value</span>
           <h3>Pro</h3>
           <div class="price">$10<small> /month</small></div>
-          <p class="sub">For sellers and bookkeepers who import every week</p>
+          <p class="sub">For weekly importers</p>
           <ul>
             <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>Unlimited files every month</li>
             <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>Everything in Free</li>
             <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>Instant unlock after checkout</li>
             <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>Cancel anytime</li>
           </ul>
-          <a class="btn btn-primary btn-block js-checkout" href="#pricing" target="_blank" rel="noopener">Get Pro for $10/month</a>
+          <a class="btn btn-primary btn-block btn-lg js-checkout" href="#pricing" target="_blank" rel="noopener">Get Pro for $10/month<svg class="btn-ic" width="18" height="18" aria-hidden="true"><use href="#i-arrow"/></svg></a>
         </div>
       </div>
       <p class="pricing-note">Secure checkout by Stripe. Cancel anytime, no questions asked.</p>
@@ -281,7 +294,7 @@
       <div class="cta">
         <h2>Stop fixing CSVs by hand</h2>
         <p>Drop in your next supplier list or bank export and see the cleaned version in seconds. Free, private, no sign-up.</p>
-        <a class="btn btn-white btn-lg" href="#tool">Clean a file free</a>
+        <a class="btn btn-white btn-lg" href="#tool">Clean a file free<svg class="btn-ic" width="18" height="18" aria-hidden="true"><use href="#i-arrow"/></svg></a>
       </div>
     </div>
   </section>
@@ -293,6 +306,10 @@
         <p style="margin-top:10px">Import-ready CSVs for Shopify and QuickBooks, cleaned privately in your browser.</p>
         <p>© <span id="year">2026</span> CleanSheet</p>
       </div>
+      <nav class="foot-links" aria-label="Footer">
+        <h4>Product</h4>
+        <a href="#tool">Clean a file</a><a href="#features">Features</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a>
+      </nav>
       <div class="legal">
         <h4>Privacy policy &amp; terms</h4>
         <p><b>Local-only processing.</b> CleanSheet processes CSV files entirely in your browser’s memory. File contents are never uploaded to, stored on or logged by any server. Your free-file count and Pro status are kept in your browser’s local storage.</p>
