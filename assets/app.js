@@ -3,8 +3,8 @@
   'use strict';
 
   // ---- Settings ---------------------------------------------------------
-  // Stripe Payment Link for Pro. Replace with the $10/month link.
-  const CHECKOUT_URL = 'https://buy.stripe.com/5kQ4gA9CRbyug3AdODfnO00';
+  // Stripe Payment Link for Pro ($10/month).
+  const CHECKOUT_URL = 'https://buy.stripe.com/28E14odT7dGCbNk5i7fnO01';
   const FREE_MONTHLY_LIMIT = 3;
   // SHA-256 of the Pro access code (the code itself is not stored in the page).
   const PRO_CODE_HASH = '0fbcfd03b601474f217a060d68980d56afd70f6e8f80d7ea53976d9aebdfcd88';
