@@ -3,5 +3,7 @@
   "compatibility_date": "2026-12-09",
   "assets": {
     "directory": "."
-  }
+  },
+  // Lets Cloudflare build a preview of each pull request (`wrangler preview`).
+  "previews": {}
 }
