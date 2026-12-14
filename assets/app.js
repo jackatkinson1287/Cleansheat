@@ -76,18 +76,27 @@
     const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
     return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
   }
-  async function tryUnlock(code, silent) {
+  async function tryUnlock(code, silent, fromCheckout) {
     const ok = code && (await sha256(code.trim().toUpperCase())) === PRO_CODE_HASH;
     if (ok) {
       store('cs_pro', 'true');
       renderPlan();
       els.unlockMsg.textContent = '';
-      flash('Pro unlocked. Enjoy unlimited files!');
+      if (fromCheckout) showWelcome(code.trim().toUpperCase());
+      else flash('Pro unlocked. Enjoy unlimited files!');
     } else if (!silent) {
       els.unlockMsg.textContent = 'That code didn’t work. Check the code on your Stripe receipt.';
       els.unlockMsg.style.color = '#fca5a5';
     }
     return ok;
+  }
+
+  // After checkout: show the access code so the buyer can unlock other browsers and devices.
+  function showWelcome(code) {
+    const d = $('welcome');
+    if (!d) { flash('Pro unlocked. Enjoy unlimited files!'); return; }
+    $('welcomeCode').textContent = code;
+    if (typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open', '');
   }
 
   function flash(msg) {
@@ -120,15 +129,32 @@
   function loadFile(file) {
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = () => {
+    reader.onload = async () => {
+      const bytes = new Uint8Array(reader.result);
+      const X = window.CleanSheetXlsx;
+      if (X && X.isOldExcel(bytes)) {
+        showError('This is an older Excel file (.xls). Open it in Excel and use File → Save As → Excel Workbook (.xlsx) or CSV, then drop that file here.');
+        return;
+      }
+      if (X && X.isZip(bytes)) {
+        try {
+          const book = await X.readXlsx(bytes);
+          if (!book.rows.length) { showError('The first sheet of this Excel file is empty.'); return; }
+          const note = 'Read the “' + book.sheetName + '” sheet from your Excel file' + (book.sheetCount > 1 ? ' (the first of ' + book.sheetCount + ' sheets).' : '.');
+          setFile(file.name, C.serializeCSV(book.rows), file.size, note);
+        } catch (e) {
+          showError('We couldn’t open this Excel file (' + e.message + '). In Excel, use File → Save As → CSV UTF-8, then drop that file here.');
+        }
+        return;
+      }
       const { text } = C.decodeBytes(reader.result);
       setFile(file.name, text, file.size);
     };
     reader.onerror = () => showError('Your browser could not read that file. Try saving it again as CSV.');
     reader.readAsArrayBuffer(file);
   }
-  function setFile(name, text, size) {
-    current = { name, text };
+  function setFile(name, text, size, note) {
+    current = { name, text, note };
     els.chip.textContent = name + (size ? ' · ' + (size < 1024 ? size + ' B' : Math.ceil(size / 1024).toLocaleString() + ' KB') : '');
     els.chip.classList.remove('hidden');
     run();
@@ -184,6 +210,7 @@
 
     els.notices.innerHTML = '';
     s.warnings.forEach((w) => els.notices.appendChild(notice('warn', w)));
+    if (current.note) els.notices.appendChild(notice('info', current.note));
     s.notes.forEach((w) => els.notices.appendChild(notice('info', w)));
 
     els.mapping.innerHTML = '';
@@ -228,7 +255,7 @@
     if (!lastResult || !current) return;
     const u = usage();
     if (!u.isPro && u.remaining === 0) { renderPaywall(); return; }
-    const name = current.name.replace(/\.(csv|tsv|txt)$/i, '') + '_cleaned.csv';
+    const name = current.name.replace(/\.(csv|tsv|txt|xlsx|xlsm)$/i, '') + '_cleaned.csv';
     const blob = new Blob([lastResult.csv], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -275,8 +302,16 @@
   // Stripe can send buyers back to ?unlock=CODE after checkout.
   const params = new URLSearchParams(location.search);
   if (params.get('unlock')) {
-    tryUnlock(params.get('unlock'), false).then(() => history.replaceState(null, '', location.pathname));
+    tryUnlock(params.get('unlock'), false, true).then(() => history.replaceState(null, '', location.pathname));
   }
+
+  const copyBtn = $('welcomeCopy');
+  if (copyBtn) copyBtn.addEventListener('click', () => {
+    const code = $('welcomeCode').textContent;
+    (navigator.clipboard ? navigator.clipboard.writeText(code) : Promise.reject()).then(
+      () => { copyBtn.textContent = 'Copied'; setTimeout(() => { copyBtn.textContent = 'Copy code'; }, 2000); },
+      () => { const r = document.createRange(); r.selectNodeContents($('welcomeCode')); getSelection().removeAllRanges(); getSelection().addRange(r); });
+  });
 
   $('year').textContent = new Date().getFullYear();
   renderPreset();

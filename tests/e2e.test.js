@@ -132,7 +132,35 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
       await p2.goto(base + '?unlock=CLEANSHEET-PRO-2026');
       await p2.waitForFunction(() => document.getElementById('planBadge').textContent.includes('Pro'));
       assert.equal(new URL(p2.url()).search, '', 'code is removed from the address bar');
+      assert.ok(await p2.isVisible('#welcome'), 'welcome dialog shows the access code');
+      assert.equal(await p2.textContent('#welcomeCode'), 'CLEANSHEET-PRO-2026');
+      await p2.click('#welcome button[value=ok]');
+      assert.ok(await p2.isHidden('#welcome'));
       await ctx2.close();
+    });
+
+    await t.test('Excel .xlsx files are read and cleaned', async () => {
+      const ctx5 = await browser.newContext({ acceptDownloads: true });
+      const p5 = await ctx5.newPage();
+      await p5.goto(base);
+      await p5.click('label[for=p-shopify]');
+      await p5.setInputFiles('#fileInput', path.join(FIX, 'supplier.xlsx'));
+      await p5.waitForSelector('#result:not(.hidden)');
+      assert.match(await p5.textContent('#notices'), /Price list/);
+      const [dl] = await Promise.all([p5.waitForEvent('download'), p5.click('#downloadBtn')]);
+      assert.equal(dl.suggestedFilename(), 'supplier_cleaned.csv');
+      const lines = fs.readFileSync(await dl.path(), 'utf8').trim().split('\n');
+      assert.equal(lines[0], 'Title,SKU,Price,Inventory quantity,Added');
+      assert.equal(lines[1], 'Black Sunglasses,BS-001,24.99,1200,2026-11-03');
+      assert.equal(lines.length, 4, 'duplicate row removed');
+      await p5.click('label[for=p-quickbooks]');
+      await p5.setInputFiles('#fileInput', path.join(FIX, 'bank.xlsx'));
+      await p5.waitForFunction(() => document.querySelector('#preview th') && document.querySelector('#preview th').textContent === 'Date');
+      assert.equal(await p5.textContent('#preview tbody tr td'), '11/03/2026');
+      await p5.setInputFiles('#fileInput', { name: 'old.xls', mimeType: 'application/vnd.ms-excel', buffer: Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, 0, 0]) });
+      await p5.waitForSelector('.notice.error');
+      assert.match(await p5.textContent('.notice.error'), /\.xls/);
+      await ctx5.close();
     });
 
     await t.test('an Excel file gets a helpful message', async () => {
