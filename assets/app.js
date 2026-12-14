@@ -85,7 +85,7 @@
       flash('Pro unlocked. Enjoy unlimited files!');
     } else if (!silent) {
       els.unlockMsg.textContent = 'That code didn’t work. Check the code on your Stripe receipt.';
-      els.unlockMsg.style.color = '#9b1c1c';
+      els.unlockMsg.style.color = '#fca5a5';
     }
     return ok;
   }
