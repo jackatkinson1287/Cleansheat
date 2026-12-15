@@ -289,7 +289,7 @@ footer .wrap { display: grid; grid-template-columns: 1.1fr .6fr 2fr; gap: 48px; 
 .foot-links { display: flex; flex-direction: column; gap: 8px; }
 .foot-links a { color: var(--ink-2); text-decoration: none; transition: color .15s; }
 .foot-links a:hover { color: #fff; }
-footer h4 { color: var(--ink); font-size: 14px; margin: 0 0 10px; letter-spacing: 0; }
+footer h4, footer .foot-h { color: var(--ink); font-size: 14px; margin: 0 0 10px; letter-spacing: 0; }
 footer p { margin-bottom: 8px; }
 footer b { color: var(--ink-2); }
 .legal { display: grid; gap: 4px; }
