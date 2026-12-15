@@ -15,7 +15,7 @@ try { ({ chromium } = require('playwright')); } catch (e) {
 const ROOT = path.join(__dirname, '..');
 const FIX = path.join(__dirname, 'fixtures');
 const SHOTS = process.env.SHOTS_DIR;
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2' };
 
 function serve() {
   return new Promise((resolve) => {
@@ -161,6 +161,52 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
       await p5.waitForSelector('.notice.error');
       assert.match(await p5.textContent('.notice.error'), /\.xls/);
       await ctx5.close();
+    });
+
+    await t.test('PDF statements, PDF price lists and Word tables are read', async () => {
+      const ctx6 = await browser.newContext({ acceptDownloads: true });
+      const p6 = await ctx6.newPage();
+      const errs6 = [];
+      p6.on('pageerror', (e) => errs6.push(e.message));
+      await p6.goto(base);
+      await p6.evaluate(() => localStorage.setItem('cs_pro', 'true'));
+      await p6.reload();
+      const dl = async () => { const [d] = await Promise.all([p6.waitForEvent('download'), p6.click('#downloadBtn')]); return { name: d.suggestedFilename(), text: fs.readFileSync(await d.path(), 'utf8') }; };
+
+      await p6.click('label[for=p-quickbooks]');
+      await p6.setInputFiles('#fileInput', path.join(FIX, 'bank-statement.pdf'));
+      await p6.waitForSelector('#downloadBtn:not(.hidden)');
+      assert.match(await p6.textContent('#notices'), /2-page PDF/);
+      assert.match(await p6.textContent('#notices'), /added 2026/);
+      let out = await dl();
+      assert.equal(out.name, 'bank-statement_cleaned.csv');
+      let lines = out.text.trim().split('\r\n');
+      assert.equal(lines[0], 'Date,Description,Amount');
+      assert.equal(lines[1], '11/01/2026,PAYROLL ACME CORP DIRECT DEPOSIT,1000.00');
+      assert.equal(lines[2], '11/02/2026,RENT - 12 HARBOUR ST,-25.00');
+      assert.equal(lines[5], '11/05/2026,AMAZON MKTPL*AB12CD AMZN.COM/BILL WA REF 99812 ONLINE PURCHASE,-62.50', 'wrapped description joined');
+      assert.equal(lines.length, 47, 'all 46 transactions, page 2 header dropped, footer ignored');
+      assert.equal(await p6.$$eval('.notice.warn', (n) => n.length), 0);
+
+      await p6.click('label[for=p-shopify]');
+      await p6.setInputFiles('#fileInput', path.join(FIX, 'supplier-pricelist.pdf'));
+      await p6.waitForFunction(() => document.querySelector('#preview th') && document.querySelector('#preview th').textContent === 'Title');
+      out = await dl();
+      assert.equal(out.text.trim().split('\n')[1].trim(), 'Black Sunglasses,BS-001,24.99,9.50,1200');
+
+      await p6.setInputFiles('#fileInput', path.join(FIX, 'supplier-order.docx'));
+      await p6.waitForFunction(() => /Word document/.test(document.getElementById('notices').textContent));
+      out = await dl();
+      assert.equal(out.name, 'supplier-order_cleaned.csv');
+      assert.deepEqual(out.text.trim().split('\n').map((l) => l.trim()), ['Title,SKU,Price,Inventory quantity', 'Black Sunglasses,BS-001,24.99,1200', 'Café Mug (dishwasher safe),MUG-02,12.50,30', 'Canvas Tote Bag,TOTE-3,18.00,15']);
+
+      await p6.setInputFiles('#fileInput', path.join(FIX, 'scanned.pdf'));
+      await p6.waitForFunction(() => /scanned image/.test(document.getElementById('notices').textContent));
+      await p6.setInputFiles('#fileInput', path.join(FIX, 'photo.png'));
+      await p6.waitForFunction(() => /Photos can’t be read/.test(document.getElementById('notices').textContent));
+      assert.ok(await p6.isHidden('#downloadBtn'));
+      assert.deepEqual(errs6, []);
+      await ctx6.close();
     });
 
     await t.test('an Excel file gets a helpful message', async () => {

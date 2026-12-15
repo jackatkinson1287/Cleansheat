@@ -172,5 +172,5 @@
     return { rows, sheetName: first ? first.name : 'Sheet1', sheetCount: sheets.length };
   }
 
-  return { readXlsx, isZip, isOldExcel };
+  return { readXlsx, isZip, isOldExcel, readZipEntries, readEntry, unescapeXml };
 }));

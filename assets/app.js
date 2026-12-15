@@ -132,6 +132,40 @@
     reader.onload = async () => {
       const bytes = new Uint8Array(reader.result);
       const X = window.CleanSheetXlsx;
+      const D = window.CleanSheetDocs;
+      const k = D ? D.kind(bytes, file.name) : null;
+      if (k === 'image') {
+        showError('Photos can’t be read yet. If you have the original file, export it as PDF, Excel or CSV and drop that here. Most banks and suppliers offer a CSV or Excel download.');
+        return;
+      }
+      if (k === 'otherdoc') {
+        showError('This document type can’t be read directly. Save it as a Word (.docx) file or PDF, then drop that file here.');
+        return;
+      }
+      if (k === 'pdf') {
+        showLoading('Reading ' + file.name + '…');
+        try {
+          const pdf = await D.readPdf(bytes);
+          if (pdf.scanned) { showError('This PDF is a scanned image, so there’s no text to read. Download the statement or price list as CSV, Excel or a text PDF instead (most banks offer this under “Download” or “Export”).'); return; }
+          if (pdf.rows.length < 2) { showError('We couldn’t find a table in this PDF. CleanSheet reads PDFs with rows and columns, like bank statements and price lists.'); return; }
+          const notes = ['Read the table from your ' + pdf.pageCount + '-page PDF. Check the preview, because columns in PDFs are occasionally split or joined.'];
+          if (pdf.yearAdded) notes.push('Some dates had no year, so we added ' + pdf.yearAdded + ' from the statement.');
+          setFile(file.name, C.serializeCSV(pdf.rows), file.size, notes.join(' '));
+        } catch (e) {
+          showError('We couldn’t open this PDF (' + e.message + '). If it’s password-protected, remove the password and try again.');
+        }
+        return;
+      }
+      if (k === 'docx' && X) {
+        try {
+          const d = await D.readDocx(bytes, X);
+          if (!d.rows.length) { showError('We couldn’t find a table in this Word document. CleanSheet reads the rows and columns of a table.'); return; }
+          setFile(file.name, C.serializeCSV(d.rows), file.size, 'Read the table from your Word document' + (d.tableCount > 1 ? ' (the largest of ' + d.tableCount + ' tables).' : '.'));
+        } catch (e) {
+          showError('We couldn’t open this Word document (' + e.message + '). Try saving it again as .docx or PDF.');
+        }
+        return;
+      }
       if (X && X.isOldExcel(bytes)) {
         showError('This is an older Excel file (.xls). Open it in Excel and use File → Save As → Excel Workbook (.xlsx) or CSV, then drop that file here.');
         return;
@@ -171,6 +205,11 @@
     els.notices.innerHTML = '';
     els.notices.appendChild(notice('error', msg));
     lastResult = null;
+  }
+
+  function showLoading(msg) {
+    showError(msg);
+    els.notices.firstChild.className = 'notice info loading';
   }
 
   function notice(kind, text) {
@@ -255,7 +294,7 @@
     if (!lastResult || !current) return;
     const u = usage();
     if (!u.isPro && u.remaining === 0) { renderPaywall(); return; }
-    const name = current.name.replace(/\.(csv|tsv|txt|xlsx|xlsm)$/i, '') + '_cleaned.csv';
+    const name = current.name.replace(/\.(csv|tsv|txt|xlsx|xlsm|pdf|docx)$/i, '') + '_cleaned.csv';
     const blob = new Blob([lastResult.csv], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
