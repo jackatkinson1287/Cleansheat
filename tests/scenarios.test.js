@@ -86,3 +86,19 @@ test('Shopify: retail column, HTML in titles, quantities with commas', () => {
   assert.deepEqual(r.headers, ['Title', 'Variant', 'SKU', 'Price', 'Inventory quantity']);
   assert.deepEqual(r.rows[0], ['Café Mug ☕ 12oz', 'Small', 'TS-S', '19.99', '1200']);
 });
+
+test('supplier sheet with only a short Description uses it as the Shopify Title', () => {
+  const r = C.cleanCsv('Item Code\tDescription\tPrice\tStock\nX1\tCandle — vanilla\t$18.00\t5\nX2\tCandle, pine\t$18.00\t7\n', { preset: 'shopify' });
+  assert.equal(r.csv.split(/\r?\n/)[0], 'SKU,Title,Price,Inventory quantity');
+  assert.equal(r.stats.warnings.length, 0);
+});
+
+test('long HTML descriptions are not promoted to Title', () => {
+  const r = C.cleanCsv('SKU,Description,Price\nA1,"<p>A lovely mug. Holds coffee.</p>",12\n', { preset: 'shopify' });
+  assert.ok(r.stats.warnings.some((w) => /title/i.test(w)));
+});
+
+test('receipt exports with Vendor and Total columns map for QuickBooks', () => {
+  const r = C.cleanCsv('Date,Vendor,Total\n01/03/2026,Staples,(45.20)\n01/04/2026,Refund,12.00\n', { preset: 'quickbooks' });
+  assert.equal(r.csv.split(/\r?\n/)[1], '01/03/2026,Staples,-45.20');
+});

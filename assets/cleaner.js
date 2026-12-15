@@ -269,7 +269,7 @@
       'datum', 'transactiedatum', 'boekdatum', 'buchungstag', 'buchungsdatum', 'valuta', 'valutadatum', 'wertstellung',
       'date operation', 'date de l operation', 'fecha', 'fecha operacion', 'data', 'data operazione']],
     ['Description', ['description', 'transaction description', 'payee', 'merchant', 'name', 'details', 'transaction details', 'narrative', 'memo', 'reference', 'particulars',
-      'description 1', 'payee name', 'counterparty', 'counterparty name', 'merchant name',
+      'description 1', 'payee name', 'counterparty', 'counterparty name', 'merchant name', 'vendor', 'vendor name', 'supplier', 'supplier name', 'store', 'shop', 'customer', 'customer name', 'company', 'item', 'purpose', 'category',
       'omschrijving', 'naam omschrijving', 'mededelingen', 'verwendungszweck', 'buchungstext', 'beschreibung', 'empfanger', 'auftraggeber empfanger',
       'libelle', 'libelle operation', 'concepto', 'descripcion', 'causale', 'descrizione']],
     ['Amount', ['amount', 'transaction amount', 'amt', 'net amount', 'total', 'value', 'amount usd', 'amount cad', 'amount eur', 'amount gbp',
@@ -298,7 +298,7 @@
     ['Debit', /\b(debit|debits|withdrawals?|paid out|money out|charges?)\b/],
     ['Credit', /\b(credit|credits|deposits?|paid in|money in|receipts?)\b/],
     ['Amount', /\bamount\b/],
-    ['Description', /\b(description|details|narrative|particulars|transaction|payee|merchant|memo)\b/]
+    ['Description', /\b(description|details|narrative|particulars|transaction|payee|merchant|memo|vendor|supplier)\b/]
   ];
   function assignQbRoles(keys) {
     const res = assignRoles(keys, QB_ROLES);
@@ -513,6 +513,16 @@
 
     if (opt.preset === 'shopify') {
       const { roleOf, indexOf } = assignRoles(keys, SHOPIFY_ROLES);
+      // Supplier sheets often have only a short "Description" for the product name: use it as the Title.
+      if (indexOf.Title === undefined && indexOf['URL handle'] === undefined && indexOf.Description !== undefined) {
+        const di = indexOf.Description;
+        const vals = body.map((r) => String(r[di] == null ? '' : r[di]).trim()).filter(Boolean);
+        const short = vals.length && vals.every((v) => v.length <= 120 && !/<[a-z/][^>]*>/i.test(v) && !/[.!?]\s+\S/.test(v));
+        if (short) {
+          roleOf[di] = 'Title'; indexOf.Title = di; delete indexOf.Description;
+          stats.notes.push('Used the "' + (rawHeaders[di] || 'Description') + '" column as the product Title, since there was no product name column.');
+        }
+      }
       const keepHeaders = keys.some((k) => SHOPIFY_LEGACY.includes(k));
       headers = rawHeaders.map((h, i) => (keepHeaders || !roleOf[i]) ? (h || 'Column ' + (i + 1)) : roleOf[i]);
       headers.forEach((h, i) => { if (h !== rawHeaders[i]) stats.headerChanges.push({ from: rawHeaders[i] || '(blank)', to: h }); });
