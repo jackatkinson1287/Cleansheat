@@ -344,3 +344,13 @@ footer b { color: var(--ink-2); }
 .preview tr.fixed td { background: rgba(124,156,255,.1); }
 .preview tr.fixed td.rownum { box-shadow: inset 3px 0 0 #7c9cff; color: #c7d2fe; }
 .preview td.unsure { text-decoration: underline wavy #fbbf24; text-underline-offset: 3px; }
+
+/* Phones: bigger tap targets, and keep the Amount column in view */
+@media (max-width: 600px) {
+  .options label { min-height: 36px; }
+  .options input[type=checkbox] { width: 18px; height: 18px; }
+  .preview th, .preview td { padding: 8px 8px; max-width: 128px; }
+  .preview-caption .linkbtn { display: inline-block; padding: 8px 0; }
+  #sampleBtn { min-height: 36px; }
+  footer a { display: inline-block; padding: 8px 4px; }
+}

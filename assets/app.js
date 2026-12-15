@@ -415,6 +415,9 @@
       els.caption.append(' ', btn);
     }
     els.preview.classList.toggle('tall', showAll);
+    // Bring the first row that needs attention into view inside the preview box.
+    const first = table.querySelector('tr.bad, tr.fixed');
+    if (first) els.preview.scrollTop = Math.max(0, first.offsetTop - 60);
   }
 
   function renderPaywall() {
