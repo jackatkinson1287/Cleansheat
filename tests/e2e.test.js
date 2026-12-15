@@ -15,7 +15,7 @@ try { ({ chromium } = require('playwright')); } catch (e) {
 const ROOT = path.join(__dirname, '..');
 const FIX = path.join(__dirname, 'fixtures');
 const SHOTS = process.env.SHOTS_DIR;
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.wasm': 'application/wasm' };
 
 function serve() {
   return new Promise((resolve) => {
@@ -67,7 +67,7 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
     await t.test('sample file shows a preview without using a free file', async () => {
       await page.click('#sampleBtn');
       await page.waitForSelector('#result:not(.hidden)');
-      const headers = await page.$$eval('#preview th', (ths) => ths.map((th) => th.textContent));
+      const headers = await page.$$eval('#preview th:not(.rownum)', (ths) => ths.map((th) => th.textContent));
       assert.deepEqual(headers.slice(0, 4), ['Title', 'SKU', 'Vendor', 'Price']);
       assert.equal(await page.textContent('#planBadge'), 'Free: 3 files left this month');
       if (SHOTS) await page.locator('#tool').screenshot({ path: path.join(SHOTS, 'tool-shopify-sample.png') });
@@ -155,12 +155,81 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
       assert.equal(lines.length, 4, 'duplicate row removed');
       await p5.click('label[for=p-quickbooks]');
       await p5.setInputFiles('#fileInput', path.join(FIX, 'bank.xlsx'));
-      await p5.waitForFunction(() => document.querySelector('#preview th') && document.querySelector('#preview th').textContent === 'Date');
-      assert.equal(await p5.textContent('#preview tbody tr td'), '11/03/2026');
+      await p5.waitForFunction(() => document.querySelector('#preview th:not(.rownum)') && document.querySelector('#preview th:not(.rownum)').textContent === 'Date');
+      assert.equal(await p5.textContent('#preview tbody tr td:not(.rownum)'), '11/03/2026');
       await p5.setInputFiles('#fileInput', { name: 'old.xls', mimeType: 'application/vnd.ms-excel', buffer: Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, 0, 0]) });
       await p5.waitForSelector('.notice.error');
       assert.match(await p5.textContent('.notice.error'), /\.xls/);
       await ctx5.close();
+    });
+
+    await t.test('PDF statements, PDF price lists and Word tables are read', async () => {
+      const ctx6 = await browser.newContext({ acceptDownloads: true });
+      const p6 = await ctx6.newPage();
+      const errs6 = [];
+      p6.on('pageerror', (e) => errs6.push(e.message));
+      await p6.goto(base);
+      await p6.evaluate(() => localStorage.setItem('cs_pro', 'true'));
+      await p6.reload();
+      const dl = async () => { const [d] = await Promise.all([p6.waitForEvent('download'), p6.click('#downloadBtn')]); return { name: d.suggestedFilename(), text: fs.readFileSync(await d.path(), 'utf8') }; };
+
+      await p6.click('label[for=p-quickbooks]');
+      await p6.setInputFiles('#fileInput', path.join(FIX, 'bank-statement.pdf'));
+      await p6.waitForSelector('#downloadBtn:not(.hidden)');
+      assert.match(await p6.textContent('#notices'), /2-page PDF/);
+      assert.match(await p6.textContent('#notices'), /added 2026/);
+      let out = await dl();
+      assert.equal(out.name, 'bank-statement_cleaned.csv');
+      let lines = out.text.trim().split('\r\n');
+      assert.equal(lines[0], 'Date,Description,Amount');
+      assert.equal(lines[1], '11/01/2026,PAYROLL ACME CORP DIRECT DEPOSIT,1000.00');
+      assert.equal(lines[2], '11/02/2026,RENT - 12 HARBOUR ST,-25.00');
+      assert.equal(lines[5], '11/05/2026,AMAZON MKTPL*AB12CD AMZN.COM/BILL WA REF 99812 ONLINE PURCHASE,-62.50', 'wrapped description joined');
+      assert.equal(lines.length, 47, 'all 46 transactions, page 2 header dropped, footer ignored');
+      assert.equal(await p6.$$eval('.notice.warn', (n) => n.length), 0);
+
+      await p6.click('label[for=p-shopify]');
+      await p6.setInputFiles('#fileInput', path.join(FIX, 'supplier-pricelist.pdf'));
+      await p6.waitForFunction(() => document.querySelector('#preview th:not(.rownum)') && document.querySelector('#preview th:not(.rownum)').textContent === 'Title');
+      out = await dl();
+      assert.equal(out.text.trim().split('\n')[1].trim(), 'Black Sunglasses,BS-001,24.99,9.50,1200');
+
+      await p6.setInputFiles('#fileInput', path.join(FIX, 'supplier-order.docx'));
+      await p6.waitForFunction(() => /Word document/.test(document.getElementById('notices').textContent));
+      out = await dl();
+      assert.equal(out.name, 'supplier-order_cleaned.csv');
+      assert.deepEqual(out.text.trim().split('\n').map((l) => l.trim()), ['Title,SKU,Price,Inventory quantity', 'Black Sunglasses,BS-001,24.99,1200', 'Café Mug (dishwasher safe),MUG-02,12.50,30', 'Canvas Tote Bag,TOTE-3,18.00,15']);
+
+      // A scan or photo with no table in it gets a clear message, not an empty file.
+      await p6.setInputFiles('#fileInput', path.join(FIX, 'scanned.pdf'));
+      await p6.waitForFunction(() => /find a table in this scanned PDF/.test(document.getElementById('notices').textContent), null, { timeout: 60000 });
+      await p6.setInputFiles('#fileInput', path.join(FIX, 'photo.png'));
+      await p6.waitForFunction(() => /find a table in this photo/.test(document.getElementById('notices').textContent), null, { timeout: 60000 });
+      assert.ok(await p6.isHidden('#downloadBtn'));
+
+      // A tilted, noisy photo of a statement: read, verified against its running balance.
+      await p6.click('label[for=p-quickbooks]');
+      await p6.setInputFiles('#fileInput', path.join(FIX, 'scan', 'e-scan-tilt.jpg'));
+      await p6.waitForFunction(() => /Read the table from your photo/.test(document.getElementById('notices').textContent), null, { timeout: 60000 });
+      assert.match(await p6.textContent('#notices'), /Read the table from your photo/);
+      assert.match(await p6.textContent('#notices'), /Verified: every amount adds up/);
+      out = await dl();
+      assert.equal(out.name, 'e-scan-tilt_cleaned.csv');
+      lines = out.text.trim().split('\r\n');
+      assert.equal(lines.length, 26);
+      assert.equal(lines[1], '10/01/2026,GROCERY,-16.74');
+
+      // A scanned 2-page PDF where the reader misreads two digits: the balance fixes them.
+      await p6.setInputFiles('#fileInput', path.join(FIX, 'scan', 'b-scanpdf.pdf'));
+      await p6.waitForFunction(() => /This PDF is a scan/.test(document.getElementById('notices').textContent) && !document.querySelector('.notice.loading'), null, { timeout: 90000 });
+      // Depending on the run the reader may misread a digit or two; either way the balance proves the result.
+      assert.match(await p6.textContent('#notices'), /Verified: every amount adds up/);
+      const fixedNote = /Fixed (\d+) misread amount/.exec(await p6.textContent('#notices'));
+      if (fixedNote) assert.ok(await p6.$$eval('#preview tr.fixed', (r) => r.length) >= 1, 'fixed rows are marked');
+      out = await dl();
+      assert.match(out.text, /,GROCERY REF 378946 PURCHASE AT LOCATION HALIFAX NOVA SCOTIA,-233.19\r\n/);
+      assert.deepEqual(errs6, []);
+      await ctx6.close();
     });
 
     await t.test('an Excel file gets a helpful message', async () => {
@@ -181,6 +250,39 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
       assert.ok(overflow2 <= 0, 'after cleaning, page is ' + overflow2 + 'px too wide');
       if (SHOTS) await p3.screenshot({ path: path.join(SHOTS, 'mobile-full.png'), fullPage: true });
       await ctx3.close();
+    });
+
+    await t.test('rows that don\u2019t add up are highlighted and can be fixed in the preview', async () => {
+      const ctx7 = await browser.newContext({ acceptDownloads: true });
+      const p7 = await ctx7.newPage();
+      const errs7 = [];
+      p7.on('pageerror', (e) => errs7.push(e.message));
+      await p7.goto(base);
+      await p7.evaluate(() => localStorage.setItem('cs_pro', 'true'));
+      await p7.reload();
+      await p7.click('label[for=p-quickbooks]');
+      let csv = 'Date,Description,Amount,Balance\n';
+      let bal = 1000;
+      for (let i = 1; i <= 20; i++) { const a = i % 3 ? -(i * 3.25) : i * 10; bal += a; csv += `10/${String(i).padStart(2, '0')}/2026,ITEM ${i},${(i === 14 ? a - 9 : a).toFixed(2)},${bal.toFixed(2)}\n`; }
+      await p7.setInputFiles('#fileInput', { name: 'typo.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
+      await p7.waitForSelector('#preview tr.bad');
+      assert.match(await p7.textContent('#notices'), /1 row doesn\u2019t add up/);
+      // The flagged row is shown even though it is past the first 8 rows.
+      assert.equal(await p7.textContent('#preview tr.bad td.rownum'), '14');
+      const cell = p7.locator('#preview tr.bad td').nth(3);
+      await cell.click();
+      await p7.keyboard.press('ControlOrMeta+a');
+      await p7.keyboard.type('-45.50');
+      await p7.keyboard.press('Enter');
+      await p7.waitForFunction(() => /Verified: every amount adds up/.test(document.getElementById('notices').textContent));
+      assert.equal(await p7.$$eval('#preview tr.bad', (r) => r.length), 0);
+      await p7.click('#showAllBtn');
+      assert.equal(await p7.$$eval('#preview tbody tr:not(.gap)', (r) => r.length), 20);
+      const [d] = await Promise.all([p7.waitForEvent('download'), p7.click('#downloadBtn')]);
+      const text = fs.readFileSync(await d.path(), 'utf8');
+      assert.match(text, /10\/14\/2026,ITEM 14,-45.50\r\n/);
+      assert.deepEqual(errs7, []);
+      await ctx7.close();
     });
 
     await t.test('every button and link works', async () => {
@@ -220,9 +322,9 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
       await p4.click('.js-try[data-preset="quickbooks"]');
       await p4.waitForSelector('#result:not(.hidden)');
       assert.ok(await p4.isChecked('#p-quickbooks'));
-      assert.equal(await p4.textContent('#preview th'), 'Date');
+      assert.equal(await p4.textContent('#preview th:not(.rownum)'), 'Date');
       await p4.click('.js-try[data-preset="shopify"]');
-      await p4.waitForFunction(() => document.querySelector('#preview th').textContent === 'Title');
+      await p4.waitForFunction(() => document.querySelector('#preview th:not(.rownum)').textContent === 'Title');
 
       // Drop zone opens the file picker.
       const [chooser] = await Promise.all([p4.waitForEvent('filechooser'), p4.click('#dropZone')]);

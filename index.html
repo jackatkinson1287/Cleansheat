@@ -71,7 +71,7 @@
       <ul class="trust">
         <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>No sign-up</li>
         <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>Files never leave your browser</li>
-        <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>Works with CSV and Excel</li>
+        <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>Works with CSV, Excel, PDF, Word and photos</li>
         <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>3 free files every month</li>
       </ul>
     </div>
@@ -121,10 +121,10 @@
             <span class="step-label">2 · Add your file</span>
             <div id="dropZone" class="drop" role="button" tabindex="0" aria-describedby="dropSub">
               <svg class="drop-ic" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="url(#g1)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/></svg>
-              <div class="drop-title">Drop a CSV or Excel file, or click to browse</div>
-              <div class="drop-sub" id="dropSub">Works with .csv, .xlsx, and semicolon or tab-separated files</div>
+              <div class="drop-title">Drop your file here, or click to browse</div>
+              <div class="drop-sub" id="dropSub">CSV, Excel, PDF and Word, or a photo or scan</div>
               <div id="fileChip" class="file-chip hidden"></div>
-              <input type="file" id="fileInput" accept=".csv,.tsv,.txt,.xlsx,.xlsm,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden />
+              <input type="file" id="fileInput" accept=".csv,.tsv,.txt,.xlsx,.xlsm,.pdf,.docx,.jpg,.jpeg,.png,.heic,.heif,.webp,image/*,text/csv,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden />
             </div>
             <p class="sample-row">No file handy? <button type="button" class="link-btn" id="sampleBtn">Try a sample file</button></p>
 
@@ -181,7 +181,7 @@
 
     <div class="wrap works-with">
       <span class="ww-label">Made for files headed to</span>
-      <ul class="ww-list"><li>Shopify</li><li>QuickBooks Online</li><li>Excel</li><li>Google Sheets</li><li>Supplier price lists</li><li>Bank &amp; card exports</li></ul>
+      <ul class="ww-list"><li>Shopify</li><li>QuickBooks Online</li><li>Excel</li><li>Google Sheets</li><li>PDF statements</li><li>Word &amp; Google Docs</li><li>Photos &amp; scans</li><li>Supplier price lists</li><li>Bank &amp; card exports</li></ul>
     </div>
   </header>
 
@@ -296,6 +296,8 @@
         <details><summary>Which Shopify columns does it produce?</summary><p>It renames supplier headers to Shopify’s current product CSV names, such as Title, URL handle, Description, Vendor, Type, Tags, SKU, Barcodes, Price, Compare-at price, Cost per item, Inventory quantity and Product image URL. If your file is already a Shopify export, its headers are kept and only the values are cleaned. Columns it doesn’t recognise are kept as they are.</p></details>
         <details><summary>Which QuickBooks format does it create?</summary><p>QuickBooks Online’s bank upload accepts either 3 columns (Date, Description, Amount, with money out as negative numbers) or 4 columns (Date, Description, Credit, Debit). CleanSheet can produce either, with every date in the one format you choose.</p></details>
         <details><summary>What if something can’t be fixed automatically?</summary><p>CleanSheet leaves the value as it was and tells you how many rows need a look, for example a price that says “call us” or a date it can’t read. Nothing is silently dropped except exact duplicates and empty rows, and you can turn those off.</p></details>
+        <details><summary>Can it read PDF bank statements, Word documents or photos?</summary><p>Yes. Drop in a PDF bank statement or price list and CleanSheet finds the table, splits it into columns and adds the year to dates like “Nov 03”. Word and Google Docs files (.docx) work too. Photos and scanned PDFs are read with text recognition that runs in your browser, so the picture never leaves your computer; the first one takes a few seconds to set up.</p></details>
+        <details><summary>How do I know the numbers are right?</summary><p>When your statement prints a running balance, CleanSheet checks every amount against it and tells you “Verified”, or highlights the rows that don’t add up. It also checks your money in and money out against totals printed on the statement. If a photo or scan misreads a digit and the balance proves what it should be, CleanSheet fixes it and marks the row in blue. You can click any cell in the preview to correct it before downloading.</p></details>
         <details><summary>Does it work with Excel files?</summary><p>Yes. Drop in an .xlsx file and CleanSheet reads its first sheet, including dates, and gives you back a clean CSV ready to import. It also reads semicolon and tab-separated files and older Excel CSVs that show characters like “Ã©”. For very old .xls files, save them as .xlsx or CSV first.</p></details>
         <details><summary>How does Pro work, and how do I cancel?</summary><p>Pay through Stripe’s secure checkout and you’re brought straight back to CleanSheet with Pro unlocked. You’ll also see your access code, so you can unlock Pro on your other computers and browsers. You can cancel anytime through Stripe and you won’t be charged again.</p></details>
         <details><summary>Is CleanSheet made by Shopify or Intuit?</summary><p>No. CleanSheet is an independent tool. Shopify and QuickBooks are trademarks of their respective owners.</p></details>
@@ -342,6 +344,7 @@
     </form>
   </dialog>
   <script src="/assets/xlsx.js"></script>
+  <script src="/assets/docs.js"></script>
   <script src="/assets/cleaner.js"></script>
   <script src="/assets/app.js"></script>
 </body>

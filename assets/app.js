@@ -132,6 +132,58 @@
     reader.onload = async () => {
       const bytes = new Uint8Array(reader.result);
       const X = window.CleanSheetXlsx;
+      const D = window.CleanSheetDocs;
+      const k = D ? D.kind(bytes, file.name) : null;
+      if (k === 'image') {
+        showLoading('Reading the text in your photo… (the first photo takes a few extra seconds to set up)');
+        try {
+          const r = await D.readImage(new Blob([bytes], { type: file.type || '' }), progress);
+          if (r.undecodable) { showError('Your browser can’t open this picture format. On iPhone, share the photo as JPEG (or take a screenshot of it) and drop that here.'); return; }
+          if (r.unreadable || r.rows.length < 2) { showError('We couldn’t find a table in this photo. Take the photo straight on, in good light, with the whole table in the frame and the text sharp, then try again.'); return; }
+          const notes = ['Read the table from your photo. Numbers read from pictures can be wrong, so compare the preview with your original.'];
+          if (r.yearAdded) notes.push('Some dates had no year, so we added ' + r.yearAdded + ' from the statement.');
+          setFile(file.name, C.serializeCSV(r.rows), file.size, notes.join(' '), r);
+        } catch (e) {
+          showError('We couldn’t read this photo (' + e.message + '). Try again, or use the CSV, Excel or PDF version of the file.');
+        }
+        return;
+      }
+      if (k === 'otherdoc') {
+        showError('This document type can’t be read directly. Save it as a Word (.docx) file or PDF, then drop that file here.');
+        return;
+      }
+      if (k === 'pdf') {
+        showLoading('Reading ' + file.name + '…');
+        try {
+          let pdf = await D.readPdf(bytes);
+          if (pdf.scanned) {
+            showLoading('This PDF is a scan, so we’re reading the text in it… (the first scan takes a few extra seconds to set up)');
+            const r = await D.readScannedPdf(bytes, progress);
+            if (r.unreadable || r.rows.length < 2) { showError('We couldn’t find a table in this scanned PDF. If the scan is faint or blurry, scan it again at 300 dpi, or download the statement as CSV, Excel or a text PDF instead.'); return; }
+            const notes = ['This PDF is a scan, so we read the text in it' + (r.pagesRead < r.pageCount ? ' (the first ' + r.pagesRead + ' of ' + r.pageCount + ' pages)' : '') + '. Numbers read from scans can be wrong, so compare the preview with your original.'];
+            if (r.yearAdded) notes.push('Some dates had no year, so we added ' + r.yearAdded + ' from the statement.');
+            setFile(file.name, C.serializeCSV(r.rows), file.size, notes.join(' '), r);
+            return;
+          }
+          if (pdf.rows.length < 2) { showError('We couldn’t find a table in this PDF. CleanSheet reads PDFs with rows and columns, like bank statements and price lists.'); return; }
+          const notes = ['Read the table from your ' + pdf.pageCount + '-page PDF. Check the preview, because columns in PDFs are occasionally split or joined.'];
+          if (pdf.yearAdded) notes.push('Some dates had no year, so we added ' + pdf.yearAdded + ' from the statement.');
+          setFile(file.name, C.serializeCSV(pdf.rows), file.size, notes.join(' '), pdf);
+        } catch (e) {
+          showError('We couldn’t open this PDF (' + e.message + '). If it’s password-protected, remove the password and try again.');
+        }
+        return;
+      }
+      if (k === 'docx' && X) {
+        try {
+          const d = await D.readDocx(bytes, X);
+          if (!d.rows.length) { showError('We couldn’t find a table in this Word document. CleanSheet reads the rows and columns of a table.'); return; }
+          setFile(file.name, C.serializeCSV(d.rows), file.size, 'Read the table from your Word document' + (d.tableCount > 1 ? ' (the largest of ' + d.tableCount + ' tables).' : '.'));
+        } catch (e) {
+          showError('We couldn’t open this Word document (' + e.message + '). Try saving it again as .docx or PDF.');
+        }
+        return;
+      }
       if (X && X.isOldExcel(bytes)) {
         showError('This is an older Excel file (.xls). Open it in Excel and use File → Save As → Excel Workbook (.xlsx) or CSV, then drop that file here.');
         return;
@@ -153,8 +205,12 @@
     reader.onerror = () => showError('Your browser could not read that file. Try saving it again as CSV.');
     reader.readAsArrayBuffer(file);
   }
-  function setFile(name, text, size, note) {
-    current = { name, text, note };
+  function progress(p) {
+    const n = els.notices.firstChild;
+    if (n && n.classList.contains('loading')) n.textContent = n.textContent.replace(/( \d+%)?$/, ' ' + Math.round(p * 100) + '%');
+  }
+  function setFile(name, text, size, note, source) {
+    current = { name, text, note, figures: source && source.figures, ocr: !!(source && source.ocr), unsure: (source && source.unsure) || [] };
     els.chip.textContent = name + (size ? ' · ' + (size < 1024 ? size + ' B' : Math.ceil(size / 1024).toLocaleString() + ' KB') : '');
     els.chip.classList.remove('hidden');
     run();
@@ -171,6 +227,11 @@
     els.notices.innerHTML = '';
     els.notices.appendChild(notice('error', msg));
     lastResult = null;
+  }
+
+  function showLoading(msg) {
+    showError(msg);
+    els.notices.firstChild.className = 'notice info loading';
   }
 
   function notice(kind, text) {
@@ -193,7 +254,7 @@
       return;
     }
     let r;
-    try { r = C.cleanCsv(current.text, options()); } catch (e) { showError('Something went wrong reading this file: ' + e.message); return; }
+    try { r = C.cleanCsv(current.text, Object.assign(options(), { repairAmounts: current.ocr })); } catch (e) { showError('Something went wrong reading this file: ' + e.message); return; }
     lastResult = r;
     const s = r.stats;
     els.result.classList.remove('hidden');
@@ -230,18 +291,130 @@
 
     }
 
+    showAll = false;
+    renderCheck();
+    renderTable();
+    renderPaywall();
+  }
+
+  // ---- Running-balance proof, preview table and in-place fixes ------------
+  let showAll = false;
+  function rowAmount(row) {
+    const h = lastResult.headers;
+    const a = h.indexOf('Amount');
+    if (a !== -1) return row[a] === '' ? NaN : C.parseAmount(row[a]);
+    const cr = h.indexOf('Credit'), db = h.indexOf('Debit');
+    const c = row[cr] ? C.parseAmount(row[cr]) : 0, d = row[db] ? C.parseAmount(row[db]) : 0;
+    return (row[cr] || row[db]) ? c - d : NaN;
+  }
+  function recheck() {
+    const r = lastResult;
+    if (!r || !r.balances) return;
+    r.stats.balanceCheck = C.checkBalances(r.rows.map(rowAmount), r.balances, r.opening) || r.stats.balanceCheck;
+  }
+  function totalsMatch() {
+    const r = lastResult;
+    if (!current.figures || !current.figures.length || r.headers.indexOf('Date') !== 0) return null;
+    const amts = r.rows.map(rowAmount).filter((a) => !Number.isNaN(a));
+    const cents = (v) => Math.round(Math.abs(v) * 100);
+    const ins = amts.filter((a) => a > 0), outs = amts.filter((a) => a < 0);
+    const has = (v) => current.figures.includes(cents(v));
+    const hits = [];
+    if (ins.length >= 3 && has(ins.reduce((t, a) => t + a, 0))) hits.push('money in (' + C.formatMoney(ins.reduce((t, a) => t + a, 0)) + ')');
+    if (outs.length >= 3 && has(outs.reduce((t, a) => t + a, 0))) hits.push('money out (' + C.formatMoney(-outs.reduce((t, a) => t + a, 0)) + ')');
+    return hits;
+  }
+  function renderCheck() {
+    ['checkNotice', 'totalsNotice', 'repairNotice'].forEach((id) => { const o = document.getElementById(id); if (o) o.remove(); });
+    const r = lastResult, bc = r.stats.balanceCheck;
+    const add = (id, n) => { n.id = id; els.notices.prepend(n); };
+    const totals = totalsMatch();
+    if (totals && totals.length) {
+      add('totalsNotice', notice('ok', '✓ Totals match: the ' + totals.join(' and ') + ' add up to a total printed on your statement.'));
+    }
+    if (r.stats.repaired && r.stats.repaired.length && bc && !bc.bad.length) {
+      add('repairNotice', notice('info', 'Fixed ' + r.stats.repaired.length + ' misread amount' + (r.stats.repaired.length > 1 ? 's' : '') + ' (rows ' + r.stats.repaired.map((f) => f.row + 1).join(', ') + ') using the running balance printed on your statement. They’re marked in blue below.'));
+    }
+    if (bc) {
+      let n;
+      if (!bc.bad.length) {
+        n = notice('ok', '✓ Verified: every amount adds up with the running balance on your statement (' +
+          bc.ok.toLocaleString() + ' of ' + (bc.ok + bc.unchecked).toLocaleString() + ' rows checked' +
+          (bc.unchecked ? '; the first row has no earlier balance to check against' : '') + ').');
+      } else {
+        n = notice('warn', bc.bad.length + ' row' + (bc.bad.length > 1 ? 's don’t' : ' doesn’t') +
+          ' add up with the running balance on your statement. They’re highlighted in red below. Compare them with your original and click a cell to fix it; the check reruns as you type.');
+      }
+      add('checkNotice', n);
+    } else if (current.ocr && !(totals && totals.length)) {
+      add('checkNotice', notice('warn', 'This statement has no running balance or totals we could check the numbers against. Compare the preview with your original before downloading; numbers the reader was unsure of are underlined.'));
+    }
+  }
+  function renderTable() {
+    const r = lastResult;
+    const bad = new Set(r.stats.balanceCheck ? r.stats.balanceCheck.bad : []);
+    const repaired = new Set((r.stats.repaired || []).map((f) => f.row));
+    const unsure = new Set(current.unsure || []);
+    let idx = r.rows.map((_, i) => i);
+    if (!showAll) {
+      const firstBad = [...bad].slice(0, 20);
+      idx = [...new Set(idx.slice(0, 8).concat(firstBad))].sort((a, b) => a - b);
+    }
     const table = document.createElement('table');
     const thead = table.createTHead().insertRow();
+    const th0 = document.createElement('th'); th0.textContent = '#'; th0.className = 'rownum'; thead.appendChild(th0);
     r.headers.forEach((h) => { const th = document.createElement('th'); th.textContent = h; thead.appendChild(th); });
     const tbody = table.createTBody();
-    r.rows.slice(0, 8).forEach((row) => {
+    let last = -1;
+    idx.forEach((i) => {
+      if (i !== last + 1 && last !== -1) {
+        const gap = tbody.insertRow(); gap.className = 'gap';
+        const td = gap.insertCell(); td.colSpan = r.headers.length + 1; td.textContent = '⋯';
+      }
+      last = i;
       const tr = tbody.insertRow();
-      row.forEach((v) => { const td = tr.insertCell(); td.textContent = v; td.title = v; });
+      if (bad.has(i)) tr.className = 'bad';
+      else if (repaired.has(i)) tr.className = 'fixed';
+      const num = tr.insertCell(); num.textContent = i + 1; num.className = 'rownum';
+      r.rows[i].forEach((v, j) => {
+        const td = tr.insertCell();
+        td.textContent = v; td.title = v + ' (click to edit)';
+        const digits = String(v).replace(/[^\d]/g, '');
+        if (digits.length >= 2 && unsure.has(digits) && !(r.stats.balanceCheck && !bad.has(i))) td.classList.add('unsure');
+        td.contentEditable = 'plaintext-only';
+        td.spellcheck = false;
+        td.addEventListener('focus', () => { td.title = ''; });
+        td.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); td.blur(); } });
+        td.addEventListener('input', () => {
+          r.rows[i][j] = td.textContent.trim();
+          r.edited = true;
+          if (r.balances) {
+            recheck();
+            const nowBad = new Set(r.stats.balanceCheck.bad);
+            tbody.querySelectorAll('tr').forEach((row) => {
+              const k = row.cells[0] && row.cells[0].className === 'rownum' ? +row.cells[0].textContent - 1 : -1;
+              if (k >= 0) row.classList.toggle('bad', nowBad.has(k));
+            });
+            renderCheck();
+          }
+        });
+      });
     });
     els.preview.innerHTML = '';
     els.preview.appendChild(table);
-    els.caption.textContent = r.rows.length > 8 ? 'Showing the first 8 of ' + r.rows.length.toLocaleString() + ' rows.' : 'Showing all rows.';
-    renderPaywall();
+    els.caption.innerHTML = '';
+    const total = r.rows.length;
+    const txt = document.createElement('span');
+    txt.textContent = (showAll || total <= idx.length ? 'Showing all ' + total.toLocaleString() + ' rows.' : 'Showing ' + idx.length + ' of ' + total.toLocaleString() + ' rows.') + ' Click any cell to fix it before downloading.';
+    els.caption.appendChild(txt);
+    if (total > idx.length || showAll) {
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'linkbtn'; btn.id = 'showAllBtn';
+      btn.textContent = showAll ? 'Show fewer' : 'Show all rows';
+      btn.addEventListener('click', () => { showAll = !showAll; renderTable(); });
+      els.caption.append(' ', btn);
+    }
+    els.preview.classList.toggle('tall', showAll);
   }
 
   function renderPaywall() {
@@ -255,8 +428,9 @@
     if (!lastResult || !current) return;
     const u = usage();
     if (!u.isPro && u.remaining === 0) { renderPaywall(); return; }
-    const name = current.name.replace(/\.(csv|tsv|txt|xlsx|xlsm)$/i, '') + '_cleaned.csv';
-    const blob = new Blob([lastResult.csv], { type: 'text/csv;charset=utf-8' });
+    const name = current.name.replace(/\.(csv|tsv|txt|xlsx|xlsm|pdf|docx|jpe?g|png|heic|heif|webp|gif|tiff?|bmp)$/i, '') + '_cleaned.csv';
+    const csv = lastResult.edited ? C.serializeCSV([lastResult.headers].concat(lastResult.rows), lastResult.stats.lineEnding) : lastResult.csv;
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url; a.download = name;
