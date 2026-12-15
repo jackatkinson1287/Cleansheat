@@ -247,7 +247,7 @@
   const SHOPIFY_LEGACY = ['handle', 'body html', 'variant sku', 'variant price', 'variant inventory qty', 'option1 name', 'option1 value', 'image src', 'variant grams', 'variant compare at price'];
 
   const QB_ROLES = [
-    ['Date', ['date', 'transaction date', 'posting date', 'posted date', 'post date', 'trans date', 'txn date', 'value date', 'booking date', 'effective date']],
+    ['Date', ['date', 'transaction date', 'posting date', 'posted date', 'post date', 'posted', 'posting', 'trans date', 'txn date', 'value date', 'booking date', 'effective date']],
     ['Description', ['description', 'transaction description', 'payee', 'merchant', 'name', 'details', 'transaction details', 'narrative', 'memo', 'reference', 'particulars']],
     ['Amount', ['amount', 'transaction amount', 'amt', 'net amount', 'total', 'value', 'amount usd']],
     ['Debit', ['debit', 'debits', 'debit amount', 'withdrawal', 'withdrawals', 'withdrawal amount', 'money out', 'paid out', 'payments', 'charges']],
@@ -266,6 +266,28 @@
     }
     return { roleOf, indexOf };
   }
+
+  /** Second pass for QuickBooks: headers that contain a keyword, like "Payment type and details". */
+  const QB_KEYWORDS = [
+    ['Date', /\b(date|posted|posting|dated)\b/],
+    ['Debit', /\b(debit|debits|withdrawals?|paid out|money out|charges?)\b/],
+    ['Credit', /\b(credit|credits|deposits?|paid in|money in|receipts?)\b/],
+    ['Amount', /\bamount\b/],
+    ['Description', /\b(description|details|narrative|particulars|transaction|payee|merchant|memo)\b/]
+  ];
+  function assignQbRoles(keys) {
+    const res = assignRoles(keys, QB_ROLES);
+    const { roleOf, indexOf } = res;
+    for (const [role, re] of QB_KEYWORDS) {
+      if (indexOf[role] !== undefined) continue;
+      if ((role === 'Debit' || role === 'Credit') && indexOf.Amount !== undefined) continue;
+      if (role === 'Amount' && (indexOf.Debit !== undefined || indexOf.Credit !== undefined)) continue;
+      const idx = keys.findIndex((k, i) => roleOf[i] === null && re.test(k) && !/\bbalance\b/.test(k));
+      if (idx !== -1) { roleOf[idx] = role; indexOf[role] = idx; }
+    }
+    return res;
+  }
+  const NON_TXN = /^(opening|closing|starting|ending|previous|new)? ?balance\b|\bbalance (brought|carried) forward\b|\bbalance forward\b|^(sub)?totals?\b|^total (purchases|payments|credits|debits|deposits|withdrawals|fees|interest)/i;
 
   function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
 
@@ -362,7 +384,7 @@
       if (badQty) stats.warnings.push(plural(badQty, 'quantity or weight is', 'quantities or weights are') + ' not a whole number and ' + (badQty > 1 ? 'were' : 'was') + ' left as-is.');
       stats.lineEnding = '\n';
     } else if (opt.preset === 'quickbooks') {
-      const { roleOf, indexOf } = assignRoles(keys, QB_ROLES);
+      const { roleOf, indexOf } = assignQbRoles(keys);
       const di = indexOf.Date, de = indexOf.Description, am = indexOf.Amount, db = indexOf.Debit, cr = indexOf.Credit;
       if (di === undefined) stats.warnings.push('No date column was found. QuickBooks needs a "Date" column.');
       if (de === undefined) stats.warnings.push('No description column was found. QuickBooks needs a "Description" column.');
@@ -384,8 +406,13 @@
       });
       stats.headerChanges = stats.headerChanges.filter((c) => c.from !== c.to);
 
+      let skipped = 0;
       outRows = body.map((r) => {
         const cell = (i) => (i === undefined ? '' : cleanText(r[i] == null ? '' : r[i], true));
+        // Balance and total lines are not transactions: QuickBooks would import them as money moving.
+        const dsc = cell(de);
+        const hasAmount = [am, db, cr].some((i) => cell(i) !== '');
+        if (r.some((c) => String(c || '').trim() !== '') && (NON_TXN.test(dsc) || (!hasAmount && NON_TXN.test(cell(di) || dsc)) || (!cell(di) && hasAmount && /\btotal\b/i.test(r.join(' '))))) { skipped++; return null; }
         let date = cell(di);
         if (date) {
           const p = parseDate(date, order);
@@ -415,7 +442,8 @@
         const original = [r[di], r[de], r[am], r[db], r[cr]].filter((x) => x !== undefined).map(String);
         if (out.slice(2).some((v) => v && !original.includes(v))) stats.amountsFixed++;
         return out.concat(extraIdx.map((i) => cleanText(r[i] == null ? '' : r[i], true)));
-      });
+      }).filter((r) => r !== null);
+      if (skipped) stats.notes.push('Skipped ' + plural(skipped, 'balance or total line', 'balance and total lines') + ', because they aren’t transactions.');
       if (badDates) stats.warnings.push(plural(badDates, 'date', 'dates') + ' could not be read and ' + (badDates > 1 ? 'were' : 'was') + ' left as-is. QuickBooks needs one date format for every row.');
       if (badAmounts) stats.warnings.push(plural(badAmounts, 'amount is', 'amounts are') + ' not a number and ' + (badAmounts > 1 ? 'were' : 'was') + ' left as-is.');
       stats.lineEnding = '\r\n';

@@ -51,3 +51,9 @@ test('file kinds are recognised', () => {
   assert.equal(D.kind(b(0xd0, 0xcf), 'old.doc'), 'otherdoc');
   assert.equal(D.kind(b(0x50, 0x4b, 3, 4), 'book.xlsx'), null);
 });
+
+test('Word: merged title row and a table nested inside a cell', async () => {
+  const d = await D.readDocx(fs.readFileSync(path.join(__dirname, 'fixtures', 'merged-title.docx')), X);
+  assert.deepEqual(d.rows[1], ['Product Name', 'Item SKU', 'Retail Price', 'Qty On Hand']);
+  assert.deepEqual(d.rows[2], ['Black Sunglasses polarized', 'bs 001', '$24.99', '1,200']);
+});
