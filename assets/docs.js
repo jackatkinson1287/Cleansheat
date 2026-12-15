@@ -279,8 +279,9 @@
 
   // Draw a picture onto a canvas big enough for small print to be readable.
   function toCanvas(source, w, h) {
-    const target = 2400;
-    const scale = Math.max(1, Math.min(3, target / Math.max(w, 1)));
+    // About 2,400–2,800 pixels across reads well: small screenshots are enlarged, and big phone
+    // photos are reduced so a phone doesn't run out of memory.
+    const scale = w < 2400 ? Math.min(3, 2400 / Math.max(w, 1)) : Math.max(0.25, 2800 / w);
     const c = document.createElement('canvas');
     c.width = Math.round(w * scale); c.height = Math.round(h * scale);
     const g = c.getContext('2d');
@@ -384,10 +385,27 @@
   function flatten(c) {
     if (typeof self !== 'undefined' && self.OCR_NO_FLATTEN) return c;
     const w = c.width, h = c.height, g = c.getContext('2d', { willReadFrequently: true });
+    // Blur by shrinking the page to a small thumbnail and stretching it back: this works in every
+    // browser (canvas "filter" is missing in older Safari).
+    const sw = Math.max(8, Math.round(w / 48)), sh = Math.max(8, Math.round(h / 48));
+    const small = document.createElement('canvas'); small.width = sw; small.height = sh;
+    const sc = small.getContext('2d'); sc.imageSmoothingQuality = 'high'; sc.drawImage(c, 0, 0, sw, sh);
+    // Ink is dark: take the brightest of each pixel's neighbours so text doesn't darken the background.
+    const sd = sc.getImageData(0, 0, sw, sh), sp = sd.data, mx = new Uint8ClampedArray(sp.length);
+    for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) {
+      let m = 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const yy = Math.min(sh - 1, Math.max(0, y + dy)), xx = Math.min(sw - 1, Math.max(0, x + dx));
+        const k = (yy * sw + xx) * 4, v = 0.299 * sp[k] + 0.587 * sp[k + 1] + 0.114 * sp[k + 2];
+        if (v > m) m = v;
+      }
+      const k = (y * sw + x) * 4; mx[k] = mx[k + 1] = mx[k + 2] = m; mx[k + 3] = 255;
+    }
+    sc.putImageData(new ImageData(mx, sw, sh), 0, 0);
     const bg = document.createElement('canvas'); bg.width = w; bg.height = h;
     const bgc = bg.getContext('2d', { willReadFrequently: true });
-    bgc.filter = 'blur(' + Math.max(8, Math.round(w / 60)) + 'px)';
-    bgc.drawImage(c, 0, 0);
+    bgc.imageSmoothingQuality = 'high';
+    bgc.drawImage(small, 0, 0, w, h);
     const a = g.getImageData(0, 0, w, h), b = bgc.getImageData(0, 0, w, h).data, d = a.data;
     for (let i = 0; i < d.length; i += 4) {
       const y = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
@@ -397,17 +415,21 @@
       d[i] = d[i + 1] = d[i + 2] = v;
     }
     g.putImageData(a, 0, 0);
+    small.width = small.height = bg.width = bg.height = 0;
     return c;
   }
 
-  async function ocrCanvases(canvases, onProgress) {
+  // getPage(i) returns a canvas for page i. Pages are drawn and read one at a time and then let go,
+  // so a long scan doesn't run a phone out of memory.
+  async function ocrPages(count, getPage, onProgress) {
     const worker = await getOcr();
-    canvases = canvases.map(flatten);
     const pages = [], unsure = [];
     let text = '', words = 0;
-    for (let i = 0; i < canvases.length; i++) {
-      ocrProgress = (p) => onProgress && onProgress((i + p) / canvases.length);
-      const { data } = await worker.recognize(canvases[i], { rotateAuto: true }, { blocks: true, text: true });
+    for (let i = 0; i < count; i++) {
+      ocrProgress = (p) => onProgress && onProgress((i + p) / count);
+      let canvas = flatten(await getPage(i));
+      const { data } = await worker.recognize(canvas, { rotateAuto: true }, { blocks: true, text: true });
+      canvas.width = canvas.height = 0; canvas = null;
       const r = itemsFromOcr(data);
       pages.push(r.items); unsure.push(...r.unsure); text += ' ' + r.text; words += r.items.length;
     }
@@ -428,7 +450,8 @@
       } catch (e2) { return { rows: [], undecodable: true }; }
     }
     const canvas = toCanvas(bmp, bmp.width || bmp.naturalWidth, bmp.height || bmp.naturalHeight);
-    return ocrCanvases([canvas], onProgress);
+    if (bmp.close) bmp.close();
+    return ocrPages(1, async () => canvas, onProgress);
   }
 
   async function readScannedPdf(buffer, onProgress, lib) {
@@ -436,19 +459,20 @@
     const task = pdfjs.getDocument({ data: new Uint8Array(buffer), isEvalSupported: false, disableFontFace: true });
     const doc = await task.promise;
     const n = Math.min(doc.numPages, 30);
-    const canvases = [];
-    for (let p = 1; p <= n; p++) {
-      const page = await doc.getPage(p);
-      const vp1 = page.getViewport({ scale: 1 });
-      const vp = page.getViewport({ scale: Math.min(4, 2400 / vp1.width) });
-      const c = document.createElement('canvas');
-      c.width = Math.round(vp.width); c.height = Math.round(vp.height);
-      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
-      await page.render({ canvasContext: g, viewport: vp }).promise;
-      canvases.push(c);
-    }
-    await task.destroy();
-    const out = await ocrCanvases(canvases, onProgress);
+    let out;
+    try {
+      out = await ocrPages(n, async (i) => {
+        const page = await doc.getPage(i + 1);
+        const vp1 = page.getViewport({ scale: 1 });
+        const vp = page.getViewport({ scale: Math.min(4, 2400 / vp1.width) });
+        const c = document.createElement('canvas');
+        c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+        const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+        await page.render({ canvasContext: g, viewport: vp }).promise;
+        page.cleanup();
+        return c;
+      }, onProgress);
+    } finally { await task.destroy(); }
     out.pageCount = doc.numPages; out.pagesRead = n;
     return out;
   }
@@ -464,8 +488,12 @@
   let pdfjsPromise = null;
   function loadPdfjs() {
     if (!pdfjsPromise) {
-      pdfjsPromise = import('/assets/vendor/pdfjs/pdf.min.mjs').then((lib) => {
-        lib.GlobalWorkerOptions.workerSrc = '/assets/vendor/pdfjs/pdf.worker.min.mjs';
+      // The modern build needs very recent browsers (Promise.try, Math.sumPrecise). Older Safari,
+      // Firefox and Chrome get the legacy build, which brings its own polyfills.
+      const modern = typeof Promise.try === 'function' && typeof Math.sumPrecise === 'function' && typeof Promise.withResolvers === 'function';
+      const dir = '/assets/vendor/pdfjs/' + (modern && !(typeof self !== 'undefined' && self.PDF_LEGACY) ? '' : 'legacy/');
+      pdfjsPromise = import(dir + 'pdf.min.mjs').then((lib) => {
+        lib.GlobalWorkerOptions.workerSrc = dir + 'pdf.worker.min.mjs';
         return lib;
       });
     }
@@ -495,7 +523,7 @@
     if (chars < 20) return { rows: [], scanned: true, pageCount: doc.numPages };
     const allText = pages.map((items) => items.map((i) => i.str).join(' ')).join(' ');
     const out = addMissingYears(rowsFromTextItems(pages), allText);
-    return { rows: out.rows, yearAdded: out.year, scanned: false, pageCount: doc.numPages, figures: moneyFigures(allText) };
+    return { rows: out.rows, yearAdded: out.year, scanned: false, pageCount: doc.numPages, pagesRead: maxPages, figures: moneyFigures(allText) };
   }
 
   // ---- Word (.docx) --------------------------------------------------------

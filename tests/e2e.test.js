@@ -285,6 +285,57 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
       await ctx7.close();
     });
 
+    await t.test('visitor journey: new month, private browsing, re-downloads, odd codes, broken PDFs', async () => {
+      // Last month's 3 free files don't count this month.
+      const c1 = await browser.newContext({ acceptDownloads: true });
+      const a = await c1.newPage();
+      await a.goto(base);
+      await a.evaluate(() => { localStorage.setItem('cs_month', '2000-01'); localStorage.setItem('cs_count', '3'); });
+      await a.reload();
+      assert.match(await a.textContent('#planBadge'), /3/);
+      await a.click('#sampleBtn');
+      await a.waitForSelector('#downloadBtn:not(.hidden)');
+      assert.ok(await a.isHidden('#paywall'));
+      // Downloading the same file twice uses one free file, even at the limit.
+      await a.evaluate(() => localStorage.setItem('cs_count', '2'));
+      await a.click('label[for=p-quickbooks]');
+      await a.setInputFiles('#fileInput', { name: 'b.csv', mimeType: 'text/csv', buffer: Buffer.from('Date,Description,Amount\n12/03/2026,A,-1.00\n') });
+      await a.waitForSelector('#downloadBtn:not(.hidden)');
+      await Promise.all([a.waitForEvent('download'), a.click('#downloadBtn')]);
+      assert.equal(await a.evaluate(() => localStorage.getItem('cs_count')), '3');
+      await Promise.all([a.waitForEvent('download'), a.click('#downloadBtn')]);
+      assert.equal(await a.evaluate(() => localStorage.getItem('cs_count')), '3', 'same file again is free');
+      // A different file at the limit is behind the paywall.
+      await a.setInputFiles('#fileInput', { name: 'c.csv', mimeType: 'text/csv', buffer: Buffer.from('Date,Description,Amount\n12/04/2026,B,-2.00\n') });
+      await a.waitForSelector('#paywall:not(.hidden)');
+      // The access code works with stray spaces and any capitals.
+      await a.click('#unlockToggle');
+      await a.fill('#unlockInput', '  Cleansheet-Pro-2026 ');
+      await a.click('#unlockForm button');
+      await a.waitForSelector('#paywall.hidden', { state: 'attached' });
+      await c1.close();
+
+      // Private browsing where storage is blocked: the tool still cleans and downloads.
+      const c2 = await browser.newContext({ acceptDownloads: true });
+      await c2.addInitScript(() => { Object.defineProperty(window, 'localStorage', { get() { throw new Error('blocked'); } }); });
+      const b = await c2.newPage();
+      const errs = [];
+      b.on('pageerror', (e) => errs.push(e.message));
+      await b.goto(base);
+      await b.click('label[for=p-quickbooks]');
+      await b.setInputFiles('#fileInput', { name: 'p.csv', mimeType: 'text/csv', buffer: Buffer.from('Date,Description,Amount\n12/03/2026,A,-1.00\n') });
+      await b.waitForSelector('#downloadBtn:not(.hidden)');
+      const [d] = await Promise.all([b.waitForEvent('download'), b.click('#downloadBtn')]);
+      assert.equal(d.suggestedFilename(), 'p_cleaned.csv');
+      // Password-protected and damaged PDFs get plain-English help.
+      await b.setInputFiles('#fileInput', path.join(FIX, 'password.pdf'));
+      await b.waitForFunction(() => /password-protected/.test(document.getElementById('notices').textContent), null, { timeout: 30000 });
+      await b.setInputFiles('#fileInput', path.join(FIX, 'corrupt.pdf'));
+      await b.waitForFunction(() => /damaged|find a table/.test(document.getElementById('notices').textContent), null, { timeout: 60000 });
+      assert.deepEqual(errs, []);
+      await c2.close();
+    });
+
     await t.test('every button and link works', async () => {
       const ctx4 = await browser.newContext({ viewport: { width: 1360, height: 900 } });
       const p4 = await ctx4.newPage();

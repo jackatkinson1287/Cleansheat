@@ -135,7 +135,7 @@
       const D = window.CleanSheetDocs;
       const k = D ? D.kind(bytes, file.name) : null;
       if (k === 'image') {
-        showLoading('Reading the text in your photo… (the first photo takes a few extra seconds to set up)');
+        showLoading('Reading the text in your photo… The first photo downloads the text reader (about 6 MB), which can take up to a minute on a slow connection.');
         try {
           const r = await D.readImage(new Blob([bytes], { type: file.type || '' }), progress);
           if (r.undecodable) { showError('Your browser can’t open this picture format. On iPhone, share the photo as JPEG (or take a screenshot of it) and drop that here.'); return; }
@@ -144,7 +144,9 @@
           if (r.yearAdded) notes.push('Some dates had no year, so we added ' + r.yearAdded + ' from the statement.');
           setFile(file.name, C.serializeCSV(r.rows), file.size, notes.join(' '), r);
         } catch (e) {
-          showError('We couldn’t read this photo (' + e.message + '). Try again, or use the CSV, Excel or PDF version of the file.');
+          showError(/load the text reader/.test(e.message) || !navigator.onLine
+            ? 'The text reader couldn’t be downloaded. Check your internet connection and try again.'
+            : 'We couldn’t read this photo. Try again, or use the CSV, Excel or PDF version of the file.');
         }
         return;
       }
@@ -157,7 +159,7 @@
         try {
           let pdf = await D.readPdf(bytes);
           if (pdf.scanned) {
-            showLoading('This PDF is a scan, so we’re reading the text in it… (the first scan takes a few extra seconds to set up)');
+            showLoading('This PDF is a scan, so we’re reading the text in it… The first scan downloads the text reader (about 6 MB), which can take up to a minute on a slow connection.');
             const r = await D.readScannedPdf(bytes, progress);
             if (r.unreadable || r.rows.length < 2) { showError('We couldn’t find a table in this scanned PDF. If the scan is faint or blurry, scan it again at 300 dpi, or download the statement as CSV, Excel or a text PDF instead.'); return; }
             const notes = ['This PDF is a scan, so we read the text in it' + (r.pagesRead < r.pageCount ? ' (the first ' + r.pagesRead + ' of ' + r.pageCount + ' pages)' : '') + '. Numbers read from scans can be wrong, so compare the preview with your original.'];
@@ -166,11 +168,15 @@
             return;
           }
           if (pdf.rows.length < 2) { showError('We couldn’t find a table in this PDF. CleanSheet reads PDFs with rows and columns, like bank statements and price lists.'); return; }
-          const notes = ['Read the table from your ' + pdf.pageCount + '-page PDF. Check the preview, because columns in PDFs are occasionally split or joined.'];
+          const notes = [pdf.pagesRead < pdf.pageCount
+            ? 'Read the first ' + pdf.pagesRead + ' of ' + pdf.pageCount + ' pages. Split longer PDFs into parts of ' + pdf.pagesRead + ' pages or fewer to read the rest.'
+            : 'Read the table from your ' + pdf.pageCount + '-page PDF.'];
           if (pdf.yearAdded) notes.push('Some dates had no year, so we added ' + pdf.yearAdded + ' from the statement.');
           setFile(file.name, C.serializeCSV(pdf.rows), file.size, notes.join(' '), pdf);
         } catch (e) {
-          showError('We couldn’t open this PDF (' + e.message + '). If it’s password-protected, remove the password and try again.');
+          if (e && /load the text reader/.test(e.message)) showError('The text reader couldn’t be downloaded. Check your internet connection and try again.');
+          else if (e && (e.name === 'PasswordException' || /password/i.test(e.message))) showError('This PDF is password-protected. Open it, choose Print → Save as PDF to make a copy without the password, then drop that copy here.');
+          else showError('We couldn’t open this PDF. It may be damaged or only partly downloaded: download it again from your bank or supplier and try once more.');
         }
         return;
       }
@@ -381,7 +387,7 @@
         td.textContent = v; td.title = v + ' (click to edit)';
         const digits = String(v).replace(/[^\d]/g, '');
         if (digits.length >= 2 && unsure.has(digits) && !(r.stats.balanceCheck && !bad.has(i))) td.classList.add('unsure');
-        td.contentEditable = 'plaintext-only';
+        try { td.contentEditable = 'plaintext-only'; } catch (e) { td.contentEditable = 'true'; }
         td.spellcheck = false;
         td.addEventListener('focus', () => { td.title = ''; });
         td.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); td.blur(); } });
@@ -422,7 +428,7 @@
 
   function renderPaywall() {
     const u = usage();
-    const blocked = !u.isPro && u.remaining === 0;
+    const blocked = !u.isPro && u.remaining === 0 && !(current && store('cs_last') === current.name + '|' + current.text.length);
     els.paywall.classList.toggle('hidden', !blocked);
     els.download.classList.toggle('hidden', blocked || !lastResult);
   }
@@ -430,7 +436,10 @@
   function download() {
     if (!lastResult || !current) return;
     const u = usage();
-    if (!u.isPro && u.remaining === 0) { renderPaywall(); return; }
+    // Downloading the same file again (say, after fixing a cell) doesn't use another free file.
+    const fileKey = current.name + '|' + current.text.length;
+    const again = store('cs_last') === fileKey;
+    if (!u.isPro && u.remaining === 0 && !again) { renderPaywall(); return; }
     const name = current.name.replace(/\.(csv|tsv|txt|xlsx|xlsm|pdf|docx|jpe?g|png|heic|heif|webp|gif|tiff?|bmp)$/i, '') + '_cleaned.csv';
     const csv = lastResult.edited ? C.serializeCSV([lastResult.headers].concat(lastResult.rows), lastResult.stats.lineEnding) : lastResult.csv;
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
@@ -439,7 +448,7 @@
     a.href = url; a.download = name;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    if (!u.isPro) store('cs_count', String(u.count + 1));
+    if (!u.isPro && !again) { store('cs_count', String(u.count + 1)); store('cs_last', fileKey); }
     renderPlan();
     flash('Downloaded ' + name);
   }

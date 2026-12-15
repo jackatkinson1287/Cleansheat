@@ -24,11 +24,14 @@ test('PDF layouts: every row matches the known answer', { skip: !chromium && 'Pl
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || (fs.existsSync('/usr/bin/google-chrome') ? '/usr/bin/google-chrome' : undefined) });
   try {
+    // Run every layout with the modern PDF reader and with the legacy one older browsers get.
+    for (const legacy of [false, true]) {
     const page = await browser.newPage();
+    if (legacy) await page.addInitScript(() => { self.PDF_LEGACY = 1; });
     await page.goto('http://127.0.0.1:' + server.address().port + '/');
     for (const f of fs.readdirSync(FX).filter((x) => x.endsWith('.json')).sort()) {
       const meta = JSON.parse(fs.readFileSync(path.join(FX, f), 'utf8'));
-      await t.test(meta.name, async () => {
+      await t.test(meta.name + (legacy ? ' (older browsers)' : ''), async () => {
         const b64 = fs.readFileSync(path.join(FX, meta.name + '.pdf')).toString('base64');
         const res = await page.evaluate(async ([b64, meta]) => {
           const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
@@ -44,6 +47,8 @@ test('PDF layouts: every row matches the known answer', { skip: !chromium && 'Pl
         assert.deepEqual(res.warnings, []);
         if (res.bc) assert.deepEqual(res.bc.bad, [], 'every amount agrees with the running balance');
       });
+    }
+    await page.close();
     }
   } finally {
     await browser.close();
