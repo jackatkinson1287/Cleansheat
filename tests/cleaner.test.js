@@ -160,8 +160,12 @@ test('General: options can be turned off', () => {
 });
 
 test('warns about rows with more values than headers', () => {
-  const r = C.cleanCsv('name,price\nWidget,1,000\n', { preset: 'general' });
+  const r = C.cleanCsv('name,colour\nWidget,red,blue\n', { preset: 'general' });
   assert.ok(r.stats.warnings.some((w) => /more values than there are headers/.test(w)));
+  // A number split by its thousands comma is put back together instead.
+  const j = C.cleanCsv('name,price\nWidget,1,000\n', { preset: 'general' });
+  assert.deepEqual(j.rows, [['Widget', '1,000']]);
+  assert.deepEqual(j.stats.warnings, []);
 });
 
 test('handles an empty file', () => {
