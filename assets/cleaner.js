@@ -252,7 +252,7 @@
     ['Barcodes', ['barcodes', 'barcode', 'variant barcode', 'upc', 'ean', 'gtin', 'upc code']],
     ['Price', ['price', 'variant price', 'retail price', 'selling price', 'sell price', 'sale price', 'unit price', 'retail', 'price usd', 'price cad', 'price eur', 'price gbp']],
     ['Compare-at price', ['compare at price', 'variant compare at price', 'msrp', 'rrp', 'list price', 'original price']],
-    ['Cost per item', ['cost per item', 'cost', 'unit cost', 'wholesale price', 'wholesale cost', 'cost price']],
+    ['Cost per item', ['cost per item', 'cost', 'unit cost', 'wholesale price', 'wholesale cost', 'cost price', 'wholesale', 'wholesale usd', 'wholesale cad', 'wholesale eur', 'wholesale gbp', 'cost usd', 'cost cad', 'cost eur', 'cost gbp']],
     ['Inventory quantity', ['inventory quantity', 'variant inventory qty', 'inventory qty', 'qty', 'quantity', 'stock', 'stock qty', 'inventory', 'on hand', 'qty on hand', 'available']],
     ['Weight value (grams)', ['weight value grams', 'variant grams', 'grams', 'weight grams', 'weight g']],
     ['Product image URL', ['product image url', 'image src', 'image url', 'image', 'image link', 'photo url']],
@@ -516,8 +516,8 @@
       // Supplier sheets often have only a short "Description" for the product name: use it as the Title.
       if (indexOf.Title === undefined && indexOf['URL handle'] === undefined && indexOf.Description !== undefined) {
         const di = indexOf.Description;
-        const vals = body.map((r) => String(r[di] == null ? '' : r[di]).trim()).filter(Boolean);
-        const short = vals.length && vals.every((v) => v.length <= 120 && !/<[a-z/][^>]*>/i.test(v) && !/[.!?]\s+\S/.test(v));
+        const vals = body.map((r) => String(r[di] == null ? '' : r[di]).replace(/<[^>]+>/g, '').trim()).filter(Boolean);
+        const short = vals.length && vals.every((v) => v.length <= 120 && !/[.!?]\s+\S/.test(v));
         if (short) {
           roleOf[di] = 'Title'; indexOf.Title = di; delete indexOf.Description;
           stats.notes.push('Used the "' + (rawHeaders[di] || 'Description') + '" column as the product Title, since there was no product name column.');
@@ -529,7 +529,9 @@
       if (indexOf.Title === undefined && indexOf['URL handle'] === undefined) {
         stats.warnings.push('No product title column was found. Shopify needs a "Title" column to create products. Rename your product name column to "Title".');
       }
-      let badPrices = 0, badQty = 0;
+      let badPrices = 0, badQty = 0, blanked = 0;
+      // Files that write prices as 4,50 also write a thousand as 1.200.
+      const euro = body.some((r) => r.some((c) => /^[€$£]?\s*\d+,\d{2}\s*[€$£]?$/.test(String(c == null ? '' : c).trim())));
       outRows = body.map((r) => rawHeaders.map((_, i) => {
         const raw = r[i] == null ? '' : r[i];
         const role = roleOf[i];
@@ -540,18 +542,20 @@
           v = v.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').replace(/&quot;/gi, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim();
         }
         if (role === 'URL handle' && v) v = slugify(v);
+        if ((role === 'Price' || role === 'Compare-at price' || role === 'Cost per item') && /^(n\/?a|none|tbd|tba|-+|—|\?)$/i.test(v)) { blanked++; v = ''; }
         if ((role === 'Price' || role === 'Compare-at price' || role === 'Cost per item') && v) {
           const n = parseAmount(v);
           if (Number.isNaN(n)) badPrices++; else v = formatMoney(n);
         }
         if ((role === 'Inventory quantity' || role === 'Weight value (grams)') && v) {
-          const n = parseAmount(v);
+          const n = parseAmount(euro && /^\d{1,3}(\.\d{3})+$/.test(v) ? v.replace(/\./g, '') : v);
           if (Number.isNaN(n) || (role === 'Inventory quantity' && !Number.isInteger(n))) badQty++;
           else v = String(role === 'Inventory quantity' ? n : Math.round(n));
         }
         return track(String(raw), v);
       }));
       if (badPrices) stats.warnings.push(plural(badPrices, 'price is', 'prices are') + ' not a number and ' + (badPrices > 1 ? 'were' : 'was') + ' left as-is. Shopify will reject ' + (badPrices > 1 ? 'them' : 'it') + '.');
+      if (blanked) stats.notes.push('Left ' + plural(blanked, 'price', 'prices') + ' like "n/a" blank, because Shopify only accepts numbers there.');
       if (badQty) stats.warnings.push(plural(badQty, 'quantity or weight is', 'quantities or weights are') + ' not a whole number and ' + (badQty > 1 ? 'were' : 'was') + ' left as-is.');
       stats.lineEnding = '\n';
     } else if (opt.preset === 'quickbooks') {
@@ -604,7 +608,7 @@
         // Balance and total lines are not transactions: QuickBooks would import them as money moving.
         const dsc = cell(de);
         const hasAmount = [am, db, cr].some((i) => cell(i) !== '');
-        if (r.some((c) => String(c || '').trim() !== '') && (NON_TXN.test(dsc) || (!hasAmount && NON_TXN.test(cell(di) || dsc)) || (!cell(di) && hasAmount && /\btotal\b/i.test(r.join(' '))))) {
+        if (r.some((c) => String(c || '').trim() !== '') && (NON_TXN.test(dsc) || (!hasAmount && NON_TXN.test(cell(di) || dsc)) || (!cell(di) && hasAmount && /\btotal\b/i.test(r.join(' '))) || NON_TXN.test(cell(di)))) {
           // An opening / brought-forward balance seeds the running-balance check.
           if (!seenTxn && opening === null && /^(opening|starting|beginning|previous)? ?balance\b|brought forward|balance forward/i.test(dsc || cell(di))) {
             const ob = parseAmount(bi !== -1 && cell(bi) ? cell(bi) : [am, cr, db].map(cell).find((t) => t) || '');

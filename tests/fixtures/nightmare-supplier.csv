@@ -1,0 +1,8 @@
+﻿Item Code;Description;Wholesale €;Retail Price;Qty on hand;Barcode
+"  ts-blk s ";"T-Shirt <b>Black</b> &amp; Bold — Small";4,50;"19,99 €";"1.200";0012345678905
+ts-blk-m;T-Shirt Black & Bold — Medium;4,50;19,99;;0012345678912
+TS-BLK-M;T-Shirt Black & Bold — Medium;4,50;19,99;;0012345678912
+
+mug-☕;"Café Mug, 12oz
+(white)";3;12;7;
+CANDLE-01;Candle — vanilla;n/a;$18;-2;

@@ -198,7 +198,7 @@
         try {
           const book = await X.readXlsx(bytes);
           if (!book.rows.length) { showError('The first sheet of this Excel file is empty.'); return; }
-          const note = 'Read the “' + book.sheetName + '” sheet from your Excel file' + (book.sheetCount > 1 ? ' (the first of ' + book.sheetCount + ' sheets).' : '.');
+          const note = 'Read the “' + book.sheetName + '” sheet from your Excel file' + (book.sheetCount > 1 ? ' (the one with the most data, of ' + book.sheetCount + ' sheets).' : '.');
           setFile(file.name, C.serializeCSV(book.rows), file.size, note);
         } catch (e) {
           showError('We couldn’t open this Excel file (' + e.message + '). In Excel, use File → Save As → CSV UTF-8, then drop that file here.');

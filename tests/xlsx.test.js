@@ -28,3 +28,9 @@ test('detects file types', () => {
 test('a broken file gives a clear error', async () => {
   await assert.rejects(X.readXlsx(new Uint8Array([0x50, 0x4b, 3, 4, 1, 2, 3])), /valid Excel/);
 });
+
+test('reads the sheet with the most data, not a cover sheet', async () => {
+  const r = await X.readXlsx(new Uint8Array(require('fs').readFileSync(__dirname + '/fixtures/two-sheets.xlsx')));
+  assert.equal(r.sheetName, 'Transactions');
+  assert.deepEqual(r.rows[0], ['Date', 'Payee', 'Amount', 'Category']);
+});

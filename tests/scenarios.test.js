@@ -2,6 +2,7 @@
 // Run with: node --test tests/scenarios.test.js
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('fs');
 const C = require('../assets/cleaner.js');
 
 const qb = (text, o) => C.cleanCsv(text, Object.assign({ preset: 'quickbooks' }, o));
@@ -101,4 +102,23 @@ test('long HTML descriptions are not promoted to Title', () => {
 test('receipt exports with Vendor and Total columns map for QuickBooks', () => {
   const r = C.cleanCsv('Date,Vendor,Total\n01/03/2026,Staples,(45.20)\n01/04/2026,Refund,12.00\n', { preset: 'quickbooks' });
   assert.equal(r.csv.split(/\r?\n/)[1], '01/03/2026,Staples,-45.20');
+});
+
+test('nightmare supplier sheet: HTML title, wholesale €, n/a cost, 1.200 quantity, duplicate SKU', () => {
+  const r = C.cleanCsv(fs.readFileSync(__dirname + '/fixtures/nightmare-supplier.csv', 'utf8'), { preset: 'shopify' });
+  const lines = r.csv.trim().split(/\r?\n/);
+  assert.equal(lines[0], 'SKU,Title,Cost per item,Price,Inventory quantity,Barcodes');
+  assert.equal(lines[1], 'TS-BLK-S,T-Shirt Black & Bold — Small,4.50,19.99,1200,0012345678905');
+  assert.ok(r.csv.includes('CANDLE-01,Candle — vanilla,,18.00,-2,'));
+  assert.equal(r.stats.duplicatesRemoved, 1);
+  assert.equal(r.stats.warnings.length, 0);
+});
+
+test('nightmare bank export: total rows labelled in the date column are skipped', () => {
+  const r = C.cleanCsv(fs.readFileSync(__dirname + '/fixtures/nightmare-bank.csv', 'utf8'), { preset: 'quickbooks' });
+  assert.ok(!/total/i.test(r.csv));
+  assert.equal(r.rows.length, 7);
+  assert.equal(r.stats.warnings.length, 0);
+  const bc = C.checkBalances(r.rows.map((x) => Number(x[2])), r.balances, r.opening);
+  assert.equal(bc.bad.length, 0);
 });
