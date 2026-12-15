@@ -178,3 +178,54 @@ test('handles a large file quickly', () => {
   assert.equal(r.stats.outputRows, 50000);
   assert.ok(Date.now() - t < 5000, 'took ' + (Date.now() - t) + 'ms');
 });
+
+const pick = (c) => ({ checked: c.checked, ok: c.ok, bad: c.bad, unchecked: c.unchecked });
+
+test('running balance proves every amount, and flags the one that does not add up', () => {
+  const good = 'Date,Description,Amount,Balance\n10/01/2026,Opening balance,,1000.00\n10/02/2026,COFFEE,-4.50,995.50\n10/02/2026,COFFEE,-4.50,991.00\n10/03/2026,PAYROLL,1200.00,2191.00\n10/04/2026,RENT,-900.00,1291.00\n';
+  const r = C.cleanCsv(good, { preset: 'quickbooks' });
+  assert.equal(r.rows.length, 4, 'two identical coffees on one day are both kept');
+  assert.equal(r.stats.duplicatesRemoved, 0);
+  assert.deepEqual(pick(r.stats.balanceCheck), { checked: 4, ok: 4, bad: [], unchecked: 0 }, 'opening balance lets the first row be checked too');
+
+  const misread = good.replace('1200.00,2191', '1290.00,2191');
+  const m = C.cleanCsv(misread, { preset: 'quickbooks' });
+  assert.deepEqual(m.stats.balanceCheck.bad, [2]);
+
+  // Re-check after the person fixes the cell in the preview.
+  m.rows[2][2] = '1200.00';
+  const again = C.checkBalances(m.rows.map((x) => C.parseAmount(x[2])), m.balances, m.opening);
+  assert.deepEqual(again.bad, []);
+});
+
+test('balance check works newest-first, with debit/credit columns, and with balances only at day end', () => {
+  const newestFirst = 'Date,Details,Debit,Credit,Balance\n10/05/2026,RENT,900.00,,1291.00\n10/04/2026,PAYROLL,,1200.00,2191.00\n10/03/2026,FUEL,60.00,,991.00\n10/02/2026,GROCERY,49.00,,1051.00\n';
+  const r = C.cleanCsv(newestFirst, { preset: 'quickbooks' });
+  assert.deepEqual(r.stats.balanceCheck.bad, []);
+  assert.equal(r.stats.balanceCheck.ok, 3);
+
+  const dayEnd = 'Date,Description,Amount,Balance\n10/01/2026,A,-10.00,90.00\n10/02/2026,B,-5.00,\n10/02/2026,C,-5.00,80.00\n10/03/2026,D,20.00,100.00\n';
+  const d = C.cleanCsv(dayEnd, { preset: 'quickbooks' });
+  assert.deepEqual(pick(d.stats.balanceCheck), { checked: 3, ok: 3, bad: [], unchecked: 1 });
+
+  const none = C.cleanCsv('Date,Description,Amount\n10/01/2026,A,-10.00\n', { preset: 'quickbooks' });
+  assert.equal(none.stats.balanceCheck, null);
+});
+
+test('a one-digit misread is corrected from the balances, a misread balance is tolerated', () => {
+  const csv = 'Date,Description,Amount,Balance\n10/01/2026,A,-10.00,90.00\n10/02/2026,B,-25.00,65.00\n10/03/2026,C,-5.00,60.00\n10/04/2026,D,20.00,80.00\n10/05/2026,E,-12.50,67.50\n10/06/2026,F,100.00,167.50\n10/07/2026,G,-7.25,160.25\n';
+  const misread = csv.replace('B,-25.00', 'B,-28.00');
+  assert.deepEqual(C.cleanCsv(misread, { preset: 'quickbooks' }).stats.balanceCheck.bad, [1], 'flagged without repair');
+  const r = C.cleanCsv(misread, { preset: 'quickbooks', repairAmounts: true });
+  assert.deepEqual(r.stats.repaired, [{ row: 1, from: -28, to: -25 }]);
+  assert.equal(r.rows[1][2], '-25.00');
+  assert.deepEqual(r.stats.balanceCheck.bad, []);
+  // Not a one-digit slip: left alone and flagged.
+  const far = C.cleanCsv(csv.replace('B,-25.00', 'B,-31.00'), { preset: 'quickbooks', repairAmounts: true });
+  assert.deepEqual(far.stats.repaired || [], []);
+  assert.deepEqual(far.stats.balanceCheck.bad, [1]);
+  // A misread balance (65 read as 85) doesn't condemn the amounts around it.
+  const bal = C.cleanCsv(csv.replace('-25.00,65.00', '-25.00,85.00'), { preset: 'quickbooks', repairAmounts: true });
+  assert.deepEqual(bal.stats.repaired || [], []);
+  assert.deepEqual(bal.stats.balanceCheck.bad, []);
+});

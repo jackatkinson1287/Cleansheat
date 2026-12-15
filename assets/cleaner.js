@@ -291,6 +291,83 @@
 
   function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
 
+  // Prove amounts against the statement's own running balance.
+  // amounts[i]: signed amount (NaN if unreadable); balances[i]: printed balance or null.
+  // Tries oldest-first and newest-first order, and both sign conventions, and keeps the best fit.
+  // Returns null when the file has no usable balance column.
+  function checkBalances(amounts, balances, opening) {
+    const n = amounts.length;
+    if (balances.filter((b) => b !== null && !Number.isNaN(b)).length < 2) return null;
+    let best = null;
+    for (const reverse of [false, true]) {
+      for (const sign of [1, -1]) {
+        const order = [...Array(n).keys()];
+        if (reverse) order.reverse();
+        let prev = reverse || opening == null ? null : opening;
+        let pending = 0, group = [];
+        const ok = new Set(), bad = new Set();
+        for (const i of order) {
+          pending += sign * amounts[i];
+          group.push(i);
+          const b = balances[i];
+          if (b === null || Number.isNaN(b)) continue;
+          if (prev !== null) {
+            const good = Math.abs(prev + pending - b) < 0.005;
+            group.forEach((g) => (good ? ok : bad).add(g));
+          }
+          prev = b; pending = 0; group = [];
+        }
+        const score = ok.size - bad.size;
+        if (!best || score > best.score) best = { score, ok, bad, reverse, sign };
+      }
+    }
+    if (best.ok.size < 2 || best.ok.size < best.bad.size * 2) return null;
+    return { checked: best.ok.size + best.bad.size, ok: best.ok.size, bad: [...best.bad].sort((a, b) => a - b), unchecked: n - best.ok.size - best.bad.size, reverse: best.reverse, sign: best.sign };
+  }
+
+  // When a photo or scan misreads a digit, the statement's own balances say what it should be.
+  // Only fixes that change one digit (or a lost minus sign) are made, and only when the balances
+  // on both sides of the row are themselves consistent. Returns [{ row, from, to }] and, for a
+  // misread balance, fixes the balance list in place.
+  function repairWithBalances(amounts, balances, opening, check) {
+    if (!check || !check.bad.length) return [];
+    const n = amounts.length, s = check.sign;
+    const order = [...Array(n).keys()];
+    if (check.reverse) order.reverse();
+    const pos = order.filter((i) => balances[i] !== null);           // rows that carry a balance, in time order
+    const fixes = [];
+    const oneOff = (a, b) => {
+      const x = Math.abs(a).toFixed(2), y = Math.abs(b).toFixed(2);
+      if (Math.sign(a) !== Math.sign(b) && x === y) return true;      // minus sign lost
+      if (Math.sign(a) !== Math.sign(b) || x.length !== y.length) return false;
+      let d = 0; for (let k = 0; k < x.length; k++) if (x[k] !== y[k]) d++;
+      return d === 1;
+    };
+    for (let k = 0; k < pos.length; k++) {
+      const i = pos[k];
+      if (!check.bad.includes(i)) continue;
+      const prevBal = k > 0 ? balances[pos[k - 1]] : (check.reverse ? null : opening);
+      if (prevBal === null || prevBal === undefined) continue;
+      // The rows between the previous balance and this one (usually just this row).
+      const group = order.slice(order.indexOf(k > 0 ? pos[k - 1] : -1) + 1, order.indexOf(i) + 1);
+      const sum = group.reduce((t, g) => t + s * amounts[g], 0);
+      const diff = balances[i] - (prevBal + sum);
+      if (Math.abs(diff) < 0.005) continue;
+      // A misread balance: the next balance agrees with this row's amount.
+      const nxt = pos[k + 1];
+      if (nxt !== undefined) {
+        const g2 = order.slice(order.indexOf(i) + 1, order.indexOf(nxt) + 1);
+        const want = prevBal + sum + g2.reduce((t, g) => t + s * amounts[g], 0);
+        if (Math.abs(want - balances[nxt]) < 0.005) { balances[i] = Math.round((prevBal + sum) * 100) / 100; continue; }
+      }
+      if (group.length !== 1) continue;
+      const g = group[0];
+      const needed = Math.round(s * (balances[i] - prevBal) * 100) / 100;
+      if (!Number.isNaN(amounts[g]) && oneOff(amounts[g], needed)) { fixes.push({ row: g, from: amounts[g], to: needed }); amounts[g] = needed; }
+    }
+    return fixes;
+  }
+
   /* ---------- Main ---------- */
 
   const DEFAULTS = {
@@ -313,6 +390,8 @@
     // Skip blank lines before the header (some bank exports start with them).
     while (parsed.length && parsed[0].every((c) => cleanText(c, true) === '')) parsed.shift();
     // Some banks put a summary block above the real header row. Find the row that looks most like a header.
+    const rowMeta = new WeakMap();
+    let qbOpening = null;
     const roleTable = opt.preset === 'quickbooks' ? QB_ROLES : opt.preset === 'shopify' ? SHOPIFY_ROLES : null;
     if (roleTable && parsed.length > 1) {
       const score = (r) => {
@@ -406,13 +485,22 @@
       });
       stats.headerChanges = stats.headerChanges.filter((c) => c.from !== c.to);
 
-      let skipped = 0;
+      const bi = keys.findIndex((k) => /\bbalance\b/.test(k));
+      let skipped = 0, opening = null, seenTxn = false;
       outRows = body.map((r) => {
         const cell = (i) => (i === undefined ? '' : cleanText(r[i] == null ? '' : r[i], true));
         // Balance and total lines are not transactions: QuickBooks would import them as money moving.
         const dsc = cell(de);
         const hasAmount = [am, db, cr].some((i) => cell(i) !== '');
-        if (r.some((c) => String(c || '').trim() !== '') && (NON_TXN.test(dsc) || (!hasAmount && NON_TXN.test(cell(di) || dsc)) || (!cell(di) && hasAmount && /\btotal\b/i.test(r.join(' '))))) { skipped++; return null; }
+        if (r.some((c) => String(c || '').trim() !== '') && (NON_TXN.test(dsc) || (!hasAmount && NON_TXN.test(cell(di) || dsc)) || (!cell(di) && hasAmount && /\btotal\b/i.test(r.join(' '))))) {
+          // An opening / brought-forward balance seeds the running-balance check.
+          if (!seenTxn && opening === null && /^(opening|starting|previous)? ?balance\b|brought forward|balance forward/i.test(dsc || cell(di))) {
+            const ob = parseAmount(bi !== -1 && cell(bi) ? cell(bi) : [am, cr, db].map(cell).find((t) => t) || '');
+            if (!Number.isNaN(ob)) opening = ob;
+          }
+          skipped++; return null;
+        }
+        if (r.some((c) => String(c || '').trim() !== '')) seenTxn = true;
         let date = cell(di);
         if (date) {
           const p = parseDate(date, order);
@@ -441,8 +529,14 @@
         }
         const original = [r[di], r[de], r[am], r[db], r[cr]].filter((x) => x !== undefined).map(String);
         if (out.slice(2).some((v) => v && !original.includes(v))) stats.amountsFixed++;
-        return out.concat(extraIdx.map((i) => cleanText(r[i] == null ? '' : r[i], true)));
+        const full = out.concat(extraIdx.map((i) => cleanText(r[i] == null ? '' : r[i], true)));
+        const balText = bi === -1 ? '' : cell(bi);
+        const bal = balText ? parseAmount(balText) : null;
+        // Two identical coffees on the same day are real: compare whole source rows, balance included.
+        rowMeta.set(full, { amt: amount === null ? NaN : amount, bal: bal === null || Number.isNaN(bal) ? null : bal, key: JSON.stringify(r) });
+        return full;
       }).filter((r) => r !== null);
+      qbOpening = opening;
       if (skipped) stats.notes.push('Skipped ' + plural(skipped, 'balance or total line', 'balance and total lines') + ', because they aren’t transactions.');
       if (badDates) stats.warnings.push(plural(badDates, 'date', 'dates') + ' could not be read and ' + (badDates > 1 ? 'were' : 'was') + ' left as-is. QuickBooks needs one date format for every row.');
       if (badAmounts) stats.warnings.push(plural(badAmounts, 'amount is', 'amounts are') + ' not a number and ' + (badAmounts > 1 ? 'were' : 'was') + ' left as-is.');
@@ -462,7 +556,8 @@
     for (const row of outRows) {
       if (opt.dropEmpty && row.every((c) => String(c).trim() === '')) { stats.blankRemoved++; continue; }
       if (opt.dedupe) {
-        const key = JSON.stringify(row);
+        const meta = rowMeta.get(row);
+        const key = meta ? meta.key : JSON.stringify(row);
         if (seen.has(key)) { stats.duplicatesRemoved++; continue; }
         seen.add(key);
       }
@@ -482,13 +577,36 @@
       }
     }
 
+    let balances = null, opening = null;
+    if (opt.preset === 'quickbooks' && finalRows.length && rowMeta.has(finalRows[0])) {
+      balances = finalRows.map((r) => rowMeta.get(r).bal);
+      opening = qbOpening;
+      const amounts = finalRows.map((r) => rowMeta.get(r).amt);
+      let check = checkBalances(amounts, balances, opening);
+      if (check && check.bad.length && opt.repairAmounts) {
+        const fixes = repairWithBalances(amounts, balances, opening, check);
+        {
+          const ai = headers.indexOf('Amount'), ci = headers.indexOf('Credit'), di2 = headers.indexOf('Debit');
+          fixes.forEach((f) => {
+            const row = finalRows[f.row];
+            if (ai !== -1) row[ai] = formatMoney(f.to);
+            else { row[ci] = f.to > 0 ? formatMoney(f.to) : ''; row[di2] = f.to < 0 ? formatMoney(-f.to) : ''; }
+          });
+          stats.repaired = fixes;
+          check = checkBalances(amounts, balances, opening) || check;
+        }
+      }
+      stats.balanceCheck = check;
+      if (!check) balances = null;
+    }
+
     stats.outputRows = finalRows.length;
     const all = [headers].concat(finalRows);
-    return { headers, rows: finalRows, csv: serializeCSV(all, stats.lineEnding), stats };
+    return { headers, rows: finalRows, csv: serializeCSV(all, stats.lineEnding), stats, balances, opening };
   }
 
   return {
     decodeBytes, fixMojibake, detectDelimiter, parseCSV, serializeCSV, cleanText, slugify,
-    parseAmount, parseDate, detectDateOrder, formatDate, cleanCsv, DEFAULTS
+    parseAmount, parseDate, detectDateOrder, formatDate, cleanCsv, checkBalances, repairWithBalances, formatMoney, DEFAULTS
   };
 });

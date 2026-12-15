@@ -43,11 +43,12 @@
         if (last && gap < (it.h || 10) * 0.31) {
           last.str += (gap > charW * 0.25 && !/\s$/.test(last.str) && !/^\s/.test(it.str) ? ' ' : '') + it.str;
           last.w = it.x + it.w - last.x;
-        } else cells.push({ str: it.str, x: it.x, w: it.w });
+          if (last.parts || it.parts) last.parts = (last.parts || [{ str: last.str, x: last.x, w: last.w }]).concat(it.parts || [{ str: it.str, x: it.x, w: it.w }]);
+        } else cells.push({ str: it.str, x: it.x, w: it.w, parts: it.parts });
       });
       // Accounting-style cells put "$" at the left edge and the number at the right: join them.
       const joined = [];
-      cells.map((c) => ({ str: c.str.replace(/\s+/g, ' ').trim(), x: c.x, w: c.w })).forEach((c) => {
+      cells.map((c) => ({ str: c.str.replace(/\s+/g, ' ').trim(), x: c.x, w: c.w, parts: c.parts })).forEach((c) => {
         const last = joined[joined.length - 1];
         if (last && /^([$£€¥]|USD|CAD|EUR|GBP|AUD|NZD)$/.test(last.str) && /^[-(]?\d/.test(c.str)) {
           last.str = last.str + c.str; last.w = c.x + c.w - last.x;
@@ -96,7 +97,7 @@
       return pitch > lineH * 1.3 ? (lineH + pitch) / 2 : pitch * 1.15;
     };
     const MONEY = /\d[\d,]*\.\d{2}\b/;
-    const isFooter = (l) => l.cells.some((c) => /^page\s+\d+(\s*(of|\/)\s*\d+)?$/i.test(c.str));
+    const isFooter = (l) => l.cells.some((c) => /^page\s+\d+(\s*(of|\/)\s*\d+)?($|\s)/i.test(c.str)) && l.cells.length <= 2;
     const fontOf = (l) => (l.items[0] && l.items[0].font) || '';
 
     const rows = [];
@@ -104,7 +105,19 @@
     let prev = null;         // { line, row, page, y, font }
     let lastData = null;     // the last row that has digits in it
     const singles = [];      // lone lines decided after all rows are known
-    const placeInto = (row, l, front) => l.cells.forEach((c) => {
+    // A photographed header can run its labels together ("Transaction Posting Description"):
+    // split such a cell word by word into the columns the words sit over.
+    const pieces = (c) => {
+      if (!c.parts || c.parts.length < 2) return [c];
+      const out = [];
+      c.parts.forEach((p) => {
+        const last = out[out.length - 1];
+        if (last && colOf(last) === colOf(p)) { last.str += ' ' + p.str; last.w = p.x + p.w - last.x; }
+        else out.push({ str: p.str, x: p.x, w: p.w });
+      });
+      return out;
+    };
+    const placeInto = (row, l, front) => l.cells.flatMap(pieces).forEach((c) => {
       const i = colOf(c);
       row[i] = row[i] ? (front ? c.str + ' ' + row[i] : row[i] + ' ' + c.str) : c.str;
     });
@@ -115,7 +128,12 @@
       const close = prev && prev.page === l.page && l.y > prev.y && l.y - prev.y < wrapLimit(prev.line.h);
       const prevText = prev ? prev.row.join(' ') : '';
       const prevIsHeader = prev && !/\d/.test(prevText);
-      const cont = close && ((!MONEY.test(text) && MONEY.test(prevText)) ||   // e.g. a date split over two lines
+      const DATE = /^(\d{1,2}[\/.-]\d{1,2}([\/.-]\d{2,4})?|\d{4}-\d{1,2}-\d{1,2}|[A-Za-z]{3,9}\.? \d{1,2}(,? \d{4})?|\d{1,2} [A-Za-z]{3,9}\.?( \d{4})?)$/;
+      const freshDate = DATE.test(l.cells[0].str) && colOf(l.cells[0]) === 0 && DATE.test(prev ? prev.row[0] || '' : '');
+      // From a photo, a wrapped description can come out as two pieces; only a short piece under
+      // the date (like "2026") counts as the rest of a split date there.
+      const dateTail = fontOf(l) !== 'ocr' || (colOf(l.cells[0]) === 0 && l.cells[0].str.length <= 6);
+      const cont = close && !freshDate && ((!MONEY.test(text) && MONEY.test(prevText) && dateTail) ||   // e.g. a date split over two lines
                             (!/\d/.test(text) && prevIsHeader));               // a two-line header
       if (cont) {
         placeInto(prev.row, l);
@@ -162,8 +180,12 @@
       const fits = ls.every((l) => { const c = l.cells[0], ci = colOf(c), col = cols[ci], tol = Math.max(3, l.h * 0.8); const limit = Math.min(cols[ci + 1] ? cols[ci + 1][0] : Infinity, col[1] + Math.max(tol, (col[1] - col[0]) * 0.6)); return c.x >= col[0] - tol && c.x <= col[1] + tol && c.x + c.w <= limit + tol; });
       if (!fits) return;
       const digits = ls.some((l) => /\d/.test(l.cells[0].str));
-      const canA = ga < lim && okFont(ma) && !(ma.header && (first || digits));
-      const canB = gb < lim && okFont(mb) && !mb.header;
+      // Photos carry no font names, so a heading can't be told apart by font. A wrapped line sits one
+      // line-step from its row; a section heading has extra space around it.
+      const ocr = fontOf(top) === 'ocr';
+      const near = (g) => !ocr || !first || digits || ls.length > 1 || g <= Math.min(lineStep * 1.2, top.h * 1.35);
+      const canA = ga < lim && near(ga) && okFont(ma) && !(ma.header && (first || digits));
+      const canB = gb < lim && near(gb) && okFont(mb) && !mb.header;
       // Wrapped text pushed onto the next page, under that page's repeated header: it belongs to the
       // last row of the page before.
       if (ma && ma.header && idx > 0 && rows.findIndex((x) => meta.get(x).header) < idx && ga < lim && !first) {
@@ -226,6 +248,218 @@
     return { rows: out, year: changed ? late : null };
   }
 
+  // ---- Photos and scans: text recognition, entirely in the browser --------
+  // Tesseract (Apache-2.0) runs in a Web Worker from files served by this site.
+  // Nothing is uploaded. The engine (~3 MB) and English data (~3 MB) load on first use.
+  const OCR_BASE = '/assets/vendor/tesseract/';
+  let ocrWorkerPromise = null, ocrProgress = null;
+  function loadScript(src) {
+    return new Promise((res, rej) => {
+      if (typeof Tesseract !== 'undefined') return res();
+      const el = document.createElement('script');
+      el.src = src; el.onload = () => res(); el.onerror = () => rej(new Error('Could not load the text reader.'));
+      document.head.appendChild(el);
+    });
+  }
+  function getOcr() {
+    if (!ocrWorkerPromise) {
+      ocrWorkerPromise = loadScript(OCR_BASE + 'tesseract.min.js').then(async () => {
+        const w = await Tesseract.createWorker('eng', 1, {
+          workerPath: OCR_BASE + 'worker.min.js', corePath: OCR_BASE + 'core', langPath: OCR_BASE + 'lang',
+          workerBlobURL: false, cacheMethod: 'none',
+          logger: (m) => { if (ocrProgress && m.status === 'recognizing text') ocrProgress(m.progress); }
+        });
+        // Sparse-text mode finds every word in a table instead of guessing paragraphs.
+        await w.setParameters({ tessedit_pageseg_mode: '11', preserve_interword_spaces: '1', user_defined_dpi: '300' });
+        return w;
+      }).catch((e) => { ocrWorkerPromise = null; throw e; });
+    }
+    return ocrWorkerPromise;
+  }
+
+  // Draw a picture onto a canvas big enough for small print to be readable.
+  function toCanvas(source, w, h) {
+    const target = 2400;
+    const scale = Math.max(1, Math.min(3, target / Math.max(w, 1)));
+    const c = document.createElement('canvas');
+    c.width = Math.round(w * scale); c.height = Math.round(h * scale);
+    const g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(source, 0, 0, c.width, c.height);
+    return c;
+  }
+
+  // Common look-alike mistakes inside numbers: O for 0, l or I for 1, and "120z" for "12oz".
+  function fixOcrWord(t) {
+    // A minus sign read as a squiggle: "~18.72", "»121.63", "—48.39".
+    t = t.replace(/^[~»«—–_=](?=[$£€]?\d[\d,]*\.\d{2}$)/, '-');
+    // A currency sign read as a letter: "E2,225.62" or "f2,225.62" for £, "S12.50" for $.
+    t = t.replace(/^([-(]?)[EfF](?=\d{1,3}(,\d{3})*\.\d{2}\)?-?$)/, '$1£').replace(/^([-(]?)S(?=\d{1,3}(,\d{3})*\.\d{2}\)?-?$)/, '$1$');
+    if (/^[-(]?[$£€]?[\dOoIl,.]+\)?-?$/.test(t) && (t.match(/\d/g) || []).length >= 2) t = t.replace(/[Oo]/g, '0').replace(/[Il]/g, '1');
+    return t.replace(/(\d)0z\b/g, '$1oz');
+  }
+
+  // Turn recognised words into positioned text. In sparse-text mode the reader groups
+  // words into short phrases that already stop at column gaps, so each phrase is a cell.
+  function itemsFromOcr(data) {
+    const lines = [];
+    (data.blocks || []).forEach((b) => (b.paragraphs || []).forEach((p) => (p.lines || []).forEach((l) => lines.push(l))));
+    const med = (a) => { const s = a.slice().sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : 0; };
+    // Straighten the page. A phone held at an angle makes the tilt change from top to bottom
+    // (keystone), so fit the tilt as a straight line over the height of the page.
+    const pts = lines.filter((l) => l.baseline && l.baseline.x1 - l.baseline.x0 > 150)
+      .map((l) => ({ y: (l.baseline.y0 + l.baseline.y1) / 2, s: (l.baseline.y1 - l.baseline.y0) / (l.baseline.x1 - l.baseline.x0) }))
+      .filter((p) => Math.abs(p.s) < 0.1);
+    const s0 = med(pts.map((p) => p.s));
+    let tiltAt = () => s0;
+    if (pts.length >= 6) {
+      const my = pts.reduce((a, p) => a + p.y, 0) / pts.length, ms = pts.reduce((a, p) => a + p.s, 0) / pts.length;
+      const vy = pts.reduce((a, p) => a + (p.y - my) ** 2, 0);
+      if (vy > 0) {
+        const b = pts.reduce((a, p) => a + (p.y - my) * (p.s - ms), 0) / vy;
+        const a = ms - b * my;
+        // Keep the fit only when it explains the tilts better than one tilt for the whole page.
+        const errFit = pts.reduce((e, p) => e + Math.abs(a + b * p.y - p.s), 0), errOne = pts.reduce((e, p) => e + Math.abs(s0 - p.s), 0);
+        if (errFit < errOne * 0.8) tiltAt = (y) => a + b * y;
+      }
+    }
+    // Gutters: vertical strips of the page that (almost) no word crosses. When columns sit only a
+    // space apart, the reader runs them together; a gutter between two words splits them again.
+    let maxX = 0;
+    lines.forEach((l) => (l.words || []).forEach((w) => { maxX = Math.max(maxX, w.bbox.x1); }));
+    const cover = new Uint16Array(Math.ceil(maxX) + 2);
+    let nLines = 0;
+    lines.forEach((l) => {
+      const ws = (l.words || []).filter((w) => w.text && w.text.trim());
+      if (ws.length) nLines++;
+      ws.forEach((w) => { for (let x = Math.max(0, Math.floor(w.bbox.x0)); x < Math.ceil(w.bbox.x1); x++) cover[x]++; });
+    });
+    const thr = Math.max(1, Math.round(nLines * 0.03));
+    // Column left edges: x positions where many words start.
+    const allWords = [];
+    lines.forEach((l) => (l.words || []).forEach((w) => { if (w.text && w.text.trim()) allWords.push(w); }));
+    const startsNear = (x, tol) => allWords.reduce((n, w) => n + (Math.abs(w.bbox.x0 - x) <= tol ? 1 : 0), 0);
+    const endsNear = (x, tol) => allWords.reduce((n, w) => n + (Math.abs(w.bbox.x1 - x) <= tol ? 1 : 0), 0);
+    const firstStarts = lines.map((l) => (l.words || []).find((w) => w.text && w.text.trim())).filter(Boolean);
+    const leftEdge = firstStarts.length ? Math.min(...firstStarts.map((w) => w.bbox.x0)) : 0;
+    const rowsGuess = Math.max(1, startsNear(leftEdge, 12));
+    const gutterBetween = (a, b, minW) => {
+      let run = 0;
+      for (let x = Math.ceil(a.bbox.x1); x < Math.floor(b.bbox.x0); x++) { run = cover[x] <= thr ? run + 1 : 0; if (run >= minW) return true; }
+      return false;
+    };
+    const items = [], unsure = [];
+    lines.forEach((l) => {
+      const words = (l.words || []).filter((w) => w.text && w.text.trim());
+      if (!words.length) return;
+      const rh = (l.rowAttributes && l.rowAttributes.rowHeight) || med(words.map((w) => w.bbox.y1 - w.bbox.y0)) / 0.8;
+      const h = Math.max(6, rh * 1.1);
+      // Split the phrase at table rules ("|") and at gaps wider than a normal word space.
+      const groups = [];
+      let cur = [];
+      words.forEach((w, i) => {
+        const t = w.text.trim();
+        if (/^[|¦]+$/.test(t)) { if (cur.length) groups.push(cur); cur = []; return; }
+        const prev = cur[cur.length - 1];
+        if (prev && (w.bbox.x0 - prev.bbox.x1 > rh * 1.1 || (nLines >= 8 && gutterBetween(prev, w, Math.max(2, rh * 0.3)) && Math.max(startsNear(w.bbox.x0, rh * 0.4), endsNear(prev.bbox.x1, rh * 0.4)) >= Math.max(4, rowsGuess * 0.25)))) { groups.push(cur); cur = []; }
+        cur.push(w);
+      });
+      if (cur.length) groups.push(cur);
+      groups.forEach((g) => {
+        g.forEach((w) => { w.text = fixOcrWord(w.text.trim().replace(/^[|]+|[|]+$/g, '')); });
+        const str = g.map((w) => w.text).filter(Boolean).join(' ');
+        if (!str) return;
+        const x = g[0].bbox.x0, base = med(g.map((w) => w.bbox.y1)), slope = tiltAt(base);
+        const parts = g.length > 1 ? g.map((w) => ({ str: w.text, x: w.bbox.x0 + slope * base, w: w.bbox.x1 - w.bbox.x0 })).filter((p) => p.str && !/^[|]+$/.test(p.str)) : undefined;
+        items.push({ str, x: x + slope * base, y: base - slope * x, w: g[g.length - 1].bbox.x1 - x, h, font: 'ocr', parts });
+        g.forEach((w) => { if (w.confidence < 75 && /\d/.test(w.text)) unsure.push(w.text.replace(/[^\d]/g, '')); });
+      });
+    });
+    return { items, unsure, text: data.text || '' };
+  }
+
+  // Even out lighting (shadows, a phone's flash falloff) so dark corners don't swallow the print:
+  // divide each pixel by a blurred copy of the page, then stretch the contrast.
+  function flatten(c) {
+    if (typeof self !== 'undefined' && self.OCR_NO_FLATTEN) return c;
+    const w = c.width, h = c.height, g = c.getContext('2d', { willReadFrequently: true });
+    const bg = document.createElement('canvas'); bg.width = w; bg.height = h;
+    const bgc = bg.getContext('2d', { willReadFrequently: true });
+    bgc.filter = 'blur(' + Math.max(8, Math.round(w / 60)) + 'px)';
+    bgc.drawImage(c, 0, 0);
+    const a = g.getImageData(0, 0, w, h), b = bgc.getImageData(0, 0, w, h).data, d = a.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const y = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+      const by = Math.max(40, 0.299 * b[i] + 0.587 * b[i + 1] + 0.114 * b[i + 2]);
+      let v = Math.min(1, y / by);
+      v = Math.max(0, Math.min(255, (v - 0.35) / 0.55 * 255));
+      d[i] = d[i + 1] = d[i + 2] = v;
+    }
+    g.putImageData(a, 0, 0);
+    return c;
+  }
+
+  async function ocrCanvases(canvases, onProgress) {
+    const worker = await getOcr();
+    canvases = canvases.map(flatten);
+    const pages = [], unsure = [];
+    let text = '', words = 0;
+    for (let i = 0; i < canvases.length; i++) {
+      ocrProgress = (p) => onProgress && onProgress((i + p) / canvases.length);
+      const { data } = await worker.recognize(canvases[i], { rotateAuto: true }, { blocks: true, text: true });
+      const r = itemsFromOcr(data);
+      pages.push(r.items); unsure.push(...r.unsure); text += ' ' + r.text; words += r.items.length;
+    }
+    ocrProgress = null;
+    if (words < 8) return { rows: [], unreadable: true };
+    const out = addMissingYears(rowsFromTextItems(pages), text);
+    return { rows: out.rows, yearAdded: out.year, unsure: [...new Set(unsure)].filter((d) => d.length >= 2), figures: moneyFigures(text), ocr: true };
+  }
+
+  async function readImage(blob, onProgress) {
+    let bmp;
+    try { bmp = await createImageBitmap(blob, { imageOrientation: 'from-image' }); }
+    catch (e) {
+      try {
+        const url = URL.createObjectURL(blob);
+        const img = new Image(); img.src = url; await img.decode(); URL.revokeObjectURL(url);
+        bmp = img;
+      } catch (e2) { return { rows: [], undecodable: true }; }
+    }
+    const canvas = toCanvas(bmp, bmp.width || bmp.naturalWidth, bmp.height || bmp.naturalHeight);
+    return ocrCanvases([canvas], onProgress);
+  }
+
+  async function readScannedPdf(buffer, onProgress, lib) {
+    const pdfjs = lib || await loadPdfjs();
+    const task = pdfjs.getDocument({ data: new Uint8Array(buffer), isEvalSupported: false, disableFontFace: true });
+    const doc = await task.promise;
+    const n = Math.min(doc.numPages, 30);
+    const canvases = [];
+    for (let p = 1; p <= n; p++) {
+      const page = await doc.getPage(p);
+      const vp1 = page.getViewport({ scale: 1 });
+      const vp = page.getViewport({ scale: Math.min(4, 2400 / vp1.width) });
+      const c = document.createElement('canvas');
+      c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+      await page.render({ canvasContext: g, viewport: vp }).promise;
+      canvases.push(c);
+    }
+    await task.destroy();
+    const out = await ocrCanvases(canvases, onProgress);
+    out.pageCount = doc.numPages; out.pagesRead = n;
+    return out;
+  }
+
+  // Every money figure printed in the document, so totals can be checked against the rows.
+  function moneyFigures(text) {
+    const out = new Set();
+    (text.match(/\d{1,3}(?:,\d{3})+\.\d{2}|\d+\.\d{2}/g) || []).forEach((m) => out.add(Math.round(parseFloat(m.replace(/,/g, '')) * 100)));
+    return [...out];
+  }
+
   // ---- PDF -----------------------------------------------------------------
   let pdfjsPromise = null;
   function loadPdfjs() {
@@ -261,7 +495,7 @@
     if (chars < 20) return { rows: [], scanned: true, pageCount: doc.numPages };
     const allText = pages.map((items) => items.map((i) => i.str).join(' ')).join(' ');
     const out = addMissingYears(rowsFromTextItems(pages), allText);
-    return { rows: out.rows, yearAdded: out.year, scanned: false, pageCount: doc.numPages };
+    return { rows: out.rows, yearAdded: out.year, scanned: false, pageCount: doc.numPages, figures: moneyFigures(allText) };
   }
 
   // ---- Word (.docx) --------------------------------------------------------
@@ -319,5 +553,5 @@
     return { rows, tableCount: parsed.length };
   }
 
-  return { kind, rowsFromTextItems, addMissingYears, readPdf, readDocx, loadPdfjs };
+  return { kind, moneyFigures, rowsFromTextItems, addMissingYears, readPdf, readDocx, loadPdfjs, readImage, readScannedPdf, itemsFromOcr };
 }));
