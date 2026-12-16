@@ -22,7 +22,9 @@ When the bank feed misses a month, or you're bringing old history into Xero, you
 
 ## Precoded, so most lines arrive coded
 
-Choose "Xero, precoded" and CleanSheet suggests a category for each line and fills in an account code from Xero's standard chart of accounts, such as 420 for meals and 493 for travel. You can change any code to match your own chart, and CleanSheet remembers your codes. Lines it can't code, like transfers, stay on Xero's Reconcile tab as usual.
+Choose "Xero, precoded" and CleanSheet suggests a category for each line and fills in an account code from Xero's standard chart of accounts, such as 420 for meals and 493 for travel. Type your tax rate as it's named in Xero, and Xero creates and reconciles those transactions as it imports them. You can change any code to match your own chart, and CleanSheet remembers your codes. Lines it can't code, like transfers, stay on Xero's Reconcile tab as usual.
+
+One rule from Xero: don't precode a line that pays an invoice or bill already in Xero, or it gets recorded twice. Clear the code on those lines, and match them on the Reconcile tab instead.
 
 ## Any file, many at once
 

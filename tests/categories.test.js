@@ -86,7 +86,11 @@ test('Xero precoded: account codes from categories, editable, tax only on coded 
     ['01/04/2026', '812.00', 'Shopify payout', '', '', '200', 'Tax Exempt'],
     ['01/05/2026', '-100.00', 'Transfer to savings', '', '', '', '']
   ]);
-  assert.deepEqual(r.stats.precoded, { coded: 2, total: 3 });
+  assert.deepEqual(r.stats.precoded, { coded: 2, total: 3, taxRate: true });
+  assert.ok(!r.stats.warnings.some((w) => /needs a tax rate/.test(w)));
+  assert.ok(r.stats.warnings.some((w) => /invoice or bill/.test(w)), 'Xero’s invoice and bill warning is shown');
+  const noTax = C.cleanCsv(csv, { preset: 'quickbooks', qbLayout: 'xero-coded' });
+  assert.ok(noTax.stats.warnings.some((w) => /needs a tax rate/.test(w)), 'missing tax rate is flagged');
   assert.equal(r.stats.balanceCheck.bad.length, 0);
   // Every category either has a starting code or is one people must code themselves.
   const uncoded = Cat.CATEGORIES.filter((c) => !Cat.XERO_CODES[c]);
