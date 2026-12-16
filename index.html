@@ -109,7 +109,11 @@
                   <option value="3">QuickBooks: Date, Description, Amount</option>
                   <option value="4">QuickBooks: Date, Description, Credit, Debit</option>
                   <option value="xero">Xero: Date, Payee, Amount</option>
+                  <option value="xero-coded">Xero, precoded: with account codes</option>
                 </select>
+              </label>
+              <label class="hidden" id="taxWrap">Tax rate <span class="opt-eg">(optional, exactly as named in Xero)</span>
+                <input type="text" id="taxRate" placeholder="e.g. Tax Exempt" autocomplete="off" />
               </label>
             </div>
 
@@ -307,7 +311,7 @@
         <details><summary>Which QuickBooks format does it create?</summary><p>QuickBooks Online’s bank upload accepts either 3 columns (Date, Description, Amount, with money out as negative numbers) or 4 columns (Date, Description, Credit, Debit). CleanSheet can produce either, with every date in the one format you choose. For Xero, pick “Xero: Date, Payee, Amount” under Import into.</p></details>
         <details><summary>Can I combine several statements into one file?</summary><p>Yes. Choose or drop several files at once (up to 24), even a mix of CSV, Excel, PDF and photos. CleanSheet cleans each one, lines up the columns, puts bank statements in date order and removes transactions that appear in two overlapping statements. Two identical purchases on the same day are kept, because the running balance shows they’re real.</p></details>
         <details><summary>Will sizes and colours import as variants in Shopify?</summary><p>Yes. Columns like Size, Colour or Material become Shopify options, and rows with the same product name share a URL handle, so a T-shirt in three sizes imports as one product with three variants instead of three separate products. If two rows have the same product and the same options, CleanSheet tells you before Shopify rejects them.</p></details>
-        <details><summary>Can it sort my transactions into categories?</summary><p>Yes. For bank and card statements, CleanSheet shows your spending by category under the preview, for example Starbucks and Tim Hortons under Meals, Uber under Travel and Shopify payouts under Sales income. Tick “Add a Category column” to put the suggested category in your download. It works from the description, on your device, so check the suggestions before you rely on them. QuickBooks and Xero ignore this column on a bank upload, so it’s most useful for your own review, a spreadsheet or your bookkeeper.</p></details>
+        <details><summary>Can it sort my transactions into categories?</summary><p>Yes. For bank and card statements, CleanSheet shows your spending by category under the preview, for example Starbucks and Tim Hortons under Meals, Uber under Travel and Shopify payouts under Sales income. For Xero, choose “Xero, precoded” under Import into: each line gets an account code from its category, so most lines arrive in Xero already coded, and you can change any code to match your chart of accounts. For QuickBooks, which doesn’t take categories in its bank upload, tick “Add a Category column” to keep them in your download for review. Categories are suggested from the description, on your device, so check them before you rely on them.</p></details>
         <details><summary>What if something can’t be fixed automatically?</summary><p>CleanSheet leaves the value as it was and tells you how many rows need a look, for example a price that says “call us” or a date it can’t read. Nothing is silently dropped except exact duplicates and empty rows, and you can turn those off.</p></details>
         <details><summary>Can it read PDF bank statements, Word documents or photos?</summary><p>Yes. Drop in a PDF bank statement or price list and CleanSheet finds the table, splits it into columns and adds the year to dates like “Nov 03”. Word and Google Docs files (.docx) work too. Photos and scanned PDFs are read with text recognition that runs in your browser, so the picture never leaves your computer; the first one takes a few seconds to set up.</p></details>
         <details><summary>How do I know the numbers are right?</summary><p>When your statement prints a running balance, CleanSheet checks every amount against it and tells you “Verified”, or highlights the rows that don’t add up. It also checks your money in and money out against totals printed on the statement. If a photo or scan misreads a digit and the balance proves what it should be, CleanSheet fixes it and marks the row in blue. You can click any cell in the preview to correct it before downloading.</p></details>
@@ -338,7 +342,11 @@
       </div>
       <nav class="foot-links" aria-label="Footer">
         <h2 class="foot-h">Product</h2>
-        <a href="#tool">Clean a file</a><a href="#features">Features</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a>
+        <a href="#tool">Clean a file</a><a href="#features">Features</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a><a href="/guides/">Guides</a>
+      </nav>
+      <nav class="foot-links" aria-label="Popular guides">
+        <h2 class="foot-h">Popular guides</h2>
+        <a href="/tools/categorize-bank-transactions/">Categorize bank transactions</a><a href="/tools/bank-statement-to-xero/">Bank statement to Xero</a><a href="/banks/chase-statement-to-quickbooks/">Chase to QuickBooks</a><a href="/fix/shopify-options-are-not-unique/">Shopify “options are not unique”</a>
       </nav>
       <div class="legal">
         <h2 class="foot-h">Privacy policy &amp; terms</h2>

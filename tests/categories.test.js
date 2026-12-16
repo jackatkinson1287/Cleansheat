@@ -76,3 +76,22 @@ test('categorizing 100,000 rows is quick', () => {
   for (let i = 0; i < 100000; i++) Cat.categorize('POS PURCHASE MERCHANT ' + i + ' HALIFAX', -i);
   assert.ok(Date.now() - t0 < 4000, 'took ' + (Date.now() - t0) + 'ms');
 });
+
+test('Xero precoded: account codes from categories, editable, tax only on coded lines', () => {
+  const csv = 'Date,Description,Amount,Balance\n01/03/2026,STARBUCKS #12,-5.40,94.60\n01/04/2026,Shopify payout,812.00,906.60\n01/05/2026,Transfer to savings,-100,806.60\n';
+  const r = C.cleanCsv(csv, { preset: 'quickbooks', qbLayout: 'xero-coded', taxRate: 'Tax Exempt', accountCodes: { Meals: '421' } });
+  assert.deepEqual(r.headers, ['Date', 'Amount', 'Payee', 'Description', 'Reference', 'Account Code', 'Tax Rate']);
+  assert.deepEqual(r.rows, [
+    ['01/03/2026', '-5.40', 'STARBUCKS #12', '', '', '421', 'Tax Exempt'],
+    ['01/04/2026', '812.00', 'Shopify payout', '', '', '200', 'Tax Exempt'],
+    ['01/05/2026', '-100.00', 'Transfer to savings', '', '', '', '']
+  ]);
+  assert.deepEqual(r.stats.precoded, { coded: 2, total: 3 });
+  assert.equal(r.stats.balanceCheck.bad.length, 0);
+  // Every category either has a starting code or is one people must code themselves.
+  const uncoded = Cat.CATEGORIES.filter((c) => !Cat.XERO_CODES[c]);
+  assert.deepEqual(uncoded.sort(), ['Credit card payment', 'Loan payment', 'Owner draw', 'Refund', 'Transfer', 'Uncategorized'].sort());
+  // Extra columns kept after the Xero ones when "keep only" is off.
+  const x = C.cleanCsv('Date,Description,Amount,Memo\n01/03/2026,Uber,-9,work\n', { preset: 'quickbooks', qbLayout: 'xero-coded', qbOnly: false });
+  assert.deepEqual(x.rows[0], ['01/03/2026', '-9.00', 'Uber', '', '', '493', '', 'work']);
+});

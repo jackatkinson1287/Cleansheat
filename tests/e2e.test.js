@@ -21,7 +21,7 @@ function serve() {
   return new Promise((resolve) => {
     const server = http.createServer((req, res) => {
       const url = decodeURIComponent(req.url.split('?')[0]);
-      const file = path.join(ROOT, url === '/' ? 'index.html' : url);
+      const file = path.join(ROOT, url.endsWith('/') ? url + 'index.html' : url);
       if (!file.startsWith(ROOT) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); return res.end(); }
       res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream' });
       fs.createReadStream(file).pipe(res);
@@ -514,6 +514,37 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
       await p10.click('label[for=p-shopify]');
       assert.ok(!(await p10.isVisible('#catWrap')));
       await ctx10.close();
+    });
+
+    await t.test('landing page button opens the tool set up for Xero, and account codes can be changed', async () => {
+      const ctx11 = await browser.newContext();
+      const p11 = await ctx11.newPage();
+      await p11.goto(base + 'tools/bank-statement-to-xero/');
+      await p11.click('.lp-cta a >> nth=0');
+      await p11.waitForSelector('#tool');
+      assert.equal(await p11.inputValue('#qbLayout'), 'xero-coded');
+      assert.ok(await p11.isVisible('#taxWrap'));
+      await p11.fill('#taxRate', 'Tax Exempt');
+      await p11.click('#pasteToggle');
+      await p11.fill('#pasteInput', 'Date,Description,Amount\n01/03/2026,STARBUCKS #1234,-5.40\n01/04/2026,Shopify payout,812.00\n');
+      await p11.click('#pasteBtn');
+      await p11.waitForSelector('#catSummary .code-input');
+      let heads = await p11.$$eval('#preview th:not(.rownum)', (t) => t.map((x) => x.textContent));
+      assert.deepEqual(heads, ['Date', 'Amount', 'Payee', 'Description', 'Reference', 'Account Code', 'Tax Rate']);
+      const meals = p11.locator('#catSummary .code-input[aria-label="Xero account code for Meals"]');
+      assert.equal(await meals.inputValue(), '420');
+      await meals.fill('421'); await meals.press('Enter'); await meals.evaluate((e) => e.dispatchEvent(new Event('change')));
+      await p11.waitForFunction(() => document.querySelector('#preview tbody tr').cells[6].textContent === '421');
+      const row = await p11.$$eval('#preview tbody tr:first-child td', (t) => t.map((x) => x.textContent));
+      assert.equal(row[row.length - 1], 'Tax Exempt');
+      // Remembered on this device.
+      await p11.reload();
+      await p11.click('#pasteToggle');
+      await p11.fill('#pasteInput', 'Date,Description,Amount\n01/03/2026,STARBUCKS #1234,-5.40\n01/04/2026,Shopify payout,812.00\n');
+      await p11.click('#pasteBtn');
+      await p11.waitForSelector('#catSummary .code-input');
+      assert.equal(await p11.locator('#catSummary .code-input[aria-label="Xero account code for Meals"]').inputValue(), '421');
+      await ctx11.close();
     });
 
     await t.test('privacy: no request ever leaves the site, and no page errors', async () => {
