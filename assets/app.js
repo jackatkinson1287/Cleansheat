@@ -115,7 +115,8 @@
     return {
       preset: preset(),
       trim: $('optTrim').checked, dedupe: $('optDedupe').checked, dropEmpty: $('optEmpty').checked,
-      dateFormat: $('dateFormat').value, qbLayout: $('qbLayout').value, qbOnly: $('optQbOnly').checked
+      dateFormat: $('dateFormat').value, qbLayout: $('qbLayout').value, qbOnly: $('optQbOnly').checked,
+      categories: $('optCategories').checked
     };
   }
   function renderPreset() {
@@ -123,6 +124,7 @@
     els.help.textContent = HELP[p];
     els.qbOptions.classList.toggle('hidden', p !== 'quickbooks');
     els.qbOnlyWrap.classList.toggle('hidden', p !== 'quickbooks');
+    $('catWrap').classList.toggle('hidden', p !== 'quickbooks');
   }
 
   // ---- Files ------------------------------------------------------------
@@ -393,7 +395,56 @@
     showAll = false;
     renderCheck();
     renderTable();
+    renderCategories();
     renderPaywall();
+  }
+
+  // ---- Spending by category -------------------------------------------------
+  function renderCategories() {
+    const box = $('catSummary');
+    box.innerHTML = '';
+    const cats = lastResult && lastResult.stats.categories;
+    if (!cats || !cats.length) return;
+    const d = document.createElement('details');
+    d.className = 'cat-summary'; d.open = true;
+    const sum = document.createElement('summary');
+    const n = lastResult.rows.length;
+    sum.textContent = 'Spending by category';
+    const sub = document.createElement('span');
+    sub.className = 'cat-sub';
+    sub.textContent = ' · suggested from ' + n.toLocaleString() + ' description' + (n === 1 ? '' : 's');
+    sum.appendChild(sub);
+    d.appendChild(sum);
+    const table = document.createElement('table');
+    table.className = 'cat-table';
+    const head = table.createTHead().insertRow();
+    ['Category', 'Transactions', 'Money out', 'Money in'].forEach((h) => { const th = document.createElement('th'); th.scope = 'col'; th.textContent = h; head.appendChild(th); });
+    const body = table.createTBody();
+    const totalOut = cats.reduce((t, c) => t + c.moneyOut, 0) || 1;
+    cats.forEach((c) => {
+      const tr = body.insertRow();
+      const name = tr.insertCell();
+      name.textContent = c.category;
+      if (c.category === 'Uncategorized') tr.className = 'cat-none';
+      if (c.moneyOut) {
+        const bar = document.createElement('i');
+        bar.className = 'cat-bar';
+        bar.style.width = Math.max(2, Math.round(c.moneyOut / totalOut * 100)) + '%';
+        bar.setAttribute('aria-hidden', 'true');
+        name.appendChild(bar);
+      }
+      tr.insertCell().textContent = c.count.toLocaleString();
+      tr.insertCell().textContent = c.moneyOut ? C.formatMoney(c.moneyOut) : '';
+      tr.insertCell().textContent = c.moneyIn ? C.formatMoney(c.moneyIn) : '';
+    });
+    d.appendChild(table);
+    const note = document.createElement('p');
+    note.className = 'cat-note';
+    note.textContent = $('optCategories').checked
+      ? 'The Category column is in your download. QuickBooks and Xero ignore it on a bank upload, so it’s for your own review, a spreadsheet or your bookkeeper.'
+      : 'Want these in your file? Tick “Add a Category column” above. Categories are suggestions from the description, so check them before you rely on them.';
+    d.appendChild(note);
+    box.appendChild(d);
   }
 
   // ---- Running-balance proof, preview table and in-place fixes ------------
@@ -553,7 +604,7 @@
     a.rel = 'noopener';
   });
   document.querySelectorAll('input[name=preset]').forEach((r) => r.addEventListener('change', () => { renderPreset(); run(); }));
-  ['optTrim', 'optDedupe', 'optEmpty', 'optQbOnly', 'dateFormat', 'qbLayout'].forEach((id) => $(id).addEventListener('change', run));
+  ['optTrim', 'optDedupe', 'optEmpty', 'optQbOnly', 'optCategories', 'dateFormat', 'qbLayout'].forEach((id) => $(id).addEventListener('change', run));
 
   els.drop.addEventListener('click', () => els.input.click());
   els.drop.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); els.input.click(); } });
