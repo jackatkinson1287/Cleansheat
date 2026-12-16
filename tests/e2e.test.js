@@ -123,7 +123,7 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
       await page.waitForFunction(() => document.getElementById('planBadge').textContent.includes('Pro'));
       assert.ok(await page.isHidden('#paywall'));
       const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#downloadBtn')]);
-      assert.match(fs.readFileSync(await dl.path(), 'utf8'), /^Date,Description,Credit,Debit\r\n12\/03\/2026,AMAZON MKTPL\*AB12CD,,45\.10\r\n/);
+      assert.match(fs.readFileSync(await dl.path(), 'utf8'), /^Date,Description,Credit,Debit\r\n03\/12\/2026,AMAZON MKTPL\*AB12CD,,45\.10\r\n/);
     });
 
     await t.test('?unlock= link from Stripe unlocks Pro in a fresh browser', async () => {
