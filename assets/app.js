@@ -467,6 +467,15 @@
   els.drop.addEventListener('dragover', (e) => { e.preventDefault(); els.drop.classList.add('dragover'); });
   els.drop.addEventListener('dragleave', () => els.drop.classList.remove('dragover'));
   els.drop.addEventListener('drop', (e) => { e.preventDefault(); els.drop.classList.remove('dragover'); loadFile(e.dataTransfer.files[0]); });
+  // Drop a file anywhere on the page, not just on the box (and never let the browser open it instead).
+  const hasFiles = (e) => e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files');
+  document.addEventListener('dragover', (e) => { if (hasFiles(e)) { e.preventDefault(); els.drop.classList.add('dragover'); } });
+  document.addEventListener('dragleave', (e) => { if (!e.relatedTarget) els.drop.classList.remove('dragover'); });
+  document.addEventListener('drop', (e) => {
+    if (!hasFiles(e) || els.drop.contains(e.target)) return;
+    e.preventDefault(); els.drop.classList.remove('dragover');
+    if (e.dataTransfer.files[0]) { loadFile(e.dataTransfer.files[0]); $('tool').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  });
   els.input.addEventListener('change', () => { loadFile(els.input.files[0]); els.input.value = ''; });
   els.download.addEventListener('click', download);
 
@@ -483,6 +492,56 @@
     pasteToggle.setAttribute('aria-expanded', String(open));
     if (open) pasteInput.focus();
   });
+  // Paste works for files too: a copied photo, screenshot, PDF or spreadsheet file.
+  const nameFor = (blob) => {
+    const ext = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/heic': 'heic', 'image/webp': 'webp', 'application/pdf': 'pdf', 'text/csv': 'csv',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx' }[blob.type];
+    return 'pasted-file' + (ext ? '.' + ext : '');
+  };
+  const looksLikeTable = (s) => /\n/.test(s.trim()) && /[,;\t|]/.test(s);
+  function pasteText(text) {
+    pasteBox.classList.remove('hidden'); pasteToggle.setAttribute('aria-expanded', 'true');
+    pasteInput.value = text;
+    $('pasteBtn').click();
+  }
+  document.addEventListener('paste', (e) => {
+    const cd = e.clipboardData; if (!cd) return;
+    const file = cd.files && cd.files[0];
+    if (file) {
+      e.preventDefault();
+      loadFile(file.name && file.name !== 'image.png' ? file : new File([file], nameFor(file), { type: file.type }));
+      $('tool').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+    const el = document.activeElement;
+    const typing = el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
+    const text = cd.getData('text/plain');
+    if (!typing && text && looksLikeTable(text)) { e.preventDefault(); pasteText(text); $('tool').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  });
+  const clipBtn = $('clipBtn');
+  if (clipBtn) {
+    if (!navigator.clipboard || !(navigator.clipboard.read || navigator.clipboard.readText)) clipBtn.classList.add('hidden');
+    clipBtn.addEventListener('click', async () => {
+      try {
+        if (navigator.clipboard.read) {
+          const items = await navigator.clipboard.read();
+          for (const item of items) {
+            const type = item.types.find((ty) => ty !== 'text/plain' && ty !== 'text/html');
+            if (type) { const blob = await item.getType(type); loadFile(new File([blob], nameFor(blob), { type: blob.type })); return; }
+          }
+          for (const item of items) {
+            if (item.types.includes('text/plain')) { const text = await (await item.getType('text/plain')).text(); if (text.trim()) { pasteText(text); return; } }
+          }
+        } else {
+          const text = await navigator.clipboard.readText();
+          if (text.trim()) { pasteText(text); return; }
+        }
+        showError('Your clipboard is empty. Copy a photo, file or some rows first, then tap Paste again.');
+      } catch (err) {
+        showError('Your browser didn’t allow reading the clipboard. Tap “paste your data” and paste into the box instead, or choose the file.');
+      }
+    });
+  }
   $('pasteBtn').addEventListener('click', () => {
     const text = pasteInput.value.replace(/\r\n?/g, '\n');
     if (!text.trim()) { pasteInput.focus(); return; }

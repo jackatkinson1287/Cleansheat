@@ -122,11 +122,12 @@
             <span class="step-label">2 · Add your file</span>
             <div id="dropZone" class="drop" role="button" tabindex="0" aria-describedby="dropSub">
               <svg class="drop-ic" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="url(#g1)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/></svg>
-              <div class="drop-title">Drop your file here, or click to browse</div>
+              <div class="drop-title">Drop, paste or choose your file</div>
               <div class="drop-sub" id="dropSub">CSV, Excel, PDF and Word, or a photo or scan</div>
               <div id="fileChip" class="file-chip hidden"></div>
               <input type="file" id="fileInput" accept=".csv,.tsv,.txt,.xlsx,.xlsm,.pdf,.docx,.jpg,.jpeg,.png,.heic,.heif,.webp,image/*,text/csv,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden />
             </div>
+            <button type="button" id="clipBtn" class="btn btn-white btn-block clip-btn">Paste from clipboard</button>
             <p class="sample-row">No file handy? <button type="button" class="link-btn" id="sampleBtn">Try a sample file</button> or <button type="button" class="link-btn" id="pasteToggle" aria-expanded="false" aria-controls="pasteBox">paste your data</button></p>
             <div id="pasteBox" class="paste-box hidden">
               <label for="pasteInput" class="paste-label">Paste rows copied from a spreadsheet, a CSV, or your bank’s website</label>
