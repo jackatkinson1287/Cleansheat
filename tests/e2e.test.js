@@ -202,9 +202,9 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
 
       // A scan or photo with no table in it gets a clear message, not an empty file.
       await p6.setInputFiles('#fileInput', path.join(FIX, 'scanned.pdf'));
-      await p6.waitForFunction(() => /find a table in this scanned PDF/.test(document.getElementById('notices').textContent), null, { timeout: 60000 });
+      await p6.waitForFunction(() => /No table found in this scan/.test(document.getElementById('notices').textContent), null, { timeout: 60000 });
       await p6.setInputFiles('#fileInput', path.join(FIX, 'photo.png'));
-      await p6.waitForFunction(() => /find a table in this photo/.test(document.getElementById('notices').textContent), null, { timeout: 60000 });
+      await p6.waitForFunction(() => /No table found in this photo/.test(document.getElementById('notices').textContent), null, { timeout: 60000 });
       assert.ok(await p6.isHidden('#downloadBtn'));
 
       // A tilted, noisy photo of a statement: read, verified against its running balance.
@@ -212,7 +212,7 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
       await p6.setInputFiles('#fileInput', path.join(FIX, 'scan', 'e-scan-tilt.jpg'));
       await p6.waitForFunction(() => /Read the table from your photo/.test(document.getElementById('notices').textContent), null, { timeout: 60000 });
       assert.match(await p6.textContent('#notices'), /Read the table from your photo/);
-      assert.match(await p6.textContent('#notices'), /Verified: every amount adds up/);
+      assert.match(await p6.textContent('#notices'), /Verified: every amount checks out/);
       out = await dl();
       assert.equal(out.name, 'e-scan-tilt_cleaned.csv');
       lines = out.text.trim().split('\r\n');
@@ -223,7 +223,7 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
       await p6.setInputFiles('#fileInput', path.join(FIX, 'scan', 'b-scanpdf.pdf'));
       await p6.waitForFunction(() => /This PDF is a scan/.test(document.getElementById('notices').textContent) && !document.querySelector('.notice.loading'), null, { timeout: 90000 });
       // Depending on the run the reader may misread a digit or two; either way the balance proves the result.
-      assert.match(await p6.textContent('#notices'), /Verified: every amount adds up/);
+      assert.match(await p6.textContent('#notices'), /Verified: every amount checks out/);
       const fixedNote = /Fixed (\d+) misread amount/.exec(await p6.textContent('#notices'));
       if (fixedNote) assert.ok(await p6.$$eval('#preview tr.fixed', (r) => r.length) >= 1, 'fixed rows are marked');
       out = await dl();
@@ -274,7 +274,7 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
       await p7.keyboard.press('ControlOrMeta+a');
       await p7.keyboard.type('-45.50');
       await p7.keyboard.press('Enter');
-      await p7.waitForFunction(() => /Verified: every amount adds up/.test(document.getElementById('notices').textContent));
+      await p7.waitForFunction(() => /Verified: every amount checks out/.test(document.getElementById('notices').textContent));
       assert.equal(await p7.$$eval('#preview tr.bad', (r) => r.length), 0);
       await p7.click('#showAllBtn');
       assert.equal(await p7.$$eval('#preview tbody tr:not(.gap)', (r) => r.length), 20);
@@ -329,9 +329,9 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
       assert.equal(d.suggestedFilename(), 'p_cleaned.csv');
       // Password-protected and damaged PDFs get plain-English help.
       await b.setInputFiles('#fileInput', path.join(FIX, 'password.pdf'));
-      await b.waitForFunction(() => /password-protected/.test(document.getElementById('notices').textContent), null, { timeout: 30000 });
+      await b.waitForFunction(() => /This PDF is locked/.test(document.getElementById('notices').textContent), null, { timeout: 30000 });
       await b.setInputFiles('#fileInput', path.join(FIX, 'corrupt.pdf'));
-      await b.waitForFunction(() => /damaged|find a table/.test(document.getElementById('notices').textContent), null, { timeout: 60000 });
+      await b.waitForFunction(() => /won’t open|No table found/.test(document.getElementById('notices').textContent), null, { timeout: 60000 });
       assert.deepEqual(errs, []);
       await c2.close();
     });

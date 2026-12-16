@@ -363,3 +363,21 @@ footer b { color: var(--ink-2); }
 @media (max-width: 640px) { .paste-box textarea { font-size: 16px; } }
 
 .clip-btn { margin-top: 12px; }
+
+/* Messages: title, what happened, how to fix */
+.notice { align-items: flex-start; line-height: 1.5; padding: 12px 14px; gap: 11px; }
+.notice .n-ic { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 800; line-height: 1; margin-top: 1px; color: #0b0f1d; background: #818cf8; }
+.notice.warn .n-ic { background: #fbbf24; }
+.notice.error .n-ic { background: #fb7185; }
+.notice.ok .n-ic { background: #34d399; }
+.notice .n-body { min-width: 0; }
+.notice .n-title { font-weight: 650; font-size: 14px; color: #fff; margin-bottom: 2px; }
+.notice .n-what, .notice .n-did, .notice .n-fix { margin: 0; color: rgba(255,255,255,.82); font-size: 13.5px; }
+.notice .n-what + .n-what, .notice .n-did, .notice .n-fix { margin-top: 5px; }
+.notice .n-what strong, .notice .n-did strong, .notice .n-fix strong { color: #fff; font-weight: 600; }
+.notice.loading .n-ic { display: none; }
+details.changes { font-size: 13px; color: var(--muted); margin: 2px 0 10px; border: 1px solid rgba(255,255,255,.1); border-radius: 11px; padding: 8px 13px; }
+details.changes summary { cursor: pointer; font-weight: 600; color: #c7d2fe; }
+details.changes ul { margin: 8px 0 2px; padding-left: 18px; display: grid; gap: 5px; }
+@media (max-width: 640px) { .notice .n-what, .notice .n-did, .notice .n-fix { font-size: 14px; } }
+.notices-head { font-size: 13px; font-weight: 650; color: #fcd34d; margin: 4px 0 8px; letter-spacing: .01em; }
