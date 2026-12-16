@@ -16,7 +16,7 @@ Drop in a bank or credit card statement and CleanSheet sorts every transaction i
 
 - **Spending by category**: money in and money out for each category, with your biggest costs first.
 - **A Category column in your download**, for your own review, a spreadsheet or your bookkeeper.
-- **Xero account codes**: choose "Xero, precoded" and each line gets an account code, so most lines arrive in Xero already coded. Lines without a code, like transfers, wait on Xero's Reconcile tab.
+- **Xero account codes**: choose "Xero, precoded" and each line gets an account code and your tax rate, so most lines arrive in Xero already coded. Lines without a code, like transfers, wait on Xero's Reconcile tab.
 - About 30 categories that bookkeepers use, including Meals, Travel, Fuel & auto, Software & subscriptions, Advertising, Rent, Bank fees, Payroll and Sales income.
 
 ## Works with the files you already have

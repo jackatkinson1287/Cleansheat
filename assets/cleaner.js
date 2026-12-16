@@ -845,9 +845,13 @@
             // Same array object, so the running-balance bookkeeping keyed on rows still finds it.
             r.splice(0, r.length, date, amount, payee, '', '', code, code ? String(opt.taxRate || '').trim() : '', ...rest);
           });
-          stats.precoded = { coded, total: finalRows.length };
+          stats.precoded = { coded, total: finalRows.length, taxRate: !!String(opt.taxRate || '').trim() };
           stats.notes.push('Gave ' + coded + ' of ' + plural(finalRows.length, 'transaction', 'transactions') +
             ' a Xero account code from its suggested category. Lines without a code stay on Xero’s Reconcile tab for you to code.');
+          // Xero only reconciles precoded lines that have a date, amount, account code and tax rate.
+          if (coded && !stats.precoded.taxRate) stats.warnings.push('Xero needs a tax rate on every precoded line, and the Tax rate box is empty.');
+          // Xero's own warning: precoding lines that pay invoices or bills creates duplicates.
+          stats.warnings.push('Only import a precoded statement for transactions that don’t pay an invoice or bill already in Xero.');
         } else if (opt.categories) {
           headers.push('Category');
           finalRows.forEach((r, i) => r.push(items[i].category));

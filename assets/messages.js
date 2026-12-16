@@ -13,6 +13,17 @@
   // Each entry: a pattern for the message, then a function returning
   // { title, happened, problem, did, fix }. `m` is the regex match.
   const CATALOG = [
+    // ---- Xero precoded statements ----
+    [/^Xero needs a tax rate on every precoded line/, () => ({ title: 'Add a tax rate for Xero',
+      happened: 'You chose a precoded Xero file, but the Tax rate box is empty.',
+      problem: 'Xero only codes and reconciles lines that have an account code and a tax rate. Without one, it imports plain statement lines for you to code by hand.',
+      did: 'Added the account codes and left the Tax rate column empty.',
+      fix: 'Type a tax rate in the Tax rate box exactly as it’s named in Xero (Settings → Tax rates), for example “Tax Exempt” or “GST on Expenses”. Your download updates straight away.' })],
+    [/^Only import a precoded statement for transactions that don’t pay an invoice/, () => ({ title: 'Check for invoices and bills first',
+      happened: 'A precoded file makes Xero create a new spend or receive money transaction for every coded line.',
+      problem: 'If a line is really a customer paying an invoice, or you paying a bill, that’s already in Xero, Xero ends up with the money twice.',
+      did: 'Nothing. Your file is ready, and it never left your device.',
+      fix: 'Clear the account code on any line that pays an invoice or bill (in the table below, or delete the code in the preview), or choose “Xero: Date, Payee, Amount” instead and match those lines on Xero’s Reconcile tab.' })],
     // ---- The file as a whole ----
     [/^The file is empty/, () => ({ title: 'The file is empty',
       happened: 'The file you added has nothing in it.',
