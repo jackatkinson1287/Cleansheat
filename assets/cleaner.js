@@ -23,6 +23,15 @@
   /** Turn raw file bytes into text. Tries UTF-8 first, then Windows-1252 (old Excel exports). */
   function decodeBytes(buffer) {
     const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
+    // Excel's "Unicode Text" export is UTF-16, with or without a byte-order mark.
+    if (bytes[0] === 0xFF && bytes[1] === 0xFE) return { text: new TextDecoder('utf-16le').decode(bytes.subarray(2)), encoding: 'UTF-16' };
+    if (bytes[0] === 0xFE && bytes[1] === 0xFF) return { text: new TextDecoder('utf-16be').decode(bytes.subarray(2)), encoding: 'UTF-16' };
+    if (bytes.length >= 4) {
+      let oddZero = 0, evenZero = 0; const n = Math.min(bytes.length, 2000) & ~1;
+      for (let i = 0; i < n; i += 2) { if (bytes[i] === 0) evenZero++; if (bytes[i + 1] === 0) oddZero++; }
+      if (oddZero > n / 4 && evenZero === 0) return { text: new TextDecoder('utf-16le').decode(bytes), encoding: 'UTF-16' };
+      if (evenZero > n / 4 && oddZero === 0) return { text: new TextDecoder('utf-16be').decode(bytes), encoding: 'UTF-16' };
+    }
     try {
       return { text: new TextDecoder('utf-8', { fatal: true }).decode(bytes), encoding: 'UTF-8' };
     } catch (e) {
@@ -54,37 +63,58 @@
   /* ---------- CSV parsing ---------- */
 
   function detectDelimiter(text) {
+    // Look at the first lines, not just the first one: exports often start with a title line.
+    // The delimiter is the one that splits the most lines into the same number of columns.
     const candidates = [',', ';', '\t', '|'];
-    const counts = { ',': 0, ';': 0, '\t': 0, '|': 0 };
-    let inQuotes = false;
-    for (let i = 0; i < text.length && i < 20000; i++) {
+    const perLine = [];
+    let counts = { ',': 0, ';': 0, '\t': 0, '|': 0 }, inQuotes = false, any = false;
+    for (let i = 0; i < text.length && i < 50000 && perLine.length < 40; i++) {
       const c = text[i];
       if (c === '"') inQuotes = !inQuotes;
-      else if (!inQuotes && (c === '\n' || c === '\r')) break;
-      else if (!inQuotes && counts[c] !== undefined) counts[c]++;
+      else if (!inQuotes && (c === '\n' || c === '\r')) {
+        if (any) perLine.push(counts);
+        counts = { ',': 0, ';': 0, '\t': 0, '|': 0 }; any = false;
+        if (c === '\r' && text[i + 1] === '\n') i++;
+      } else {
+        if (!inQuotes && counts[c] !== undefined) counts[c]++;
+        if (c.trim()) any = true;
+      }
     }
-    let best = ',';
-    for (const d of candidates) if (counts[d] > counts[best]) best = d;
-    return best;
+    if (any) perLine.push(counts);
+    let best = ',', bestScore = [-1, -1];
+    for (const d of candidates) {
+      const tally = {};
+      for (const l of perLine) if (l[d] > 0) tally[l[d]] = (tally[l[d]] || 0) + 1;
+      let mode = 0, lines = 0;
+      for (const [k, v] of Object.entries(tally)) if (v > lines || (v === lines && +k > mode)) { mode = +k; lines = v; }
+      const score = [lines, mode];
+      if (score[0] > bestScore[0] || (score[0] === bestScore[0] && score[1] > bestScore[1])) { best = d; bestScore = score; }
+    }
+    return bestScore[0] > 0 ? best : ',';
   }
 
-  function parseCSV(text, delimiter) {
+  function parseCSV(text, delimiter, literalQuotes) {
     const src = text.replace(/^﻿/, '');
     const delim = delimiter || detectDelimiter(src);
     const rows = [];
-    let row = [], cur = '', inQuotes = false;
+    let row = [], cur = '', inQuotes = false, openedAt = -1;
     for (let i = 0; i < src.length; i++) {
       const c = src[i], next = src[i + 1];
       if (inQuotes) {
         if (c === '"' && next === '"') { cur += '"'; i++; }
         else if (c === '"') inQuotes = false;
         else cur += c;
-      } else if (c === '"' && cur === '') inQuotes = true;
+      } else if (c === '"' && cur === '' && !(literalQuotes && literalQuotes.has(i))) { inQuotes = true; openedAt = i; }
       else if (c === delim) { row.push(cur); cur = ''; }
       else if (c === '\r' || c === '\n') {
         if (c === '\r' && next === '\n') i++;
         row.push(cur); rows.push(row); row = []; cur = '';
       } else cur += c;
+    }
+    if (inQuotes) {
+      // A quote that never closes would swallow the rest of the file into one cell: read it as a plain character.
+      const lit = new Set(literalQuotes || []); lit.add(openedAt);
+      if (lit.size <= 50) { const again = parseCSV(text, delim, lit); again.unclosedQuotes = lit.size; return again; }
     }
     if (cur.length || row.length) { row.push(cur); rows.push(row); }
     return { rows, delimiter: delim };
@@ -227,6 +257,17 @@
       const bm = breaks(false), bd = breaks(true);
       if (bd < bm) return 'DMY';
       if (bm < bd) return 'MDY';
+    }
+    // Still a tie: a statement covers weeks, not months, so pick the reading with the shorter date range.
+    if (pairs.length >= 2) {
+      const span = (dayFirst) => {
+        const t = pairs.map(([a, b, y]) => Date.UTC(y, (dayFirst ? b : a) - 1, dayFirst ? a : b));
+        let lo = Infinity, hi = -Infinity; for (const x of t) { if (x < lo) lo = x; if (x > hi) hi = x; }
+        return hi - lo;
+      };
+      const sm = span(false), sd = span(true);
+      if (sd * 2 < sm) return 'DMY';
+      if (sm * 2 < sd) return 'MDY';
     }
     if (pairs.length && dashed > slashed) return 'DMY';
     return fallback;
@@ -443,11 +484,12 @@
 
   function cleanCsv(text, userOptions) {
     const opt = Object.assign({}, DEFAULTS, userOptions || {});
-    const { rows: parsed, delimiter } = parseCSV(text);
+    const { rows: parsed, delimiter, unclosedQuotes } = parseCSV(text);
     const stats = {
       delimiter, inputRows: 0, outputRows: 0, duplicatesRemoved: 0, blankRemoved: 0,
       cellsFixed: 0, datesFixed: 0, amountsFixed: 0, headerChanges: [], warnings: [], notes: []
     };
+    if (unclosedQuotes) stats.warnings.push(plural(unclosedQuotes, 'quote mark was', 'quote marks were') + ' never closed, so ' + (unclosedQuotes > 1 ? 'they were' : 'it was') + ' kept as text. Check the rows with a " in them.');
     // Skip blank lines before the header (some bank exports start with them).
     while (parsed.length && parsed[0].every((c) => cleanText(c, true) === '')) parsed.shift();
     // Some banks put a summary block above the real header row. Find the row that looks most like a header.
@@ -721,6 +763,16 @@
       if (!check) balances = null;
     }
 
+    // Cells that start like a spreadsheet formula (=, +, @) could run when the file is opened in Excel.
+    // Put an apostrophe in front so they stay plain text. Real numbers like -4.50 are left alone.
+    let defused = 0;
+    for (const r of finalRows) {
+      for (let i = 0; i < r.length; i++) {
+        const v = r[i];
+        if (typeof v === 'string' && /^[=+@\t\r]|^-[^\d.$€£(\s]/.test(v) && Number.isNaN(parseAmount(v))) { r[i] = "'" + v; defused++; }
+      }
+    }
+    if (defused) stats.notes.push('Put an apostrophe in front of ' + plural(defused, 'cell', 'cells') + ' that started like a spreadsheet formula, so ' + (defused > 1 ? 'they open' : 'it opens') + ' as plain text and can’t run.');
     stats.outputRows = finalRows.length;
     const all = [headers].concat(finalRows);
     return { headers, rows: finalRows, csv: serializeCSV(all, stats.lineEnding), stats, balances, opening };
