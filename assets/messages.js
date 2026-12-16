@@ -99,6 +99,12 @@
       did: 'Kept every row.',
       fix: 'If they’re the same product, delete the extra rows. If they’re different sizes or colours, give each one its own SKU.' })],
 
+    [/^(\d+) rows? repeats? the same options as another row of the same product \(([^)]*)\)/, (m) => ({ title: 'Duplicate variants',
+      happened: count(m[1], 'row has', 'rows have') + ' the same product name and the same options as another row (' + m[2] + ').',
+      problem: 'Shopify can’t have two identical variants of one product, so it will reject the import.',
+      did: 'Kept every row.',
+      fix: 'Delete the extra row, or change its size or colour if it’s really a different variant.' })],
+
     // ---- Opening files ----
     [/^This PDF is password-protected/, () => ({ title: 'This PDF is locked',
       happened: 'The PDF is protected with a password.', problem: 'We can’t read anything inside it.',
@@ -139,6 +145,13 @@
     [/^Something went wrong reading this file/, () => ({ title: 'Something went wrong',
       happened: 'We hit an unexpected problem while reading this file.', problem: 'The file couldn’t be cleaned.',
       fix: 'Try saving it again as CSV. If it keeps happening, email us the file and we’ll fix it.' })],
+
+    [/^You added\b/, () => ({ title: 'Too many files at once',
+      happened: 'You added more than 24 files in one go.', problem: 'Reading that many at once could freeze your browser.',
+      fix: 'Add up to 24 files at a time, download the combined file, then do the rest.' })],
+    [/^We couldn’t read any of the\b/, () => ({ title: 'None of the files could be read',
+      happened: 'We tried every file you added, and none of them could be opened.', problem: 'There’s nothing to combine.',
+      fix: 'Add the files one at a time. Each one will show exactly what’s wrong with it and how to fix it.' })],
 
     // ---- Photos ----
     [/^Your browser can’t open this picture format/, () => ({ title: 'Photo format not supported',

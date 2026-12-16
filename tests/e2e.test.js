@@ -458,6 +458,40 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
       await ctx6.close();
     });
 
+    await t.test('several statements combine into one file, overlap removed, in date order, Xero format', async () => {
+      const ctx8 = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+      const p8 = await ctx8.newPage();
+      const errs = []; p8.on('pageerror', (e) => errs.push(e.message));
+      await p8.goto(base);
+      await p8.click('label[for=p-quickbooks]');
+      await p8.selectOption('#qbLayout', 'xero');
+      // Feb first, Jan second, and Feb 1 rent appears in both: it should come out once, sorted, and verified.
+      await p8.setInputFiles('#fileInput', [path.join(FIX, 'merge/feb.csv'), path.join(FIX, 'merge/jan.csv'), path.join(FIX, 'corrupt.pdf')]);
+      await p8.waitForFunction(() => /combined-2-files/.test(document.getElementById('fileChip').innerText), null, { timeout: 30000 });
+      await p8.waitForFunction(() => /Verified/.test(document.getElementById('notices').innerText));
+      const [dl] = await Promise.all([p8.waitForEvent('download'), p8.click('#downloadBtn')]);
+      const lines = fs.readFileSync(await dl.path(), 'utf8').trim().split(/\r?\n/);
+      assert.equal(lines[0], 'Date,Payee,Amount');
+      assert.deepEqual(lines.slice(1).map((l) => l.split(',')[0]), ['01/28/2026', '01/30/2026', '01/31/2026', '02/01/2026', '02/03/2026', '02/03/2026', '02/05/2026']);
+      assert.match(await p8.textContent('#notices'), /Skipped 1 file/);
+      assert.deepEqual(errs, []);
+      await ctx8.close();
+    });
+
+    await t.test('Shopify: size and colour rows become one product with variants', async () => {
+      const ctx9 = await browser.newContext();
+      const p9 = await ctx9.newPage();
+      await p9.goto(base);
+      await p9.click('label[for=p-shopify]');
+      await p9.click('#pasteToggle');
+      await p9.fill('#pasteInput', 'Product Name,Size,Colour,Price\nT-Shirt,S,Black,20\nT-Shirt,M,Black,20\nMug,,,12\n');
+      await p9.click('#pasteBtn');
+      await p9.waitForFunction(() => /What we changed/.test(document.getElementById('notices').innerText));
+      const heads = await p9.$$eval('#preview th:not(.rownum)', (t) => t.map((x) => x.textContent));
+      assert.deepEqual(heads, ['Title', 'Option1 value', 'Option2 value', 'Price', 'Option1 name', 'Option2 name', 'URL handle']);
+      await ctx9.close();
+    });
+
     await t.test('privacy: no request ever leaves the site, and no page errors', async () => {
       assert.deepEqual(offsite, []);
       assert.deepEqual(errors, []);

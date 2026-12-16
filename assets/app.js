@@ -23,7 +23,7 @@
 
   const HELP = {
     shopify: 'Renames supplier columns to Shopify’s product CSV headers (Title, SKU, Price, Inventory quantity…), turns prices like “$1,029.00” into 1029.00 and flags duplicate SKUs.',
-    quickbooks: 'Builds the Date, Description, Amount file QuickBooks Online accepts: one date format, money out as negative numbers, summary lines removed.',
+    quickbooks: 'Builds the bank file QuickBooks Online or Xero accepts: one date format, money out as negative numbers, summary and total lines removed.',
     general: 'Trims stray spaces, removes invisible characters, repairs garbled text like “Ã©”, and removes duplicate and blank rows. Columns are kept as they are.'
   };
 
@@ -126,6 +126,43 @@
   }
 
   // ---- Files ------------------------------------------------------------
+  // Several statements or sheets at once: read each, clean each, then combine them into one file.
+  let batchLabel = '';
+  function readOne(file) {
+    return new Promise((resolve) => { collector = (r) => { collector = null; resolve(r); }; loadFile(file); });
+  }
+  async function loadFiles(list) {
+    const files = [...(list || [])].filter(Boolean);
+    if (files.length < 2) { loadFile(files[0]); return; }
+    if (files.length > 24) { showError('You added ' + files.length + ' files. Add up to 24 at a time, then combine the results.'); return; }
+    const parts = [], failed = [];
+    for (let i = 0; i < files.length; i++) {
+      batchLabel = 'File ' + (i + 1) + ' of ' + files.length + ': ';
+      showLoading('Reading ' + files[i].name + '…');
+      const r = await readOne(files[i]);
+      if (r.error) failed.push(files[i].name); else parts.push(Object.assign(r, { name: files[i].name }));
+    }
+    batchLabel = '';
+    if (!parts.length) { showError('We couldn’t read any of the ' + files.length + ' files. Add them one at a time to see what’s wrong with each.'); return; }
+    // Clean each file the same way (keeping balances so overlapping statements can be spotted), then line the columns up.
+    const opt = Object.assign(options(), { qbOnly: false, dedupe: false, repairAmounts: false });
+    const cleaned = parts.map((p) => ({ p, r: C.cleanCsv(p.text, opt) })).filter((x) => x.r.rows.length);
+    if (opt.preset === 'quickbooks') {
+      const first = (x) => { const d = x.r.rows[0] && x.r.rows[0][0]; const m = /^(\d{1,4})[/-](\d{1,2})[/-](\d{2,4})/.exec(d || ''); if (!m) return 0; return opt.dateFormat === 'DMY' ? +m[3] * 400 + +m[2] * 32 + +m[1] : (m[1].length === 4 ? +m[1] * 400 + +m[2] * 32 + +m[3] : +m[3] * 400 + +m[1] * 32 + +m[2]); };
+      cleaned.sort((a, b) => first(a) - first(b));
+    }
+    const headers = [];
+    cleaned.forEach(({ r }) => r.headers.forEach((h) => { if (!headers.includes(h)) headers.push(h); }));
+    const rows = [];
+    cleaned.forEach(({ r }) => r.rows.forEach((row) => rows.push(headers.map((h) => { const i = r.headers.indexOf(h); return i === -1 ? '' : row[i]; }))));
+    const text = C.serializeCSV([headers].concat(rows));
+    const names = cleaned.map((x) => x.p.name);
+    let note = 'Combined ' + names.length + ' files into one: ' + names.join(', ') + (opt.preset === 'quickbooks' ? ', in date order' : '') + '.';
+    if (failed.length) note += ' Skipped ' + failed.length + ' file' + (failed.length > 1 ? 's' : '') + ' we couldn’t read (' + failed.join(', ') + '). Add ' + (failed.length > 1 ? 'them' : 'it') + ' on its own to see why.';
+    const ocr = parts.some((p) => p.source && p.source.ocr);
+    setFile('combined-' + names.length + '-files.csv', text, parts.reduce((n, p) => n + (p.size || 0), 0), note, ocr ? { ocr: true } : null);
+  }
+
   function loadFile(file) {
     if (!file) return;
     const reader = new FileReader();
@@ -218,7 +255,10 @@
     const bar = n.querySelector('.n-bar i'); if (bar) bar.style.width = pct + '%';
     const num = n.querySelector('.n-pct'); if (num) num.textContent = pct + '%';
   }
+  // While several files are being read, each reader hands its result here instead of showing it.
+  let collector = null;
   function setFile(name, text, size, note, source) {
+    if (collector) { collector({ name, text, size, note, source }); return; }
     current = { name, text, note, figures: source && source.figures, ocr: !!(source && source.ocr), unsure: (source && source.unsure) || [] };
     els.chip.textContent = name + (size ? ' · ' + (size < 1024 ? size + ' B' : Math.ceil(size / 1024).toLocaleString() + ' KB') : '');
     els.chip.classList.remove('hidden');
@@ -226,6 +266,7 @@
   }
 
   function showError(msg) {
+    if (collector) { collector({ error: msg }); return; }
     els.result.classList.remove('hidden');
     els.chips.innerHTML = '';
     els.mapping.innerHTML = '';
@@ -240,7 +281,10 @@
 
   // "Reading your photo… The first photo downloads…" shows as a bold line, a quieter detail line and a progress bar.
   function showLoading(msg) {
+    if (collector) msg = batchLabel + String(msg).split('… ')[0].replace(/…$/, '') + '… ' + (String(msg).split('… ')[1] || '');
+    const saved = collector; collector = null;
     showError(msg);
+    collector = saved;
     const n = els.notices.firstChild;
     n.className = 'notice info loading';
     n.setAttribute('role', 'status');
@@ -305,7 +349,7 @@
     det.append(sum, ul);
     return det;
   }
-  function lastPresetName() { return { shopify: 'Shopify', quickbooks: 'QuickBooks' }[preset()] || 'your file'; }
+  function lastPresetName() { return preset() === 'quickbooks' && $('qbLayout').value === 'xero' ? 'Xero' : ({ shopify: 'Shopify', quickbooks: 'QuickBooks' }[preset()] || 'your file'); }
   function chip(text, neutral) {
     const s = document.createElement('span');
     s.className = 'chip' + (neutral ? ' neutral' : '');
@@ -515,7 +559,7 @@
   els.drop.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); els.input.click(); } });
   els.drop.addEventListener('dragover', (e) => { e.preventDefault(); els.drop.classList.add('dragover'); });
   els.drop.addEventListener('dragleave', () => els.drop.classList.remove('dragover'));
-  els.drop.addEventListener('drop', (e) => { e.preventDefault(); els.drop.classList.remove('dragover'); loadFile(e.dataTransfer.files[0]); });
+  els.drop.addEventListener('drop', (e) => { e.preventDefault(); els.drop.classList.remove('dragover'); loadFiles(e.dataTransfer.files); });
   // Drop a file anywhere on the page, not just on the box (and never let the browser open it instead).
   const hasFiles = (e) => e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files');
   document.addEventListener('dragover', (e) => { if (hasFiles(e)) { e.preventDefault(); els.drop.classList.add('dragover'); } });
@@ -523,9 +567,9 @@
   document.addEventListener('drop', (e) => {
     if (!hasFiles(e) || els.drop.contains(e.target)) return;
     e.preventDefault(); els.drop.classList.remove('dragover');
-    if (e.dataTransfer.files[0]) { loadFile(e.dataTransfer.files[0]); $('tool').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+    if (e.dataTransfer.files[0]) { loadFiles(e.dataTransfer.files); $('tool').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
   });
-  els.input.addEventListener('change', () => { loadFile(els.input.files[0]); els.input.value = ''; });
+  els.input.addEventListener('change', () => { loadFiles(els.input.files); els.input.value = ''; });
   els.download.addEventListener('click', download);
 
   function trySample(p) {
