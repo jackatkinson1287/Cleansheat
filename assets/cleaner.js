@@ -478,9 +478,58 @@
     dedupe: true,           // remove exact duplicate rows
     dropEmpty: true,        // remove rows with no values
     dateFormat: 'MDY',      // QuickBooks output date format: 'MDY' | 'DMY'
-    qbLayout: '3',          // '3' = Date, Description, Amount; '4' = Date, Description, Credit, Debit
+    qbLayout: '3',          // '3' = Date, Description, Amount; '4' = Date, Description, Credit, Debit; 'xero' = Date, Payee, Amount
     qbOnly: true            // QuickBooks: keep only the columns QuickBooks reads
   };
+
+
+  /* ---------- Shopify variants ----------
+     Supplier sheets list each size or colour on its own row, with a "Size" or "Colour" column.
+     Shopify only groups rows into one product when they share a URL handle and use Option columns,
+     otherwise every size becomes a separate product. */
+  const OPTION_KEYS = ['size', 'colour', 'color', 'material', 'style', 'flavor', 'flavour', 'scent', 'pattern', 'finish', 'length', 'width', 'capacity', 'pack size'];
+  function shopifyVariants(headers, rows, stats) {
+    const keys = headers.map(headerKey);
+    if (keys.some((k) => SHOPIFY_LEGACY.includes(k) || /^option\s?\d\s?(name|value)$/.test(k))) return;
+    const ti = headers.indexOf('Title');
+    if (ti === -1 || !rows.length) return;
+    // 1. Size / Colour columns become Shopify options.
+    const optIdx = keys.map((k, i) => (OPTION_KEYS.includes(k) ? i : -1)).filter((i) => i !== -1).slice(0, 3);
+    const labels = [];
+    optIdx.forEach((idx, n) => {
+      const label = headers[idx].trim().replace(/^./, (c) => c.toUpperCase());
+      labels.push(label);
+      stats.headerChanges.push({ from: headers[idx], to: 'Option' + (n + 1) + ' value' });
+      headers[idx] = 'Option' + (n + 1) + ' value';
+      headers.push('Option' + (n + 1) + ' name');
+      rows.forEach((r) => r.push(r[idx] ? label : ''));
+    });
+    if (labels.length) stats.notes.push('Turned the ' + labels.join(' and ') + ' column' + (labels.length > 1 ? 's' : '') + ' into Shopify options, so each one becomes a variant of the product.');
+    // 2. Rows with the same product name share a URL handle, so Shopify groups them into one product.
+    const counts = {};
+    rows.forEach((r) => { const t = String(r[ti] || '').trim().toLowerCase(); if (t) counts[t] = (counts[t] || 0) + 1; });
+    const repeated = Object.keys(counts).filter((t) => counts[t] > 1);
+    if (!repeated.length && !optIdx.length) return;
+    let hi = headers.indexOf('URL handle');
+    if (hi === -1) {
+      headers.push('URL handle'); hi = headers.length - 1;
+      let last = '';
+      rows.forEach((r) => { const t = String(r[ti] || '').trim(); last = t ? slugify(t) : last; r.push(last); });
+      const grouped = repeated.length;
+      if (grouped) stats.notes.push('Grouped rows with the same product name into ' + plural(grouped, 'product', 'products') + ' with variants, by giving them a shared URL handle.');
+    }
+    // 3. Two rows of one product with the same options can't both be imported.
+    const optCols = headers.map((h, i) => (/^Option\d value$/.test(h) ? i : -1)).filter((i) => i !== -1);
+    if (optCols.length) {
+      const seen = new Map(); let clash = 0; const examples = [];
+      rows.forEach((r) => {
+        const k = r[hi] + '|' + optCols.map((i) => String(r[i] || '').toLowerCase()).join('|');
+        if (seen.has(k)) { clash++; if (examples.length < 2) examples.push(r[ti] + ' (' + optCols.map((i) => r[i]).filter(Boolean).join(' / ') + ')'); } else seen.set(k, true);
+      });
+      if (clash) stats.warnings.push(plural(clash, 'row repeats', 'rows repeat') + ' the same options as another row of the same product (' + examples.join(', ') + '). Shopify rejects duplicate variants.');
+    }
+  }
+
 
   function cleanCsv(text, userOptions) {
     const opt = Object.assign({}, DEFAULTS, userOptions || {});
@@ -633,11 +682,13 @@
       }
       let badDates = 0, badAmounts = 0;
       const fourCol = opt.qbLayout === '4';
-      const qbHeaders = fourCol ? ['Date', 'Description', 'Credit', 'Debit'] : ['Date', 'Description', 'Amount'];
+      // Xero's statement import maps columns by name, and calls the description "Payee".
+      const xero = opt.qbLayout === 'xero';
+      const qbHeaders = fourCol ? ['Date', 'Description', 'Credit', 'Debit'] : xero ? ['Date', 'Payee', 'Amount'] : ['Date', 'Description', 'Amount'];
       const extraIdx = opt.qbOnly ? [] : rawHeaders.map((_, i) => i).filter((i) => !roleOf[i] || (roleOf[i] !== 'Date' && roleOf[i] !== 'Description' && roleOf[i] !== 'Amount' && roleOf[i] !== 'Debit' && roleOf[i] !== 'Credit'));
       headers = qbHeaders.concat(extraIdx.map((i) => rawHeaders[i] || 'Column ' + (i + 1)));
       if (di !== undefined && rawHeaders[di] !== 'Date') stats.headerChanges.push({ from: rawHeaders[di], to: 'Date' });
-      if (de !== undefined && rawHeaders[de] !== 'Description') stats.headerChanges.push({ from: rawHeaders[de], to: 'Description' });
+      if (de !== undefined && rawHeaders[de] !== qbHeaders[1]) stats.headerChanges.push({ from: rawHeaders[de], to: qbHeaders[1] });
       [[am, 'Amount'], [db, 'Debit'], [cr, 'Credit']].forEach(([idx, name]) => {
         if (idx !== undefined) stats.headerChanges.push({ from: rawHeaders[idx], to: fourCol ? (name === 'Amount' ? 'Credit / Debit' : name) : 'Amount' });
       });
@@ -726,6 +777,8 @@
       }
       finalRows.push(row);
     }
+
+    if (opt.preset === 'shopify') shopifyVariants(headers, finalRows, stats);
 
     if (opt.preset === 'shopify') {
       const si = headers.findIndex((h, i) => assignRoles([headerKey(h)], SHOPIFY_ROLES).roleOf[0] === 'SKU');
