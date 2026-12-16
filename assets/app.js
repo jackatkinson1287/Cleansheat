@@ -237,14 +237,45 @@
 
   function showLoading(msg) {
     showError(msg);
-    els.notices.firstChild.className = 'notice info loading';
+    const n = els.notices.firstChild;
+    n.className = 'notice info loading';
+    n.textContent = msg;
   }
 
+  // Every problem reads the same way: a short title, what happened, and how to fix it.
+  const ICONS = { error: '!', warn: '!', ok: '✓', info: 'i' };
   function notice(kind, text) {
+    const M = window.CleanSheetMessages;
+    const x = M ? M.explain(text) : { title: '', happened: text };
     const d = document.createElement('div');
     d.className = 'notice ' + kind;
-    d.textContent = text;
+    d.setAttribute('role', kind === 'error' || kind === 'warn' ? 'alert' : 'status');
+    const ic = document.createElement('span'); ic.className = 'n-ic'; ic.setAttribute('aria-hidden', 'true'); ic.textContent = ICONS[kind] || 'i';
+    const body = document.createElement('div'); body.className = 'n-body';
+    if (x.title) { const h = document.createElement('div'); h.className = 'n-title'; h.textContent = x.title; body.appendChild(h); }
+    // Problems get three labelled parts; good news and plain notes just say what happened.
+    const labelled = !!(x.fix || x.did);
+    const part = (cls, label, text) => {
+      if (!text) return;
+      const p = document.createElement('p'); p.className = cls;
+      if (labelled) { const b = document.createElement('strong'); b.textContent = label; p.appendChild(b); }
+      p.appendChild(document.createTextNode(text)); body.appendChild(p);
+    };
+    part('n-what', 'What happened: ', x.happened);
+    part('n-what', 'The problem: ', x.problem);
+    part('n-did', 'What we changed: ', x.did);
+    part('n-fix', 'How to fix it: ', x.fix);
+    d.append(ic, body);
     return d;
+  }
+  // Small changes we made are good to know but not problems: list them together, out of the way.
+  function changesList(items) {
+    const det = document.createElement('details'); det.className = 'changes';
+    const sum = document.createElement('summary'); sum.textContent = 'What we changed (' + items.length + ')';
+    const ul = document.createElement('ul');
+    items.forEach((w) => { const li = document.createElement('li'); li.textContent = w; ul.appendChild(li); });
+    det.append(sum, ul);
+    return det;
   }
   function chip(text, neutral) {
     const s = document.createElement('span');
@@ -276,9 +307,14 @@
     if (s.blankRemoved) els.chips.appendChild(chip(s.blankRemoved + ' blank row' + (s.blankRemoved > 1 ? 's' : '') + ' removed'));
 
     els.notices.innerHTML = '';
+    if (s.warnings.length > 1) {
+      const h = document.createElement('div'); h.className = 'notices-head';
+      h.textContent = s.warnings.length + ' things need your attention';
+      els.notices.appendChild(h);
+    }
     s.warnings.forEach((w) => els.notices.appendChild(notice('warn', w)));
-    if (current.note) els.notices.appendChild(notice('info', current.note));
-    s.notes.forEach((w) => els.notices.appendChild(notice('info', w)));
+    const changes = (current.note ? [current.note] : []).concat(s.notes);
+    if (changes.length) els.notices.appendChild(changesList(changes));
 
     els.mapping.innerHTML = '';
     if (s.headerChanges.length) {
