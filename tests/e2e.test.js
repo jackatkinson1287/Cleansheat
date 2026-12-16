@@ -418,6 +418,46 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
       await ctx5.close();
     });
 
+    await t.test('paste a PDF, drop a Word file anywhere, paste table text, and the Paste button', async () => {
+      const ctx6 = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+      await ctx6.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base });
+      const p6 = await ctx6.newPage();
+      const errs = []; p6.on('pageerror', (e) => errs.push(e.message));
+      await p6.goto(base);
+      const b64 = (f) => require('fs').readFileSync(__dirname + '/fixtures/' + f).toString('base64');
+      const fire = (kind, file, mime) => p6.evaluate(([kind, data, name, mime]) => {
+        const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+        const dt = new DataTransfer(); dt.items.add(new File([bytes], name, { type: mime }));
+        if (kind === 'paste') document.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+        else { const el = document.querySelector('footer'); for (const t of ['dragover', 'drop']) el.dispatchEvent(new DragEvent(t, { dataTransfer: dt, bubbles: true, cancelable: true })); }
+      }, [kind, b64(file), kind === 'paste' ? 'image.png' : file, mime]);
+      const rowsShown = () => p6.waitForFunction(() => document.querySelectorAll('table tbody tr').length > 1, null, { timeout: 30000 });
+
+      // 1. Paste a PDF (clipboard files often arrive with a generic name).
+      await p6.click('label[for=p-quickbooks]');
+      await fire('paste', 'bank-statement.pdf', 'application/pdf');
+      await rowsShown();
+      assert.match(await p6.innerText('#fileChip'), /pasted-file\.pdf/);
+
+      // 2. Drop a Word file on the footer, far from the drop box.
+      await p6.click('label[for=p-shopify]');
+      await fire('drop', 'supplier-order.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+      await p6.waitForFunction(() => /supplier-order/.test(document.getElementById('fileChip').innerText), null, { timeout: 30000 });
+      await rowsShown();
+
+      // 3. Paste table text anywhere on the page.
+      await p6.click('label[for=p-quickbooks]');
+      await p6.evaluate(() => { document.activeElement && document.activeElement.blur(); const dt = new DataTransfer(); dt.setData('text/plain', 'Date\tDescription\tAmount\n03/01/2026\tCoffee\t-4.50\n03/02/2026\tDeposit\t100\n'); document.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); });
+      await p6.waitForFunction(() => /pasted-data/.test(document.getElementById('fileChip').innerText) && document.querySelectorAll('table tbody tr').length === 2, null, { timeout: 15000 });
+
+      // 4. The Paste from clipboard button reads copied rows.
+      await p6.evaluate(() => navigator.clipboard.writeText('Date,Description,Amount\n01/05/2026,Rent,-950\n01/06/2026,Fee,-12.95\n01/07/2026,Refund,23.99\n'));
+      await p6.click('#clipBtn');
+      await p6.waitForFunction(() => document.querySelectorAll('table tbody tr').length === 3, null, { timeout: 15000 });
+      assert.deepEqual(errs, []);
+      await ctx6.close();
+    });
+
     await t.test('privacy: no request ever leaves the site, and no page errors', async () => {
       assert.deepEqual(offsite, []);
       assert.deepEqual(errors, []);
