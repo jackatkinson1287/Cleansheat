@@ -479,7 +479,8 @@
     dropEmpty: true,        // remove rows with no values
     dateFormat: 'MDY',      // QuickBooks output date format: 'MDY' | 'DMY'
     qbLayout: '3',          // '3' = Date, Description, Amount; '4' = Date, Description, Credit, Debit; 'xero' = Date, Payee, Amount
-    qbOnly: true            // QuickBooks: keep only the columns QuickBooks reads
+    qbOnly: true,           // QuickBooks: keep only the columns QuickBooks reads
+    categories: false       // QuickBooks: add a suggested Category column (Starbucks → Meals)
   };
 
 
@@ -814,6 +815,27 @@
       }
       stats.balanceCheck = check;
       if (!check) balances = null;
+    }
+
+    // Suggested bookkeeping categories (Starbucks → Meals). Always summarised; added as a column on request.
+    if (opt.preset === 'quickbooks' && finalRows.length && rowMeta.has(finalRows[0])) {
+      const Cat = (typeof self !== 'undefined' && self.CleanSheetCategories) ||
+        (typeof require === 'function' ? require('./categories.js') : null);
+      if (Cat) {
+        const dIdx = 1;
+        const items = finalRows.map((r) => {
+          const amt = rowMeta.get(r) ? rowMeta.get(r).amt : NaN;
+          return { category: Cat.categorize(r[dIdx], amt).category, amount: amt };
+        });
+        stats.categories = Cat.summarize(items);
+        if (opt.categories) {
+          headers.push('Category');
+          finalRows.forEach((r, i) => r.push(items[i].category));
+          const sorted = items.length - items.filter((x) => x.category === Cat.UNCATEGORIZED || x.category === Cat.OTHER_INCOME).length;
+          stats.notes.push('Added a Category column: ' + sorted + ' of ' + plural(items.length, 'transaction', 'transactions') +
+            ' got a suggested category from the description. Check them before you rely on them.');
+        }
+      }
     }
 
     // Cells that start like a spreadsheet formula (=, +, @) could run when the file is opened in Excel.

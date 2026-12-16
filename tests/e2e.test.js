@@ -413,7 +413,7 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
       await p5.fill('#pasteInput', require('fs').readFileSync(__dirname + '/fixtures/nightmare-bank.csv', 'utf8'));
       await p5.click('#pasteBtn');
       await p5.waitForFunction(() => /Verified/.test(document.body.innerText), null, { timeout: 15000 });
-      const rows = await p5.$$eval('table tbody tr:not(.gap)', (trs) => trs.length);
+      const rows = await p5.$$eval('#preview table tbody tr:not(.gap)', (trs) => trs.length);
       assert.equal(rows, 7);
       await ctx5.close();
     });
@@ -431,7 +431,7 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
         if (kind === 'paste') document.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
         else { const el = document.querySelector('footer'); for (const t of ['dragover', 'drop']) el.dispatchEvent(new DragEvent(t, { dataTransfer: dt, bubbles: true, cancelable: true })); }
       }, [kind, b64(file), kind === 'paste' ? 'image.png' : file, mime]);
-      const rowsShown = () => p6.waitForFunction(() => document.querySelectorAll('table tbody tr').length > 1, null, { timeout: 30000 });
+      const rowsShown = () => p6.waitForFunction(() => document.querySelectorAll('#preview table tbody tr').length > 1, null, { timeout: 30000 });
 
       // 1. Paste a PDF (clipboard files often arrive with a generic name).
       await p6.click('label[for=p-quickbooks]');
@@ -448,12 +448,12 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
       // 3. Paste table text anywhere on the page.
       await p6.click('label[for=p-quickbooks]');
       await p6.evaluate(() => { document.activeElement && document.activeElement.blur(); const dt = new DataTransfer(); dt.setData('text/plain', 'Date\tDescription\tAmount\n03/01/2026\tCoffee\t-4.50\n03/02/2026\tDeposit\t100\n'); document.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); });
-      await p6.waitForFunction(() => /pasted-data/.test(document.getElementById('fileChip').innerText) && document.querySelectorAll('table tbody tr').length === 2, null, { timeout: 15000 });
+      await p6.waitForFunction(() => /pasted-data/.test(document.getElementById('fileChip').innerText) && document.querySelectorAll('#preview table tbody tr').length === 2, null, { timeout: 15000 });
 
       // 4. The Paste from clipboard button reads copied rows.
       await p6.evaluate(() => navigator.clipboard.writeText('Date,Description,Amount\n01/05/2026,Rent,-950\n01/06/2026,Fee,-12.95\n01/07/2026,Refund,23.99\n'));
       await p6.click('#clipBtn');
-      await p6.waitForFunction(() => document.querySelectorAll('table tbody tr').length === 3, null, { timeout: 15000 });
+      await p6.waitForFunction(() => document.querySelectorAll('#preview table tbody tr').length === 3, null, { timeout: 15000 });
       assert.deepEqual(errs, []);
       await ctx6.close();
     });
@@ -490,6 +490,30 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
       const heads = await p9.$$eval('#preview th:not(.rownum)', (t) => t.map((x) => x.textContent));
       assert.deepEqual(heads, ['Title', 'Option1 value', 'Option2 value', 'Price', 'Option1 name', 'Option2 name', 'URL handle']);
       await ctx9.close();
+    });
+
+    await t.test('QuickBooks: spending by category, and an optional Category column', async () => {
+      const ctx10 = await browser.newContext();
+      const p10 = await ctx10.newPage();
+      await p10.goto(base);
+      await p10.click('label[for=p-quickbooks]');
+      assert.ok(await p10.isVisible('#catWrap'));
+      await p10.click('#pasteToggle');
+      await p10.fill('#pasteInput', 'Date,Description,Amount\n01/03/2026,STARBUCKS #1234,-5.40\n01/04/2026,Shopify payout,812.00\n01/05/2026,Tim Hortons,-3.10\n01/06/2026,Mystery LLC,-12.00\n');
+      await p10.click('#pasteBtn');
+      await p10.waitForSelector('#catSummary .cat-table');
+      const rows = await p10.$$eval('#catSummary tbody tr', (t) => t.map((r) => [...r.cells].map((c) => c.textContent)));
+      assert.deepEqual(rows[0], ['Meals', '2', '8.50', '']);
+      assert.ok(rows.some((r) => r[0] === 'Sales income' && r[3] === '812.00'));
+      let heads = await p10.$$eval('#preview th:not(.rownum)', (t) => t.map((x) => x.textContent));
+      assert.deepEqual(heads, ['Date', 'Description', 'Amount']);
+      await p10.check('#optCategories');
+      await p10.waitForFunction(() => [...document.querySelectorAll('#preview th')].some((t) => t.textContent === 'Category'));
+      const cats = await p10.$$eval('#preview tbody tr', (t) => t.map((r) => r.cells[r.cells.length - 1].textContent));
+      assert.deepEqual(cats, ['Meals', 'Sales income', 'Meals', 'Uncategorized']);
+      await p10.click('label[for=p-shopify]');
+      assert.ok(!(await p10.isVisible('#catWrap')));
+      await ctx10.close();
     });
 
     await t.test('privacy: no request ever leaves the site, and no page errors', async () => {
