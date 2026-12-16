@@ -1,0 +1,20 @@
+[
+  "/tools/bank-statement-to-xero/",
+  "/tools/categorize-bank-transactions/",
+  "/banks/bank-of-america-statement-to-quickbooks/",
+  "/banks/chase-statement-to-quickbooks/",
+  "/banks/chase-statement-to-xero/",
+  "/banks/wells-fargo-statement-to-quickbooks/",
+  "/fix/quickbooks-bank-csv-amount-currency-symbols/",
+  "/fix/quickbooks-bank-csv-date-format/",
+  "/fix/quickbooks-bank-csv-special-characters/",
+  "/fix/shopify-handle-already-exists/",
+  "/fix/shopify-illegal-quoting-on-line/",
+  "/fix/shopify-invalid-csv-header-missing-headers/",
+  "/fix/shopify-inventory-quantity-is-not-a-number/",
+  "/fix/shopify-missing-or-stray-quote/",
+  "/fix/shopify-options-are-not-unique/",
+  "/fix/shopify-price-cant-be-blank/",
+  "/compare/docuclipper-alternative/",
+  "/compare/propersoft-alternative/"
+]

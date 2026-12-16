@@ -1,4 +1,6 @@
 .git
 tests
+content
+scripts
 README.md
 wrangler.jsonc

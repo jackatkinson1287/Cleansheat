@@ -480,7 +480,9 @@
     dateFormat: 'MDY',      // QuickBooks output date format: 'MDY' | 'DMY'
     qbLayout: '3',          // '3' = Date, Description, Amount; '4' = Date, Description, Credit, Debit; 'xero' = Date, Payee, Amount
     qbOnly: true,           // QuickBooks: keep only the columns QuickBooks reads
-    categories: false       // QuickBooks: add a suggested Category column (Starbucks → Meals)
+    categories: false,      // QuickBooks: add a suggested Category column (Starbucks → Meals)
+    accountCodes: null,     // Xero precoded: { category: account code }, merged over the defaults
+    taxRate: ''             // Xero precoded: tax rate name for every coded line (optional)
   };
 
 
@@ -684,7 +686,7 @@
       let badDates = 0, badAmounts = 0;
       const fourCol = opt.qbLayout === '4';
       // Xero's statement import maps columns by name, and calls the description "Payee".
-      const xero = opt.qbLayout === 'xero';
+      const xero = opt.qbLayout === 'xero' || opt.qbLayout === 'xero-coded';
       const qbHeaders = fourCol ? ['Date', 'Description', 'Credit', 'Debit'] : xero ? ['Date', 'Payee', 'Amount'] : ['Date', 'Description', 'Amount'];
       const extraIdx = opt.qbOnly ? [] : rawHeaders.map((_, i) => i).filter((i) => !roleOf[i] || (roleOf[i] !== 'Date' && roleOf[i] !== 'Description' && roleOf[i] !== 'Amount' && roleOf[i] !== 'Debit' && roleOf[i] !== 'Credit'));
       headers = qbHeaders.concat(extraIdx.map((i) => rawHeaders[i] || 'Column ' + (i + 1)));
@@ -828,7 +830,25 @@
           return { category: Cat.categorize(r[dIdx], amt).category, amount: amt };
         });
         stats.categories = Cat.summarize(items);
-        if (opt.categories) {
+        if (opt.qbLayout === 'xero-coded') {
+          // Xero's precoded statement: lines with a valid account code reconcile on import;
+          // lines left blank wait on the Reconcile tab as usual.
+          const codes = Object.assign({}, Cat.XERO_CODES, opt.accountCodes || {});
+          const extra = headers.slice(3);
+          headers.length = 0;
+          headers.push('Date', 'Amount', 'Payee', 'Description', 'Reference', 'Account Code', 'Tax Rate', ...extra);
+          let coded = 0;
+          finalRows.forEach((r, i) => {
+            const code = String(codes[items[i].category] || '').trim();
+            if (code) coded++;
+            const [date, payee, amount, ...rest] = r;
+            // Same array object, so the running-balance bookkeeping keyed on rows still finds it.
+            r.splice(0, r.length, date, amount, payee, '', '', code, code ? String(opt.taxRate || '').trim() : '', ...rest);
+          });
+          stats.precoded = { coded, total: finalRows.length };
+          stats.notes.push('Gave ' + coded + ' of ' + plural(finalRows.length, 'transaction', 'transactions') +
+            ' a Xero account code from its suggested category. Lines without a code stay on Xero’s Reconcile tab for you to code.');
+        } else if (opt.categories) {
           headers.push('Category');
           finalRows.forEach((r, i) => r.push(items[i].category));
           const sorted = items.length - items.filter((x) => x.category === Cat.UNCATEGORIZED || x.category === Cat.OTHER_INCOME).length;

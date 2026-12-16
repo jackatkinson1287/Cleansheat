@@ -116,15 +116,19 @@
       preset: preset(),
       trim: $('optTrim').checked, dedupe: $('optDedupe').checked, dropEmpty: $('optEmpty').checked,
       dateFormat: $('dateFormat').value, qbLayout: $('qbLayout').value, qbOnly: $('optQbOnly').checked,
-      categories: $('optCategories').checked
+      categories: $('optCategories').checked,
+      accountCodes: savedCodes(), taxRate: $('taxRate').value
     };
   }
+  function savedCodes() { try { return JSON.parse(store('cs_codes') || '{}') || {}; } catch (e) { return {}; } }
+  function saveCode(cat, code) { const c = savedCodes(); c[cat] = code; store('cs_codes', JSON.stringify(c)); }
   function renderPreset() {
     const p = preset();
     els.help.textContent = HELP[p];
     els.qbOptions.classList.toggle('hidden', p !== 'quickbooks');
     els.qbOnlyWrap.classList.toggle('hidden', p !== 'quickbooks');
     $('catWrap').classList.toggle('hidden', p !== 'quickbooks');
+    $('taxWrap').classList.toggle('hidden', !(p === 'quickbooks' && $('qbLayout').value === 'xero-coded'));
   }
 
   // ---- Files ------------------------------------------------------------
@@ -147,7 +151,9 @@
     batchLabel = '';
     if (!parts.length) { showError('We couldn’t read any of the ' + files.length + ' files. Add them one at a time to see what’s wrong with each.'); return; }
     // Clean each file the same way (keeping balances so overlapping statements can be spotted), then line the columns up.
-    const opt = Object.assign(options(), { qbOnly: false, dedupe: false, repairAmounts: false });
+    const opt = Object.assign(options(), { qbOnly: false, dedupe: false, repairAmounts: false, categories: false });
+    // Combine plain rows; the account codes are added when the combined file is cleaned.
+    if (opt.qbLayout === 'xero-coded') opt.qbLayout = 'xero';
     const cleaned = parts.map((p) => ({ p, r: C.cleanCsv(p.text, opt) })).filter((x) => x.r.rows.length);
     if (opt.preset === 'quickbooks') {
       const first = (x) => { const d = x.r.rows[0] && x.r.rows[0][0]; const m = /^(\d{1,4})[/-](\d{1,2})[/-](\d{2,4})/.exec(d || ''); if (!m) return 0; return opt.dateFormat === 'DMY' ? +m[3] * 400 + +m[2] * 32 + +m[1] : (m[1].length === 4 ? +m[1] * 400 + +m[2] * 32 + +m[3] : +m[3] * 400 + +m[1] * 32 + +m[2]); };
@@ -351,7 +357,7 @@
     det.append(sum, ul);
     return det;
   }
-  function lastPresetName() { return preset() === 'quickbooks' && $('qbLayout').value === 'xero' ? 'Xero' : ({ shopify: 'Shopify', quickbooks: 'QuickBooks' }[preset()] || 'your file'); }
+  function lastPresetName() { return preset() === 'quickbooks' && /^xero/.test($('qbLayout').value) ? 'Xero' : ({ shopify: 'Shopify', quickbooks: 'QuickBooks' }[preset()] || 'your file'); }
   function chip(text, neutral) {
     const s = document.createElement('span');
     s.className = 'chip' + (neutral ? ' neutral' : '');
@@ -418,7 +424,9 @@
     const table = document.createElement('table');
     table.className = 'cat-table';
     const head = table.createTHead().insertRow();
-    ['Category', 'Transactions', 'Money out', 'Money in'].forEach((h) => { const th = document.createElement('th'); th.scope = 'col'; th.textContent = h; head.appendChild(th); });
+    const coded = preset() === 'quickbooks' && $('qbLayout').value === 'xero-coded';
+    const codes = coded ? Object.assign({}, window.CleanSheetCategories.XERO_CODES, savedCodes()) : null;
+    (coded ? ['Category', 'Transactions', 'Money out', 'Money in', 'Xero account code'] : ['Category', 'Transactions', 'Money out', 'Money in']).forEach((h) => { const th = document.createElement('th'); th.scope = 'col'; th.textContent = h; head.appendChild(th); });
     const body = table.createTBody();
     const totalOut = cats.reduce((t, c) => t + c.moneyOut, 0) || 1;
     cats.forEach((c) => {
@@ -436,11 +444,21 @@
       tr.insertCell().textContent = c.count.toLocaleString();
       tr.insertCell().textContent = c.moneyOut ? C.formatMoney(c.moneyOut) : '';
       tr.insertCell().textContent = c.moneyIn ? C.formatMoney(c.moneyIn) : '';
+      if (coded) {
+        const inp = document.createElement('input');
+        inp.type = 'text'; inp.className = 'code-input'; inp.inputMode = 'text'; inp.maxLength = 10;
+        inp.value = codes[c.category] || ''; inp.placeholder = 'none';
+        inp.setAttribute('aria-label', 'Xero account code for ' + c.category);
+        inp.addEventListener('change', () => { saveCode(c.category, inp.value.trim()); run(); });
+        tr.insertCell().appendChild(inp);
+      }
     });
     d.appendChild(table);
     const note = document.createElement('p');
     note.className = 'cat-note';
-    note.textContent = $('optCategories').checked
+    note.textContent = coded
+      ? 'Lines with an account code reconcile when you import them into Xero; blank ones wait on the Reconcile tab. Check the codes match your chart of accounts in Xero (Accounting → Chart of accounts), and change any here. Your codes are remembered on this device.'
+      : $('optCategories').checked
       ? 'The Category column is in your download. QuickBooks and Xero ignore it on a bank upload, so it’s for your own review, a spreadsheet or your bookkeeper.'
       : 'Want these in your file? Tick “Add a Category column” above. Categories are suggestions from the description, so check them before you rely on them.';
     d.appendChild(note);
@@ -604,7 +622,8 @@
     a.rel = 'noopener';
   });
   document.querySelectorAll('input[name=preset]').forEach((r) => r.addEventListener('change', () => { renderPreset(); run(); }));
-  ['optTrim', 'optDedupe', 'optEmpty', 'optQbOnly', 'optCategories', 'dateFormat', 'qbLayout'].forEach((id) => $(id).addEventListener('change', run));
+  $('qbLayout').addEventListener('change', renderPreset);
+  ['optTrim', 'optDedupe', 'optEmpty', 'optQbOnly', 'optCategories', 'taxRate', 'dateFormat', 'qbLayout'].forEach((id) => $(id).addEventListener('change', run));
 
   els.drop.addEventListener('click', () => els.input.click());
   els.drop.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); els.input.click(); } });
@@ -714,6 +733,14 @@
   });
 
   $('year').textContent = new Date().getFullYear();
+  // Landing pages link here set up for one job: ?preset=quickbooks&layout=xero-coded&categories=1#tool
+  (function applyLinkSettings() {
+    const ps = params.get('preset'), lay = params.get('layout'), cat = params.get('categories');
+    const radio = ps && document.querySelector('input[name=preset][value="' + ps.replace(/[^a-z]/g, '') + '"]');
+    if (radio) radio.checked = true;
+    if (lay && [...$('qbLayout').options].some((o) => o.value === lay)) $('qbLayout').value = lay;
+    if (cat === '1') $('optCategories').checked = true;
+  }());
   renderPreset();
   renderPlan();
 })();

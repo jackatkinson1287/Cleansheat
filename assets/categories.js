@@ -120,7 +120,19 @@
       .sort((a, b) => (last(a) - last(b)) || (b.moneyOut - a.moneyOut) || (b.moneyIn - a.moneyIn) || (b.count - a.count));
   }
 
+  // Starting account codes from Xero's standard chart of accounts. Charts differ by country and
+  // business, so people can change these; transfers and card payments are left for them to code.
+  const XERO_CODES = {
+    'Sales income': '200', 'Other income': '260', 'Interest income': '270',
+    'Advertising & marketing': '400', 'Bank fees': '404', 'Payment processing fees': '404',
+    'Professional fees': '412', 'Contractors': '412', 'Meals': '420', 'Shipping & postage': '425',
+    'Groceries': '429', 'Equipment': '429', 'Education & training': '429', 'Dues & memberships': '429',
+    'Charitable donations': '429', 'Taxes & licenses': '429', 'Insurance': '433', 'Utilities': '445',
+    'Fuel & auto': '449', 'Office supplies': '461', 'Rent': '469', 'Payroll': '477',
+    'Software & subscriptions': '485', 'Phone & internet': '489', 'Travel': '493', 'Parking & tolls': '493'
+  };
+
   const CATEGORIES = RULES.map((r) => r[0]).filter((c, i, a) => a.indexOf(c) === i).concat([OTHER_INCOME, UNCATEGORIZED]);
 
-  return { categorize, summarize, CATEGORIES, UNCATEGORIZED, OTHER_INCOME };
+  return { categorize, summarize, CATEGORIES, UNCATEGORIZED, OTHER_INCOME, XERO_CODES };
 }));
