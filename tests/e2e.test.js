@@ -403,6 +403,21 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
       await ctx4.close();
     });
 
+    await t.test('pasted data on a phone: nightmare bank export is cleaned and verified', async () => {
+      const ctx5 = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+      const p5 = await ctx5.newPage();
+      await p5.goto(base);
+      await p5.click('label[for=p-quickbooks]');
+      await p5.click('#pasteToggle');
+      assert.equal(await p5.getAttribute('#pasteToggle', 'aria-expanded'), 'true');
+      await p5.fill('#pasteInput', require('fs').readFileSync(__dirname + '/fixtures/nightmare-bank.csv', 'utf8'));
+      await p5.click('#pasteBtn');
+      await p5.waitForFunction(() => /Verified/.test(document.body.innerText), null, { timeout: 15000 });
+      const rows = await p5.$$eval('table tbody tr:not(.gap)', (trs) => trs.length);
+      assert.equal(rows, 7);
+      await ctx5.close();
+    });
+
     await t.test('privacy: no request ever leaves the site, and no page errors', async () => {
       assert.deepEqual(offsite, []);
       assert.deepEqual(errors, []);

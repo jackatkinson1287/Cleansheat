@@ -127,7 +127,12 @@
               <div id="fileChip" class="file-chip hidden"></div>
               <input type="file" id="fileInput" accept=".csv,.tsv,.txt,.xlsx,.xlsm,.pdf,.docx,.jpg,.jpeg,.png,.heic,.heif,.webp,image/*,text/csv,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden />
             </div>
-            <p class="sample-row">No file handy? <button type="button" class="link-btn" id="sampleBtn">Try a sample file</button></p>
+            <p class="sample-row">No file handy? <button type="button" class="link-btn" id="sampleBtn">Try a sample file</button> or <button type="button" class="link-btn" id="pasteToggle" aria-expanded="false" aria-controls="pasteBox">paste your data</button></p>
+            <div id="pasteBox" class="paste-box hidden">
+              <label for="pasteInput" class="paste-label">Paste rows copied from a spreadsheet, a CSV, or your bank’s website</label>
+              <textarea id="pasteInput" rows="7" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="Date,Description,Amount&#10;01/03/2026,Coffee,-4.50"></textarea>
+              <button type="button" id="pasteBtn" class="btn btn-white btn-block">Clean pasted data</button>
+            </div>
 
             <div class="tool-foot" id="unlockWrap">
               Already Pro? <button type="button" class="link-btn" id="unlockToggle">Enter your access code</button>

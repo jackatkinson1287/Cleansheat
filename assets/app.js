@@ -477,6 +477,17 @@
     setFile(SAMPLES[p].name, SAMPLES[p].text, SAMPLES[p].text.length);
   }
   els.sample.addEventListener('click', () => trySample(preset()));
+  const pasteToggle = $('pasteToggle'), pasteBox = $('pasteBox'), pasteInput = $('pasteInput');
+  pasteToggle.addEventListener('click', () => {
+    const open = pasteBox.classList.toggle('hidden') === false;
+    pasteToggle.setAttribute('aria-expanded', String(open));
+    if (open) pasteInput.focus();
+  });
+  $('pasteBtn').addEventListener('click', () => {
+    const text = pasteInput.value.replace(/\r\n?/g, '\n');
+    if (!text.trim()) { pasteInput.focus(); return; }
+    setFile('pasted-data.csv', text, text.length);
+  });
   document.querySelectorAll('.js-try').forEach((b) => b.addEventListener('click', () => {
     trySample(b.dataset.preset);
     $('tool').scrollIntoView({ behavior: 'smooth', block: 'start' });
