@@ -15,7 +15,7 @@ try { ({ chromium } = require('playwright')); } catch (e) {
 const ROOT = path.join(__dirname, '..');
 const FIX = path.join(__dirname, 'fixtures');
 const SHOTS = process.env.SHOTS_DIR;
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.wasm': 'application/wasm' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.wasm': 'application/wasm', '.webm': 'video/webm', '.mp4': 'video/mp4', '.jpg': 'image/jpeg', '.png': 'image/png' };
 
 function serve() {
   return new Promise((resolve) => {
@@ -359,7 +359,8 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
       // Hero buttons.
       await p4.click('.hero-ctas a[href="#tool"]');
       await p4.waitForFunction(() => { const r = document.getElementById('tool').getBoundingClientRect(); return r.top >= -2 && r.top < 160; });
-      await p4.click('.hero-ctas a[href="#pricing"]').catch(async () => { await p4.evaluate(() => scrollTo(0, 0)); await p4.click('.hero-ctas a[href="#pricing"]'); });
+      await p4.evaluate(() => scrollTo(0, 0));
+      await p4.click('.nav-links a[href="#pricing"]');
       await p4.waitForFunction(() => { const r = document.getElementById('pricing').getBoundingClientRect(); return r.top >= -2 && r.top < 160; });
 
       // Preset tabs switch the help text and options.
@@ -545,6 +546,24 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
       await p11.waitForSelector('#catSummary .code-input');
       assert.equal(await p11.locator('#catSummary .code-input[aria-label="Xero account code for Meals"]').inputValue(), '421');
       await ctx11.close();
+    });
+
+    await t.test('demo video opens in a dialog, plays, and closes', async () => {
+      const ctx12 = await browser.newContext();
+      const p12 = await ctx12.newPage();
+      const videoRequests = [];
+      p12.on('request', (r) => { if (/cleansheet-demo\.(webm|mp4)/.test(r.url())) videoRequests.push(r.url()); });
+      await p12.goto(base);
+      assert.equal(videoRequests.length, 0, 'video is not downloaded until opened');
+      await p12.click('#demoBtn');
+      assert.ok(await p12.evaluate(() => document.getElementById('demoDialog').open));
+      await p12.waitForFunction(() => { const v = document.getElementById('demoVideo'); return v.readyState >= 2 && v.duration > 40; }, null, { timeout: 15000 });
+      await p12.keyboard.press('Escape');
+      await p12.waitForFunction(() => !document.getElementById('demoDialog').open && document.getElementById('demoVideo').paused);
+      await p12.click('#demoBtn');
+      await p12.click('#demoTry');
+      assert.ok(!(await p12.evaluate(() => document.getElementById('demoDialog').open)));
+      await ctx12.close();
     });
 
     await t.test('privacy: no request ever leaves the site, and no page errors', async () => {

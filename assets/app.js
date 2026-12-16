@@ -732,6 +732,18 @@
       () => { const r = document.createRange(); r.selectNodeContents($('welcomeCode')); getSelection().removeAllRanges(); getSelection().addRange(r); });
   });
 
+  // Demo video in a dialog; it only downloads when someone opens it.
+  const demo = $('demoDialog'), demoVideo = $('demoVideo');
+  if (demo && demo.showModal) {
+    $('demoBtn').addEventListener('click', () => { demo.showModal(); demoVideo.currentTime = 0; const pl = demoVideo.play(); if (pl) pl.catch(() => {}); });
+    const close = () => { demoVideo.pause(); if (demo.open) demo.close(); };
+    $('demoClose').addEventListener('click', close);
+    $('demoTry').addEventListener('click', close);
+    demo.addEventListener('close', () => demoVideo.pause());
+    demo.addEventListener('click', (e) => { if (e.target === demo) close(); });
+  } else if ($('demoBtn')) {
+    $('demoBtn').addEventListener('click', () => { location.href = '/assets/video/cleansheet-demo.mp4'; });
+  }
   $('year').textContent = new Date().getFullYear();
   // Landing pages link here set up for one job: ?preset=quickbooks&layout=xero-coded&categories=1#tool
   (function applyLinkSettings() {

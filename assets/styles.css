@@ -456,3 +456,14 @@ details.changes .map-list { margin-top: 6px; }
 .lp-foot .logo { color: var(--ink); text-decoration: none; }
 @media (max-width: 640px) { .lp-nav .nav-links { display: none; } .lp-nav .btn { margin-left: auto; } .lp-article { font-size: 16px; } .lp-cta .btn { width: 100%; justify-content: center; } }
 .lp-foot .wrap { display: block; }
+
+/* Demo video dialog */
+.demo-dialog { width: min(1000px, 94vw); padding: 18px; border: 1px solid var(--line-2); border-radius: 18px; background: #0b0f1c; color: var(--ink); box-shadow: 0 30px 90px rgba(0,0,0,.7); }
+.demo-dialog::backdrop { background: rgba(2,4,10,.75); backdrop-filter: blur(4px); }
+.demo-dialog-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.demo-dialog-head h2 { font-size: 18px; }
+.demo-close { background: rgba(255,255,255,.06); border: 1px solid var(--line-2); color: var(--ink); width: 36px; height: 36px; border-radius: 10px; font-size: 16px; cursor: pointer; }
+.demo-close:hover { background: rgba(255,255,255,.12); }
+.demo-close:focus-visible { outline: 2px solid #22d3ee; outline-offset: 2px; }
+.demo-dialog video { display: block; width: 100%; height: auto; border-radius: 12px; background: #000; aspect-ratio: 16 / 9; }
+.demo-dialog-foot { font-size: 14px; color: var(--muted); margin: 12px 0 14px; }
