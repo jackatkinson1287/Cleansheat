@@ -213,7 +213,10 @@
   }
   function progress(p) {
     const n = els.notices.firstChild;
-    if (n && n.classList.contains('loading')) n.textContent = n.textContent.replace(/( \d+%)?$/, ' ' + Math.round(p * 100) + '%');
+    if (!n || !n.classList.contains('loading')) return;
+    const pct = Math.max(0, Math.min(100, Math.round(p * 100)));
+    const bar = n.querySelector('.n-bar i'); if (bar) bar.style.width = pct + '%';
+    const num = n.querySelector('.n-pct'); if (num) num.textContent = pct + '%';
   }
   function setFile(name, text, size, note, source) {
     current = { name, text, note, figures: source && source.figures, ocr: !!(source && source.ocr), unsure: (source && source.unsure) || [] };
@@ -235,11 +238,22 @@
     lastResult = null;
   }
 
+  // "Reading your photo… The first photo downloads…" shows as a bold line, a quieter detail line and a progress bar.
   function showLoading(msg) {
     showError(msg);
     const n = els.notices.firstChild;
     n.className = 'notice info loading';
-    n.textContent = msg;
+    n.setAttribute('role', 'status');
+    n.textContent = '';
+    const [title, ...rest] = String(msg).split('… ');
+    const body = document.createElement('div'); body.className = 'n-body';
+    const h = document.createElement('div'); h.className = 'n-title';
+    h.append(document.createTextNode(title.replace(/…$/, '') + '…'));
+    const pct = document.createElement('span'); pct.className = 'n-pct'; h.appendChild(pct);
+    body.appendChild(h);
+    if (rest.length) { const p = document.createElement('p'); p.className = 'n-what'; p.textContent = rest.join('… '); body.appendChild(p); }
+    const bar = document.createElement('div'); bar.className = 'n-bar'; bar.appendChild(document.createElement('i')); body.appendChild(bar);
+    n.appendChild(body);
   }
 
   // Every problem reads the same way: a short title, what happened, and how to fix it.
@@ -269,14 +283,29 @@
     return d;
   }
   // Small changes we made are good to know but not problems: list them together, out of the way.
-  function changesList(items) {
+  function changesList(items, renamed) {
     const det = document.createElement('details'); det.className = 'changes';
-    const sum = document.createElement('summary'); sum.textContent = 'What we changed (' + items.length + ')';
+    const total = items.length + (renamed.length ? 1 : 0);
+    const sum = document.createElement('summary'); sum.textContent = 'What we changed (' + total + ')';
     const ul = document.createElement('ul');
     items.forEach((w) => { const li = document.createElement('li'); li.textContent = w; ul.appendChild(li); });
+    if (renamed.length) {
+      const li = document.createElement('li');
+      li.appendChild(document.createTextNode('Renamed ' + renamed.length + ' column' + (renamed.length > 1 ? 's' : '') + ' to the names ' + (lastPresetName()) + ' expects:'));
+      const list = document.createElement('div'); list.className = 'map-list';
+      renamed.forEach((c) => {
+        const row = document.createElement('div');
+        const a = document.createElement('code'); a.textContent = c.from;
+        const arrow = document.createElement('span'); arrow.textContent = '→'; arrow.setAttribute('aria-label', 'renamed to');
+        const b = document.createElement('code'); b.className = 'ok'; b.textContent = c.to;
+        row.append(a, arrow, b); list.appendChild(row);
+      });
+      li.appendChild(list); ul.appendChild(li);
+    }
     det.append(sum, ul);
     return det;
   }
+  function lastPresetName() { return { shopify: 'Shopify', quickbooks: 'QuickBooks' }[preset()] || 'your file'; }
   function chip(text, neutral) {
     const s = document.createElement('span');
     s.className = 'chip' + (neutral ? ' neutral' : '');
@@ -314,24 +343,8 @@
     }
     s.warnings.forEach((w) => els.notices.appendChild(notice('warn', w)));
     const changes = (current.note ? [current.note] : []).concat(s.notes);
-    if (changes.length) els.notices.appendChild(changesList(changes));
-
+    if (changes.length || s.headerChanges.length) els.notices.appendChild(changesList(changes, s.headerChanges));
     els.mapping.innerHTML = '';
-    if (s.headerChanges.length) {
-      const det = document.createElement('details');
-      const sum = document.createElement('summary');
-      sum.textContent = 'See renamed columns (' + s.headerChanges.length + ')';
-      const list = document.createElement('div'); list.className = 'map-list';
-      s.headerChanges.forEach((c) => {
-        const row = document.createElement('div');
-        const a = document.createElement('code'); a.textContent = c.from;
-        const arrow = document.createElement('span'); arrow.textContent = '→';
-        const b = document.createElement('code'); b.className = 'ok'; b.textContent = c.to;
-        row.append(a, arrow, b); list.appendChild(row);
-      });
-      det.append(sum, list); els.mapping.appendChild(det);
-
-    }
 
     showAll = false;
     renderCheck();

@@ -362,7 +362,6 @@ footer b { color: var(--ink-2); }
 .paste-box textarea:focus { outline: 2px solid #a5b4fc; outline-offset: 2px; }
 @media (max-width: 640px) { .paste-box textarea { font-size: 16px; } }
 
-.clip-btn { margin-top: 12px; }
 
 /* Messages: title, what happened, how to fix */
 .notice { align-items: flex-start; line-height: 1.5; padding: 12px 14px; gap: 11px; }
@@ -381,3 +380,19 @@ details.changes summary { cursor: pointer; font-weight: 600; color: #c7d2fe; }
 details.changes ul { margin: 8px 0 2px; padding-left: 18px; display: grid; gap: 5px; }
 @media (max-width: 640px) { .notice .n-what, .notice .n-did, .notice .n-fix { font-size: 14px; } }
 .notices-head { font-size: 13px; font-weight: 650; color: #fcd34d; margin: 4px 0 8px; letter-spacing: .01em; }
+
+.clip-btn { margin: 12px auto 0; display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 44px; font: inherit; font-size: 14px; font-weight: 600; color: #c7d2fe; background: rgba(124,156,255,.08); border: 1px solid rgba(124,156,255,.28); border-radius: 12px; cursor: pointer; transition: background .15s, border-color .15s, color .15s; }
+.clip-btn:hover { background: rgba(124,156,255,.16); border-color: rgba(124,156,255,.5); color: #fff; }
+.clip-btn:focus-visible { outline: 2px solid #a5b4fc; outline-offset: 2px; }
+.notice.loading { display: block; }
+.notice.loading::before { display: none; }
+.notice.loading .n-title { display: flex; justify-content: space-between; gap: 12px; }
+.notice .n-pct { font-variant-numeric: tabular-nums; color: #c7d2fe; font-weight: 600; }
+.notice .n-bar { margin-top: 10px; height: 4px; border-radius: 4px; background: rgba(255,255,255,.08); overflow: hidden; }
+.notice .n-bar i { display: block; height: 100%; width: 8%; border-radius: inherit; background: linear-gradient(90deg, #818cf8, #22d3ee); transition: width .3s ease; animation: barpulse 1.6s ease-in-out infinite; }
+@keyframes barpulse { 50% { opacity: .6; } }
+details.changes ul { list-style: none; padding-left: 0; }
+details.changes li { position: relative; padding-left: 22px; line-height: 1.5; }
+details.changes li::before { content: "✓"; position: absolute; left: 2px; top: 0; color: #6ee7b7; font-weight: 700; }
+details.changes .map-list { margin-top: 6px; }
+@media (prefers-reduced-motion: reduce) { .notice .n-bar i { animation: none; } }
