@@ -43,6 +43,7 @@ async function record(mode, base, outFile) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cs-demo-'));
   const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: dsf, recordVideo: { dir, size } });
   const p = await ctx.newPage();
+  const t0 = Date.now();
   await p.goto(base);
   await p.evaluate(() => document.fonts.ready);
   await p.addStyleTag({ content: OVERLAY_CSS });
@@ -59,6 +60,19 @@ async function record(mode, base, outFile) {
   }, [capSize, cardH1, cardP]);
 
   const wait = (ms) => p.waitForTimeout(ms);
+  // Voiceover timing: each line starts when its scene does, and the next scene waits for it to finish.
+  const voFile = path.join(os.tmpdir(), 'cleansheet-vo', 'durations.json');
+  const vo = fs.existsSync(voFile) ? JSON.parse(fs.readFileSync(voFile, 'utf8')).durations : {};
+  const events = [];
+  let lineEnds = 0;
+  const now = () => (Date.now() - t0) / 1000;
+  const say = async (id) => {
+    const gap = lineEnds - now();
+    if (gap > 0) await wait(gap * 1000);
+    events.push({ type: 'say', id, t: now() });
+    lineEnds = now() + (vo[id] || 0) + 0.3;
+  };
+  const settle = async () => { const gap = lineEnds - now(); if (gap > 0) await wait(gap * 1000); };
   const cap = async (html) => {
     await p.evaluate((h) => { const t = document.getElementById('dc-cap'); t.classList.add('off'); setTimeout(() => { t.innerHTML = h || ''; if (h) t.classList.remove('off'); }, 300); }, html);
     await wait(350);
@@ -87,6 +101,7 @@ async function record(mode, base, outFile) {
   const click = async (sel) => {
     await point(sel);
     await p.evaluate(() => { const c = document.getElementById('dc-cursor'); c.classList.remove('click'); void c.offsetWidth; c.classList.add('click'); });
+    events.push({ type: 'click', t: now() });
     await p.locator(sel).first().click();
     await wait(450);
   };
@@ -97,43 +112,55 @@ async function record(mode, base, outFile) {
   const logo = '<div class="dc-logo"><svg width="1.6em" height="1.6em" viewBox="0 0 32 32"><defs><linearGradient id="dcg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c9cff"/><stop offset=".5" stop-color="#a78bfa"/><stop offset="1" stop-color="#22d3ee"/></linearGradient></defs><rect width="32" height="32" rx="9" fill="url(#dcg)"/><path d="M9 16.5l4.5 4.5L23 11.5" stroke="#fff" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>Clean<span>Sheet</span></div>';
 
   // 0-5s: the problem, before anything else.
+  await wait(300);
+  await say('hook');
   await card('<div class="dc-err"><i>!</i><div><b>Import failed</b>14 rows have errors. Check the date and amount columns and try again.</div></div><h1>Bank file won’t<br>import <em>again?</em></h1>');
-  await wait(3400);
-  // 5-9s: the result first.
-  await card('<h1>Messy file in.<br><em>Import-ready</em> file out.</h1><p>For QuickBooks, Xero and Shopify. About 10 seconds.</p>');
   await wait(2600);
+  // 5-9s: the result first.
+  await say('result');
+  await card('<h1>Messy file in.<br><em>Import-ready</em> file out.</h1><p>For QuickBooks, Xero and Shopify. About 10 seconds.</p>');
+  await wait(1500);
+  await settle();
   await card('');
   // 9s on: the real tool.
   await scrollTo('#tool');
+  await say('pick');
   await cap('<b>1</b> · Pick where your file is going');
   await click('label[for=p-quickbooks]');
   await wait(600);
+  await say('drop');
   await cap('<b>2</b> · Drop in your bank file. CSV, Excel, PDF or a photo');
   await point('#dropZone');
   await p.setInputFiles('input[type=file]', path.join(root, 'tests/fixtures/nightmare-bank.csv'));
   await p.waitForSelector('#result:not(.hidden)');
   await wait(400);
+  await say('fixed');
   await cap('<b>3</b> · Dates, amounts and headers fixed for you');
   await scrollTo('#result');
   await zoom('#chips', tall ? 1 : 1.35);
   await wait(1800);
   await zoom(null, 1);
+  await say('verified');
   await cap('Every amount checked against your statement’s balance <b>✓</b>');
   await point('#checkNotice');
   await zoom('#checkNotice', tall ? 1.15 : 1.4);
   await wait(2300);
   await zoom(null, 1);
+  await say('free');
   await cap('Try it free. <b>No sign-up</b>, nothing to install');
   await scrollTo('#preview', 'center');
   await wait(2200);
+  await say('categories');
   await cap('Spending sorted for you: Starbucks → Meals, Shopify payout → Sales income');
   await scrollTo('#catSummary', 'center');
   await zoom('#catSummary', tall ? 1.1 : 1.3);
   await wait(2600);
   await zoom(null, 1);
+  await say('download');
   await cap('<b>4</b> · Download, then import. It works the first time');
   await click('#downloadBtn');
   await wait(1400);
+  await say('shopify');
   await cap('Shopify seller? Supplier price lists work too');
   await scrollTo('#tool');
   await click('label[for=p-shopify]');
@@ -143,11 +170,16 @@ async function record(mode, base, outFile) {
   await zoom('#preview', tall ? 1 : 1.25);
   await wait(2400);
   await zoom(null, 1);
+  await settle();
   await cap('');
   // End card: the ask.
+  await say('end');
   await card(logo + '<h1>Clean your first<br>file <em>free</em></h1><span class="dc-btn">3 free files a month · $10/mo for unlimited</span><p>Your files never leave your browser</p><span class="dc-url">cleansheet.cleansheet.workers.dev</span>');
-  await wait(4200);
+  await wait(1500);
+  await settle();
+  await wait(1200);
   const video = p.video();
+  fs.writeFileSync(outFile.replace(/\.webm$/, '-timeline.json'), JSON.stringify(events, null, 2));
   await ctx.close();
   fs.copyFileSync(await video.path(), outFile);
   await browser.close();
