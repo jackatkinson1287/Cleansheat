@@ -560,7 +560,8 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
       await p12.waitForFunction(() => { const v = document.getElementById('demoVideo'); return v.readyState >= 2 && v.duration > 40; }, null, { timeout: 15000 });
       await p12.keyboard.press('Escape');
       await p12.waitForFunction(() => !document.getElementById('demoDialog').open && document.getElementById('demoVideo').paused);
-      await p12.click('#demoBtn');
+      await p12.click('#demoThumb');
+      assert.ok(await p12.evaluate(() => document.getElementById('demoDialog').open), 'thumbnail opens the video too');
       await p12.click('#demoTry');
       assert.ok(!(await p12.evaluate(() => document.getElementById('demoDialog').open)));
       await ctx12.close();
