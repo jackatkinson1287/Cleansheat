@@ -141,7 +141,7 @@ async function record(mode, base, outFile) {
   await click('label[for=p-quickbooks]');
   await wait(600);
   await say('drop');
-  await cap('<b>2</b> · Drop in your bank file. CSV, Excel, PDF or a photo');
+  await cap('<b>2</b> · Drop in your file: a spreadsheet, a PDF or even a photo');
   await point('#dropZone');
   await p.setInputFiles('input[type=file]', path.join(root, 'tests/fixtures/nightmare-bank.csv'));
   await p.waitForSelector('#result:not(.hidden)');
