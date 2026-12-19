@@ -458,7 +458,7 @@ details.changes .map-list { margin-top: 6px; }
 .lp-foot .wrap { display: block; }
 
 /* Demo video dialog */
-.demo-dialog { width: min(1000px, 94vw); padding: 18px; border: 1px solid var(--line-2); border-radius: 18px; background: #0b0f1c; color: var(--ink); box-shadow: 0 30px 90px rgba(0,0,0,.7); }
+.demo-dialog { width: min(1120px, 94vw, calc((100dvh - 230px) * 16 / 9 + 36px)); max-height: 96dvh; overflow: auto; padding: 18px; border: 1px solid var(--line-2); border-radius: 18px; background: #0b0f1c; color: var(--ink); box-shadow: 0 30px 90px rgba(0,0,0,.7); }
 .demo-dialog::backdrop { background: rgba(2,4,10,.75); backdrop-filter: blur(4px); }
 .demo-dialog-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
 .demo-dialog-head h2 { font-size: 18px; }
@@ -466,7 +466,7 @@ details.changes .map-list { margin-top: 6px; }
 .demo-close:hover { background: rgba(255,255,255,.12); }
 .demo-close:focus-visible { outline: 2px solid #22d3ee; outline-offset: 2px; }
 .demo-dialog video { display: block; width: 100%; height: auto; border-radius: 12px; background: #000; aspect-ratio: 16 / 9; }
-.demo-dialog-foot { font-size: 14px; color: var(--muted); margin: 12px 0 14px; }
+.demo-dialog-foot { font-size: 14px; color: var(--muted); margin: 10px 0 12px; }
 
 /* Clickable video thumbnail (a visible play button gets far more plays than a text link) */
 .video-thumb { position: relative; display: block; width: 100%; max-width: 860px; margin: 0 auto 44px; padding: 0; border: 1px solid var(--line-2); border-radius: 18px; overflow: hidden; background: #000; cursor: pointer; box-shadow: 0 30px 80px rgba(0,0,0,.5); }

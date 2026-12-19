@@ -10,21 +10,8 @@ import numpy as np
 import soundfile as sf
 from kokoro_onnx import Kokoro
 
-# Written to be spoken: short sentences, contractions, commas where a person would pause.
-# Spelled for the voice, not the eye ("Clean Sheet", "Zero" for Xero, "C S V").
-LINES = [
-    ('hook', "So... your bank file won't import. Again."),
-    ('result', "Here's the fix. Clean Sheet turns messy files into ones that import, for QuickBooks, Zero, and Shopify."),
-    ('pick', "First, pick where your file's going."),
-    ('drop', "Then just drop in your bank file. A C S V, a spreadsheet, a PDF... even a photo works."),
-    ('fixed', "In seconds, the dates, amounts, and headers are all fixed."),
-    ('verified', "And every amount gets checked against your statement's balance."),
-    ('free', "It's free to try. No sign-up. Nothing to install."),
-    ('categories', "It'll even sort your spending into categories for you."),
-    ('download', "Then download it, and import. First time."),
-    ('shopify', "Sell on Shopify? Your supplier price lists work too."),
-    ('end', "Try your first file free, at Clean Sheet. And your files never leave your browser."),
-]
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from vo_lines import LINES
 
 voice = sys.argv[1] if len(sys.argv) > 1 else 'am_fenrir'
 model_dir = os.environ.get('KOKORO_DIR', '/tmp/tts')

@@ -41,8 +41,20 @@ async function record(mode, base, outFile) {
   const dsf = size.width / vp.width;
   const browser = await chromium.launch();
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cs-demo-'));
-  const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: dsf, recordVideo: { dir, size } });
+  // Playwright's own recorder captures CSS pixels only (a 1280-wide page fills just two thirds of a 1080p frame).
+  // Chrome's screencast sends frames at full device resolution, so the page fills the frame, sharp.
+  const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: dsf });
   const p = await ctx.newPage();
+  const cdp = await ctx.newCDPSession(p);
+  const frames = [];
+  let frameNo = 0;
+  cdp.on('Page.screencastFrame', async (f) => {
+    const file = path.join(dir, String(frameNo++).padStart(6, '0') + '.jpg');
+    fs.writeFileSync(file, Buffer.from(f.data, 'base64'));
+    frames.push({ file, t: Date.now() });
+    try { await cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }); } catch (e) {}
+  });
+  await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 92, maxWidth: size.width, maxHeight: size.height, everyNthFrame: 1 });
   const t0 = Date.now();
   await p.goto(base);
   await p.evaluate(() => document.fonts.ready);
@@ -178,11 +190,25 @@ async function record(mode, base, outFile) {
   await wait(1500);
   await settle();
   await wait(1200);
-  const video = p.video();
   fs.writeFileSync(outFile.replace(/\.webm$/, '-timeline.json'), JSON.stringify(events, null, 2));
+  await cdp.send('Page.stopScreencast');
+  const tEnd = Date.now();
   await ctx.close();
-  fs.copyFileSync(await video.path(), outFile);
   await browser.close();
+  // Hold each frame until the next one arrived, starting at t0 so the voice timeline still lines up.
+  if (!frames.length) throw new Error('no frames captured');
+  let list = '';
+  frames.forEach((f, i) => {
+    const start = i === 0 ? t0 : f.t;
+    const end = i + 1 < frames.length ? frames[i + 1].t : tEnd;
+    list += "file '" + f.file + "'\nduration " + (Math.max(1, end - start) / 1000).toFixed(3) + '\n';
+  });
+  list += "file '" + frames[frames.length - 1].file + "'\n";
+  const listFile = path.join(dir, 'frames.txt');
+  fs.writeFileSync(listFile, list);
+  require('child_process').execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', listFile,
+    '-vf', 'scale=' + size.width + ':' + size.height + ':flags=lanczos,fps=30,format=yuv420p', '-c:v', 'libvpx-vp9', '-b:v', '0', '-crf', '18', '-row-mt', '1', '-deadline', 'good', '-cpu-used', '4', outFile], { stdio: 'inherit' });
+  console.log(mode, frames.length, 'frames');
 }
 
 const server = http.createServer((q, s) => {
