@@ -676,7 +676,7 @@ details.changes .map-list { margin-top: 6px; }
 .btn-primary:hover::after { left: 130%; }
 
 /* Atmosphere: gold glows behind the hero, tool and pricing */
-.hero::before { content: ""; position: absolute; z-index: -1; left: 50%; top: -120px; width: 1100px; height: 640px; transform: translateX(-50%); pointer-events: none;
+.hero::before { content: ""; position: absolute; z-index: -1; left: 50%; top: -120px; width: min(1100px, 100vw); height: 640px; transform: translateX(-50%); pointer-events: none;
   background: radial-gradient(closest-side, rgba(245,181,68,.16), rgba(245,181,68,.05) 55%, transparent); filter: blur(10px); }
 #pricing { position: relative; }
 #pricing::before { content: ""; position: absolute; inset: 10% 0 auto; height: 520px; pointer-events: none; z-index: -1;
