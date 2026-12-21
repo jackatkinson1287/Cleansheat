@@ -18,9 +18,9 @@ const OVERLAY_CSS = `
   #dc-cursor.press{transform:scale(.82)}
   #dc-cursor.click::after{content:'';position:absolute;left:-18px;top:-18px;width:36px;height:36px;border-radius:50%;border:3px solid #f5b544;animation:dcring .6s ease-out forwards}
   @keyframes dcring{from{transform:scale(.3);opacity:1}to{transform:scale(1.8);opacity:0}}
-  #dc-steps{position:absolute;top:11.5%;left:0;right:0;margin:0 auto;width:fit-content;display:flex;gap:.5em;padding:.45em .55em;border-radius:999px;background:rgba(7,10,20,.82);border:1px solid rgba(255,255,255,.12);backdrop-filter:blur(10px);transition:opacity .4s,transform .4s;font-weight:600;color:#9aa3bd}
+  #dc-steps{position:absolute;top:11.5%;left:0;right:0;margin:0 auto;width:fit-content;display:flex;gap:.5em;padding:.45em .55em;border-radius:6px;background:rgba(7,10,20,.82);border:1px solid rgba(255,255,255,.12);backdrop-filter:blur(10px);transition:opacity .4s,transform .4s;font-weight:600;color:#9aa3bd}
   #dc-steps.off{opacity:0;transform:translateY(-10px)}
-  #dc-steps span{display:flex;align-items:center;gap:.45em;padding:.25em .8em .25em .3em;border-radius:999px;transition:all .4s}
+  #dc-steps span{display:flex;align-items:center;gap:.45em;padding:.25em .8em .25em .3em;border-radius:3px;transition:all .4s}
   #dc-steps i{display:grid;place-items:center;width:1.6em;height:1.6em;border-radius:50%;font-style:normal;font-weight:800;background:rgba(255,255,255,.08);color:#c9cfe3;transition:all .4s}
   #dc-steps span.now{color:#fff;background:rgba(245,181,68,.14)}
   #dc-steps span.now i{background:linear-gradient(180deg,#ffe6a0,#f5b544 52%,#c98a24);color:#241703}
@@ -64,7 +64,7 @@ const OVERLAY_CSS = `
   @keyframes dcwipe{to{clip-path:inset(0 0 0 0)}}
   @keyframes dcbar{0%{left:100%;opacity:1}95%{opacity:1}100%{left:0;opacity:0}}
   .dc-tags{display:flex;gap:.8em;justify-content:center}
-  .dc-tags span{border:1px solid #1c2440;border-radius:999px;padding:.35em .9em;color:#c9cfe3;font-weight:600;font-size:.75em}
+  .dc-tags span{border:0;border-left:2px solid #f5b544;border-radius:0;padding:.2em .9em;color:#c9cfe3;font-weight:600;font-size:.75em}
   .dc-tags span b{color:#34d399}
   body{transition:transform 1.1s cubic-bezier(.65,0,.35,1)}
 `;
