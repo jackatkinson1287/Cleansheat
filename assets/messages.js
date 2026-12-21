@@ -1,4 +1,4 @@
-/* CleanSheet: turns each message from the cleaner or the file readers into four plain parts:
+/* Importoro: turns each message from the cleaner or the file readers into four plain parts:
    what happened, the problem it causes, what we changed, and how to fix it. */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -127,10 +127,10 @@
       happened: 'We read the scanned pages but couldn’t make out rows and columns.', problem: 'There’s nothing to turn into a spreadsheet.',
       fix: 'If the scan is faint or blurry, scan it again at 300 dpi. Or download the statement as CSV, Excel or a regular PDF instead.' })],
     [/^We couldn’t find a table in this PDF/, () => ({ title: 'No table found in this PDF',
-      happened: 'This PDF has no rows and columns we could read.', problem: 'CleanSheet turns tables, like bank statements and price lists, into spreadsheets.',
+      happened: 'This PDF has no rows and columns we could read.', problem: 'Importoro turns tables, like bank statements and price lists, into spreadsheets.',
       fix: 'Check it’s the right file. If your bank or supplier offers a CSV or Excel download, use that instead.' })],
     [/^We couldn’t find a table in this Word/, () => ({ title: 'No table found in this document',
-      happened: 'This Word document has no table in it.', problem: 'CleanSheet reads the rows and columns of a table.',
+      happened: 'This Word document has no table in it.', problem: 'Importoro reads the rows and columns of a table.',
       fix: 'Put the data in a table (Insert → Table), or paste the rows into the “paste your data” box instead.' })],
     [/^We couldn’t open this Word document/, () => ({ title: 'This Word file won’t open',
       happened: 'The document couldn’t be opened. It may be damaged or in an older format.', problem: 'We can’t read anything inside it.',

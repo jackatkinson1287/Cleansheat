@@ -52,7 +52,7 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
 
   try {
     await page.goto(base);
-    assert.match(await page.title(), /CleanSheet/);
+    assert.match(await page.title(), /Importoro/);
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'desktop-full.png'), fullPage: true });
 
     await t.test('price is $10 everywhere and no $19 remains', async () => {
@@ -552,7 +552,7 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
       const ctx12 = await browser.newContext();
       const p12 = await ctx12.newPage();
       const videoRequests = [];
-      p12.on('request', (r) => { if (/cleansheet-demo\.(webm|mp4)/.test(r.url())) videoRequests.push(r.url()); });
+      p12.on('request', (r) => { if (/importoro-demo\.(webm|mp4)/.test(r.url())) videoRequests.push(r.url()); });
       await p12.goto(base);
       assert.equal(videoRequests.length, 0, 'video is not downloaded until opened');
       await p12.click('#demoBtn');

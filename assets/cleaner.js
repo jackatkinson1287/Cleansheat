@@ -1,5 +1,5 @@
 /*
- * CleanSheet cleaning engine.
+ * Importoro cleaning engine.
  * Pure functions, no DOM: runs in the browser (window.CleanSheet) and in Node (require) for tests.
  * Nothing here sends data anywhere.
  */

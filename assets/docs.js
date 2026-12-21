@@ -1,4 +1,4 @@
-/* CleanSheet: read tables out of PDF and Word (.docx) files, entirely in the browser.
+/* Importoro: read tables out of PDF and Word (.docx) files, entirely in the browser.
    PDFs are read with pdf.js (loaded only when a PDF is dropped). */
 (function (root, factory) {
   const api = factory();

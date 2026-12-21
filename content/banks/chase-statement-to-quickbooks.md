@@ -21,10 +21,10 @@ QuickBooks' bank feed only pulls about 90 days by default, so catching up older 
 
 QuickBooks wants three columns, Date, Description and Amount. The Chase file has extra columns (type, balance, check number) that confuse the mapping step, and a PDF can't be uploaded at all.
 
-## Do it in a minute with CleanSheet
+## Do it in a minute with Importoro
 
 1. In Chase, download the account activity as **Spreadsheet (CSV)**, or the PDF statements for older months.
-2. Drop them into CleanSheet with QuickBooks selected. You can drop up to 24 statements at once; you get one file back in date order with overlapping transactions removed.
+2. Drop them into Importoro with QuickBooks selected. You can drop up to 24 statements at once; you get one file back in date order with overlapping transactions removed.
 3. Download the 3-column file and upload it in QuickBooks under Banking > Upload transactions.
 
 Tick "Add a Category column" to get suggested categories for your own review. QuickBooks ignores that column on upload, so categorize inside QuickBooks as usual.

@@ -10,7 +10,7 @@ cta: Categorize my statement free
 
 # Categorize bank transactions in seconds
 
-Drop in a bank or credit card statement and CleanSheet sorts every transaction into a bookkeeping category. Starbucks and Tim Hortons go under Meals, Uber under Travel, Adobe under Software, and Shopify payouts under Sales income. You see your spending by category straight away.
+Drop in a bank or credit card statement and Importoro sorts every transaction into a bookkeeping category. Starbucks and Tim Hortons go under Meals, Uber under Travel, Adobe under Software, and Shopify payouts under Sales income. You see your spending by category straight away.
 
 ## What you get
 

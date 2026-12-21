@@ -23,9 +23,9 @@ Spreadsheet apps often swap straight quotes for curly ones (“ ”), or leave a
 2. Replace curly quotes with straight quotes, and remove or double any lone quote in that line.
 3. Save as CSV UTF-8 and re-import.
 
-## Fix it in seconds with CleanSheet
+## Fix it in seconds with Importoro
 
-CleanSheet straightens curly quotes and repairs unbalanced ones across the whole file, so you don't have to hunt line by line. Your file never leaves your browser, and there's no sign-up. Your first 3 files each month are free.
+Importoro straightens curly quotes and repairs unbalanced ones across the whole file, so you don't have to hunt line by line. Your file never leaves your browser, and there's no sign-up. Your first 3 files each month are free.
 
 [Clean my file free](https://cleansheet.cleansheet.workers.dev/?preset=shopify&utm_source=seo&utm_medium=fix-page&utm_campaign=shopify-missing-or-stray-quote#tool)
 

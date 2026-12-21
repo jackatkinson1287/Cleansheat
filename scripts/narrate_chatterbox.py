@@ -1,7 +1,7 @@
 """Makes the demo voiceover with Chatterbox (Resemble AI, MIT licence), run locally on the CPU.
 
 Setup (once): pip install chatterbox-tts. Weights download from huggingface.co on first run.
-Run: python scripts/narrate_chatterbox.py [reference.wav]  ->  <tmp>/cleansheet-vo/<id>.wav, click.wav, durations.json
+Run: python scripts/narrate_chatterbox.py [reference.wav]  ->  <tmp>/importoro-vo/<id>.wav, click.wav, durations.json
 With a reference clip, the voice follows that speaker; without one, Chatterbox's built-in voice is used.
 """
 import json, os, sys, tempfile
@@ -14,7 +14,7 @@ from chatterbox.tts import ChatterboxTTS
 
 ref = sys.argv[1] if len(sys.argv) > 1 and sys.argv[1] != '-' else None
 only = sys.argv[2].split(',') if len(sys.argv) > 2 else None
-out = os.environ.get('VO_OUT') or os.path.join(tempfile.gettempdir(), 'cleansheet-vo')
+out = os.environ.get('VO_OUT') or os.path.join(tempfile.gettempdir(), 'importoro-vo')
 os.makedirs(out, exist_ok=True)
 torch.manual_seed(11)
 model = ChatterboxTTS.from_pretrained(device='cpu')

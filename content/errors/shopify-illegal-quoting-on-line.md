@@ -24,9 +24,9 @@ Shopify reads CSV files strictly. This error means a line has a character it can
 3. Re-save the file as "CSV UTF-8" (in Excel: File > Save As > CSV UTF-8).
 4. Import again.
 
-## Fix it in seconds with CleanSheet
+## Fix it in seconds with Importoro
 
-Drop the file into CleanSheet, pick Shopify, and download the cleaned file. CleanSheet re-saves it as UTF-8, escapes stray quotes, and fixes garbled characters like CafÃ© back to Café. Your file never leaves your browser, and there's no sign-up. Your first 3 files each month are free.
+Drop the file into Importoro, pick Shopify, and download the cleaned file. Importoro re-saves it as UTF-8, escapes stray quotes, and fixes garbled characters like CafÃ© back to Café. Your file never leaves your browser, and there's no sign-up. Your first 3 files each month are free.
 
 [Clean my file free](https://cleansheet.cleansheet.workers.dev/?preset=shopify&utm_source=seo&utm_medium=fix-page&utm_campaign=shopify-illegal-quoting-on-line#tool)
 

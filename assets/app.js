@@ -1,4 +1,4 @@
-/* CleanSheet page logic. All file handling happens in this browser tab. */
+/* Importoro page logic. All file handling happens in this browser tab. */
 (function () {
   'use strict';
 
@@ -212,7 +212,7 @@
             setFile(file.name, C.serializeCSV(r.rows), file.size, notes.join(' '), r);
             return;
           }
-          if (pdf.rows.length < 2) { showError('We couldn’t find a table in this PDF. CleanSheet reads PDFs with rows and columns, like bank statements and price lists.'); return; }
+          if (pdf.rows.length < 2) { showError('We couldn’t find a table in this PDF. Importoro reads PDFs with rows and columns, like bank statements and price lists.'); return; }
           const notes = [pdf.pagesRead < pdf.pageCount
             ? 'Read the first ' + pdf.pagesRead + ' of ' + pdf.pageCount + ' pages. Split longer PDFs into parts of ' + pdf.pagesRead + ' pages or fewer to read the rest.'
             : 'Read the table from your ' + pdf.pageCount + '-page PDF.'];
@@ -228,7 +228,7 @@
       if (k === 'docx' && X) {
         try {
           const d = await D.readDocx(bytes, X);
-          if (!d.rows.length) { showError('We couldn’t find a table in this Word document. CleanSheet reads the rows and columns of a table.'); return; }
+          if (!d.rows.length) { showError('We couldn’t find a table in this Word document. Importoro reads the rows and columns of a table.'); return; }
           setFile(file.name, C.serializeCSV(d.rows), file.size, 'Read the table from your Word document' + (d.tableCount > 1 ? ' (the largest of ' + d.tableCount + ' tables).' : '.'));
         } catch (e) {
           showError('We couldn’t open this Word document (' + e.message + '). Try saving it again as .docx or PDF.');
@@ -261,6 +261,7 @@
     if (!n || !n.classList.contains('loading')) return;
     const pct = Math.max(0, Math.min(100, Math.round(p * 100)));
     const bar = n.querySelector('.n-bar i'); if (bar) bar.style.width = pct + '%';
+    if (window.ImportoroGold) window.ImportoroGold.progress(p);
     const num = n.querySelector('.n-pct'); if (num) num.textContent = pct + '%';
   }
   // While several files are being read, each reader hands its result here instead of showing it.
@@ -270,11 +271,17 @@
     current = { name, text, note, figures: source && source.figures, ocr: !!(source && source.ocr), unsure: (source && source.unsure) || [] };
     els.chip.textContent = name + (size ? ' · ' + (size < 1024 ? size + ' B' : Math.ceil(size / 1024).toLocaleString() + ' KB') : '');
     els.chip.classList.remove('hidden');
-    run();
+    // Gold effects: a short dig for a quick file (the miner is already out for a long read), then coins.
+    const G = window.ImportoroGold;
+    if (!G || !G.theater()) { run(); return; }
+    const finish = () => { run(); if (lastResult) G.done(els.chips); else G.cancel(); };
+    if (G.active()) finish(); else G.dig(name).then(finish);
   }
 
+  let loadingNow = false;
   function showError(msg) {
     if (collector) { collector({ error: msg }); return; }
+    if (!loadingNow && window.ImportoroGold) window.ImportoroGold.cancel();
     els.result.classList.remove('hidden');
     els.chips.innerHTML = '';
     els.mapping.innerHTML = '';
@@ -291,8 +298,9 @@
   function showLoading(msg) {
     if (collector) msg = batchLabel + String(msg).split('… ')[0].replace(/…$/, '') + '… ' + (String(msg).split('… ')[1] || '');
     const saved = collector; collector = null;
-    showError(msg);
+    loadingNow = true; showError(msg); loadingNow = false;
     collector = saved;
+    if (window.ImportoroGold && !window.ImportoroGold.active()) window.ImportoroGold.mine(String(msg).split('…')[0]);
     const n = els.notices.firstChild;
     n.className = 'notice info loading';
     n.setAttribute('role', 'status');
@@ -744,7 +752,7 @@
     demo.addEventListener('close', () => demoVideo.pause());
     demo.addEventListener('click', (e) => { if (e.target === demo) close(); });
   } else if ($('demoBtn')) {
-    ['demoBtn', 'demoThumb'].forEach((id) => { if ($(id)) $(id).addEventListener('click', () => { location.href = '/assets/video/cleansheet-demo.mp4'; }); });
+    ['demoBtn', 'demoThumb'].forEach((id) => { if ($(id)) $(id).addEventListener('click', () => { location.href = '/assets/video/importoro-demo.mp4'; }); });
   }
   $('year').textContent = new Date().getFullYear();
   // Landing pages link here set up for one job: ?preset=quickbooks&layout=xero-coded&categories=1#tool

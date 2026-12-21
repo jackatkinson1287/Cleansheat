@@ -24,9 +24,9 @@ QuickBooks Online needs plain numbers in the Amount column. Bank exports often i
 3. Make sure money out is negative and money in is positive, or use separate Debit and Credit columns.
 4. Save as CSV and upload.
 
-## Fix it in seconds with CleanSheet
+## Fix it in seconds with Importoro
 
-Choose QuickBooks in CleanSheet. It writes amounts as plain signed numbers and keeps only the Date, Description and Amount columns QuickBooks asks for. Your file never leaves your browser, and there's no sign-up. Your first 3 files each month are free.
+Choose QuickBooks in Importoro. It writes amounts as plain signed numbers and keeps only the Date, Description and Amount columns QuickBooks asks for. Your file never leaves your browser, and there's no sign-up. Your first 3 files each month are free.
 
 [Clean my file free](https://cleansheet.cleansheet.workers.dev/?preset=quickbooks&layout=3&utm_source=seo&utm_medium=fix-page&utm_campaign=quickbooks-bank-csv-amount-currency-symbols#tool)
 

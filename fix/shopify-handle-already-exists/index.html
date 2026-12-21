@@ -3,40 +3,40 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Shopify CSV: &quot;handle already exists&quot; and ignored lines | CleanSheet</title>
+  <title>Shopify CSV: &quot;handle already exists&quot; and ignored lines | Importoro</title>
   <meta name="description" content="Shopify skipped rows because a handle already exists? Here's why it happens and how to fix duplicates before importing." />
   <link rel="canonical" href="https://cleansheet.cleansheet.workers.dev/fix/shopify-handle-already-exists/" />
-  <meta property="og:title" content="Shopify CSV: &quot;handle already exists&quot; and ignored lines | CleanSheet" />
+  <meta property="og:title" content="Shopify CSV: &quot;handle already exists&quot; and ignored lines | Importoro" />
   <meta property="og:description" content="Shopify skipped rows because a handle already exists? Here's why it happens and how to fix duplicates before importing." />
   <meta property="og:type" content="article" />
   <meta property="og:url" content="https://cleansheet.cleansheet.workers.dev/fix/shopify-handle-already-exists/" />
-  <meta property="og:site_name" content="CleanSheet" />
+  <meta property="og:site_name" content="Importoro" />
   <meta property="og:image" content="https://cleansheet.cleansheet.workers.dev/assets/og.png" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="theme-color" content="#05070f" />
+  <meta name="theme-color" content="#070a14" />
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%237c6cff'/%3E%3Cpath d='M9 16.5l4.5 4.5L23 11.5' stroke='white' stroke-width='3.2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
   <link rel="preload" href="/assets/fonts/inter-var.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="/assets/styles.css" />
-  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CleanSheet","item":"https://cleansheet.cleansheet.workers.dev/"},{"@type":"ListItem","position":2,"name":"Guides","item":"https://cleansheet.cleansheet.workers.dev/guides/"},{"@type":"ListItem","position":3,"name":"Shopify CSV: \"handle already exists\" and ignored lines","item":"https://cleansheet.cleansheet.workers.dev/fix/shopify-handle-already-exists/"}]},{"@type":"WebPage","name":"Shopify CSV: \"handle already exists\" and ignored lines","description":"Shopify skipped rows because a handle already exists? Here's why it happens and how to fix duplicates before importing.","url":"https://cleansheet.cleansheet.workers.dev/fix/shopify-handle-already-exists/"}]}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Importoro","item":"https://cleansheet.cleansheet.workers.dev/"},{"@type":"ListItem","position":2,"name":"Guides","item":"https://cleansheet.cleansheet.workers.dev/guides/"},{"@type":"ListItem","position":3,"name":"Shopify CSV: \"handle already exists\" and ignored lines","item":"https://cleansheet.cleansheet.workers.dev/fix/shopify-handle-already-exists/"}]},{"@type":"WebPage","name":"Shopify CSV: \"handle already exists\" and ignored lines","description":"Shopify skipped rows because a handle already exists? Here's why it happens and how to fix duplicates before importing.","url":"https://cleansheet.cleansheet.workers.dev/fix/shopify-handle-already-exists/"}]}</script>
 </head>
 <body class="lp-body">
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-    <defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c9cff"/><stop offset=".5" stop-color="#a78bfa"/><stop offset="1" stop-color="#22d3ee"/></linearGradient></defs>
-    <symbol id="logo" viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="url(#g1)"/><path d="M9 16.5l4.5 4.5L23 11.5" stroke="#fff" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b7cff"/><stop offset=".45" stop-color="#c58bf0"/><stop offset="1" stop-color="#f5b544"/></linearGradient></defs>
+    <symbol id="logo" viewBox="0 0 96 96"><rect width="96" height="96" rx="24" fill="url(#g1)"/><g transform="translate(18 18) scale(2.5)"><circle cx="12" cy="13" r="7.5" fill="none" stroke="#fff" stroke-width="3"/><path d="M12 2.5v8M9 8l3 3 3-3" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></g></symbol>
     <symbol id="i-arrow" viewBox="0 0 20 20"><path d="M4 10h11M10.5 5.5L15 10l-4.5 4.5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   </svg>
   <a class="skip" href="#main">Skip to content</a>
   <nav class="nav lp-nav" aria-label="Main">
     <div class="wrap nav-inner">
-      <a class="logo" href="/" aria-label="CleanSheet home"><svg width="28" height="28"><use href="#logo"/></svg><b>Clean<span>Sheet</span></b></a>
+      <a class="logo" href="/" aria-label="Importoro home"><svg width="28" height="28"><use href="#logo"/></svg><b>Import<span>oro</span></b></a>
       <div class="nav-links"><a href="/#features">Features</a><a href="/#pricing">Pricing</a><a href="/guides/">Guides</a></div>
       <a class="btn btn-white btn-sm" href="/#tool">Clean a file free</a>
     </div>
   </nav>
   <main id="main" class="lp">
     <div class="wrap lp-wrap">
-      <nav class="lp-crumbs" aria-label="Breadcrumb"><a href="/">CleanSheet</a><span aria-hidden="true">/</span><a href="/guides/">Guides</a><span aria-hidden="true">/</span><span aria-current="page">Shopify CSV: &quot;handle already exists&quot; and ignored lines</span></nav>
+      <nav class="lp-crumbs" aria-label="Breadcrumb"><a href="/">Importoro</a><span aria-hidden="true">/</span><a href="/guides/">Guides</a><span aria-hidden="true">/</span><span aria-current="page">Shopify CSV: &quot;handle already exists&quot; and ignored lines</span></nav>
       <article class="lp-article">
 <h1>Shopify CSV: &quot;handle already exists&quot; and ignored lines</h1>
 <p class="lp-lede">Shopify skipped rows because a handle already exists? Here's why it happens and how to fix duplicates before importing.</p>
@@ -46,8 +46,8 @@
 <p>Every product in a Shopify CSV needs its own handle (the URL name). When two different products end up with the same handle, often because their titles are the same or a row was pasted twice, Shopify ignores the later lines.</p>
 <h2>Fix it by hand</h2>
 <ol><li>Sort the file by the Handle column.</li><li>Delete true duplicate rows.</li><li>For different products that share a handle, add something unique, like a colour or size.</li></ol>
-<h2>Fix it in seconds with CleanSheet</h2>
-<p>CleanSheet removes exact duplicate rows and gives every distinct product its own handle. Sizes and colours of the same item are grouped into one product with variants instead of clashing. Your file never leaves your browser, and there's no sign-up. Your first 3 files each month are free.</p>
+<h2>Fix it in seconds with Importoro</h2>
+<p>Importoro removes exact duplicate rows and gives every distinct product its own handle. Sizes and colours of the same item are grouped into one product with variants instead of clashing. Your file never leaves your browser, and there's no sign-up. Your first 3 files each month are free.</p>
 <p>Source for the error wording: Shopify's own help pages.</p>
 <div class="lp-cta"><a class="btn btn-primary btn-lg" href="/?preset=shopify&amp;utm_source=seo&amp;utm_medium=errors&amp;utm_campaign=shopify-handle-already-exists#tool">Clean my file free<svg class="btn-ic" width="18" height="18" aria-hidden="true"><use href="#i-arrow"/></svg></a><p>No sign-up. Your file never leaves your browser. 3 free files every month.</p></div>
 <section class="lp-related"><h2>More guides</h2><ul><li><a href="/tools/bank-statement-to-xero/">Bank statement to Xero, in seconds</a></li><li><a href="/tools/categorize-bank-transactions/">Categorize bank transactions in seconds</a></li><li><a href="/fix/quickbooks-bank-csv-amount-currency-symbols/">QuickBooks bank CSV import fails on amounts: how to fix it</a></li><li><a href="/fix/quickbooks-bank-csv-date-format/">Fix the date format in a QuickBooks bank CSV import</a></li><li><a href="/fix/quickbooks-bank-csv-special-characters/">QuickBooks CSV upload blocked by special characters</a></li><li><a href="/fix/shopify-illegal-quoting-on-line/">Fix Shopify's &quot;Illegal quoting on line&quot; CSV error</a></li><li><a href="/fix/shopify-invalid-csv-header-missing-headers/">Fix &quot;Invalid CSV header: missing headers&quot; in Shopify</a></li><li><a href="/fix/shopify-inventory-quantity-is-not-a-number/">Fix &quot;Inventory quantity is not a number&quot; in Shopify</a></li></ul></section>
@@ -56,8 +56,8 @@
   </main>
   <footer class="lp-foot">
     <div class="wrap">
-      <a class="logo" href="/"><svg width="22" height="22"><use href="#logo"/></svg><b>Clean<span>Sheet</span></b></a>
-      <p>Import-ready CSVs for Shopify, QuickBooks and Xero, cleaned privately in your browser. CleanSheet is an independent tool and is not affiliated with Shopify, Intuit or Xero.</p>
+      <a class="logo" href="/"><svg width="22" height="22"><use href="#logo"/></svg><b>Import<span>oro</span></b></a>
+      <p>Import-ready CSVs for Shopify, QuickBooks and Xero, cleaned privately in your browser. Importoro is an independent tool and is not affiliated with Shopify, Intuit or Xero.</p>
       <p><a href="/guides/">All guides</a> · <a href="/#pricing">Pricing</a> · <a href="/#privacy">Privacy &amp; terms</a></p>
     </div>
   </footer>

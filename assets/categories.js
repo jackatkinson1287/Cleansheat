@@ -1,4 +1,4 @@
-/* CleanSheet: suggests a bookkeeping category for a bank or card transaction from its
+/* Importoro: suggests a bookkeeping category for a bank or card transaction from its
    description and its sign (money in or money out). Runs in the browser; nothing is sent anywhere.
    The rules are plain keyword lists, so every suggestion can be explained and checked. */
 (function (root, factory) {

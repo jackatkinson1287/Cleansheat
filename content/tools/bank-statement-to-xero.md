@@ -10,9 +10,9 @@ cta: Convert my statement for Xero
 
 # Bank statement to Xero, in seconds
 
-When the bank feed misses a month, or you're bringing old history into Xero, you have to import the statement yourself. CleanSheet turns your bank's file into one Xero will accept the first time.
+When the bank feed misses a month, or you're bringing old history into Xero, you have to import the statement yourself. Importoro turns your bank's file into one Xero will accept the first time.
 
-## What CleanSheet fixes
+## What Importoro fixes
 
 - **Columns**: whatever your bank calls them, they become Date, Amount and Payee, the names Xero's statement import maps.
 - **Amounts**: removes currency symbols and thousands commas, and turns separate Money in and Money out columns into one signed amount.
@@ -22,7 +22,7 @@ When the bank feed misses a month, or you're bringing old history into Xero, you
 
 ## Precoded, so most lines arrive coded
 
-Choose "Xero, precoded" and CleanSheet suggests a category for each line and fills in an account code from Xero's standard chart of accounts, such as 420 for meals and 493 for travel. Type your tax rate as it's named in Xero, and Xero creates and reconciles those transactions as it imports them. You can change any code to match your own chart, and CleanSheet remembers your codes. Lines it can't code, like transfers, stay on Xero's Reconcile tab as usual.
+Choose "Xero, precoded" and Importoro suggests a category for each line and fills in an account code from Xero's standard chart of accounts, such as 420 for meals and 493 for travel. Type your tax rate as it's named in Xero, and Xero creates and reconciles those transactions as it imports them. You can change any code to match your own chart, and Importoro remembers your codes. Lines it can't code, like transfers, stay on Xero's Reconcile tab as usual.
 
 One rule from Xero: don't precode a line that pays an invoice or bill already in Xero, or it gets recorded twice. Clear the code on those lines, and match them on the Reconcile tab instead.
 

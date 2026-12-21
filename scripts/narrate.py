@@ -2,7 +2,7 @@
 
 Setup (once): pip install kokoro-onnx soundfile, and download kokoro-v1.0.onnx and voices-v1.0.bin
 from https://github.com/thewh1teagle/kokoro-onnx/releases (model-files-v1.0) into $KOKORO_DIR.
-Run: python scripts/narrate.py [voice]  ->  <tmp>/cleansheet-vo/<id>.wav, click.wav and durations.json
+Run: python scripts/narrate.py [voice]  ->  <tmp>/importoro-vo/<id>.wav, click.wav and durations.json
 scripts/record-demo.js reads durations.json to time each scene to its line.
 """
 import json, os, sys, tempfile
@@ -15,7 +15,7 @@ from vo_lines import LINES
 
 voice = sys.argv[1] if len(sys.argv) > 1 else 'am_fenrir'
 model_dir = os.environ.get('KOKORO_DIR', '/tmp/tts')
-out = os.path.join(tempfile.gettempdir(), 'cleansheet-vo')
+out = os.path.join(tempfile.gettempdir(), 'importoro-vo')
 os.makedirs(out, exist_ok=True)
 k = Kokoro(os.path.join(model_dir, 'kokoro-v1.0.onnx'), os.path.join(model_dir, 'voices-v1.0.bin'))
 lang = 'en-gb' if voice.startswith('b') else 'en-us'

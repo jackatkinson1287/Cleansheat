@@ -23,9 +23,9 @@ QuickBooks asks which date format your file uses during mapping, and every row h
 2. Check that every row uses the same order, such as MM/DD/YYYY.
 3. Pick that same format on the QuickBooks mapping screen.
 
-## Fix it in seconds with CleanSheet
+## Fix it in seconds with Importoro
 
-CleanSheet converts every date to one consistent format, and works out whether 03/04 means March 4 or April 3 from the rest of your file. Your file never leaves your browser, and there's no sign-up. Your first 3 files each month are free.
+Importoro converts every date to one consistent format, and works out whether 03/04 means March 4 or April 3 from the rest of your file. Your file never leaves your browser, and there's no sign-up. Your first 3 files each month are free.
 
 [Clean my file free](https://cleansheet.cleansheet.workers.dev/?preset=quickbooks&layout=3&utm_source=seo&utm_medium=fix-page&utm_campaign=quickbooks-bank-csv-date-format#tool)
 
