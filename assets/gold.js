@@ -220,7 +220,7 @@
     const d = document.createElement('canvas'); d.className = 'gl-dust'; d.setAttribute('aria-hidden', 'true'); hero.prepend(d);
     const dx = d.getContext('2d'); let motes = [], dw = 0, dh = 0, visible = true;
     const sz = () => { const r = hero.getBoundingClientRect(); const q = Math.min(devicePixelRatio || 1, 2); dw = r.width; dh = Math.min(r.height, 900); d.width = dw * q; d.height = dh * q; dx.setTransform(q, 0, 0, q, 0, 0);
-      motes = Array.from({ length: Math.round(Math.min(24, dw / 60)) }, () => ({ x: Math.random() * dw, y: Math.random() * dh, r: Math.random() * 0.7 + 0.4, v: Math.random() * 0.22 + 0.05, p: Math.random() * 6.28 })); };
+      motes = Array.from({ length: Math.round(Math.min(70, dw / 22)) }, () => ({ x: Math.random() * dw, y: Math.random() * dh, r: Math.random() * 0.7 + 0.4, v: Math.random() * 0.22 + 0.05, p: Math.random() * 6.28 })); };
     sz(); addEventListener('resize', sz);
     new IntersectionObserver((e) => { visible = e[0].isIntersecting; }).observe(hero);
     const loop = (t) => {
@@ -228,7 +228,7 @@
         dx.clearRect(0, 0, dw, dh);
         for (const o of motes) {
           o.y -= o.v; o.x += Math.sin(t / 2000 + o.p) * 0.15; if (o.y < -5) { o.y = dh + 5; o.x = Math.random() * dw; }
-          dx.fillStyle = 'rgba(245,181,68,' + Math.max(0.02, 0.08 + 0.1 * Math.sin(t / 900 + o.p * 3)).toFixed(3) + ')';
+          dx.fillStyle = 'rgba(245,181,68,' + Math.max(0.04, 0.2 + 0.16 * Math.sin(t / 900 + o.p * 3)).toFixed(3) + ')';
           dx.beginPath(); dx.arc(o.x, o.y, o.r, 0, 6.283); dx.fill();
         }
       }
