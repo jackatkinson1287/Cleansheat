@@ -877,8 +877,31 @@
     return { headers, rows: finalRows, csv: serializeCSV(all, stats.lineEnding), stats, balances, opening };
   }
 
+
+  // Guesses where a file is headed from its header words: a bank export, a product list, or something else.
+  function detectPreset(text) {
+    const rows = parseCSV(String(text || '').slice(0, 20000)).slice(0, 40);
+    const has = (cells, re) => cells.some((c) => re.test(c));
+    let bank = 0, shop = 0;
+    for (const r of rows) {
+      const cells = r.map((c) => String(c || '').trim().toLowerCase()).filter((c) => c && c.length < 40);
+      if (cells.length < 2) continue;
+      const date = has(cells, /\b(date|posted|posting|transaction|trans\.? date|value date)\b/);
+      const money = has(cells, /\b(amount|amt|debit|credit|withdrawals?|deposits?|balance|paid (in|out)|money (in|out))\b/);
+      const desc = has(cells, /\b(description|details|payee|memo|narrative|particulars|transaction|reference)\b/);
+      if (date && money) bank = Math.max(bank, 2 + (desc ? 1 : 0));
+      const item = has(cells, /\b(title|product( name)?|item( name)?|name)\b/);
+      const prod = [/\bsku\b|item (no|number|code)|part (no|number)/, /\b(price|msrp|rrp|cost|retail)\b/, /\b(variant|handle|option\d?)\b/,
+        /\b(qty|quantity|inventory|stock|on hand)\b/, /\b(vendor|brand|barcode|upc|ean|weight)\b/].filter((re) => has(cells, re)).length;
+      if (prod >= 2 || (item && prod >= 1)) shop = Math.max(shop, prod + (item ? 1 : 0));
+    }
+    if (bank >= 2 && bank >= shop) return 'quickbooks';
+    if (shop >= 2) return 'shopify';
+    return 'general';
+  }
+
   return {
-    decodeBytes, fixMojibake, detectDelimiter, parseCSV, serializeCSV, cleanText, slugify,
+    decodeBytes, detectPreset, fixMojibake, detectDelimiter, parseCSV, serializeCSV, cleanText, slugify,
     parseAmount, parseDate, detectDateOrder, formatDate, cleanCsv, checkBalances, repairWithBalances, formatMoney, DEFAULTS
   };
 });
