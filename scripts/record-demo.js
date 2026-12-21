@@ -22,34 +22,34 @@ const OVERLAY_CSS = `
   #dc-steps.off{opacity:0;transform:translateY(-10px)}
   #dc-steps span{display:flex;align-items:center;gap:.45em;padding:.25em .8em .25em .3em;border-radius:999px;transition:all .4s}
   #dc-steps i{display:grid;place-items:center;width:1.6em;height:1.6em;border-radius:50%;font-style:normal;font-weight:800;background:rgba(255,255,255,.08);color:#c9cfe3;transition:all .4s}
-  #dc-steps span.now{color:#fff;background:rgba(139,124,255,.18)}
-  #dc-steps span.now i{background:linear-gradient(135deg,#8b7cff,#c58bf0 50%,#f5b544);color:#fff}
+  #dc-steps span.now{color:#fff;background:rgba(245,181,68,.14)}
+  #dc-steps span.now i{background:linear-gradient(180deg,#ffe6a0,#f5b544 52%,#c98a24);color:#241703}
   #dc-steps span.done i{background:#34d399;color:#062018}
   #dc-cap{position:absolute;left:0;right:0;margin:0 auto;width:fit-content;bottom:5.5%;background:rgba(7,10,20,.9);color:#fff;font-weight:700;padding:.62em 1.1em;border-radius:16px;border:1px solid rgba(255,255,255,.16);box-shadow:0 18px 60px rgba(0,0,0,.6);backdrop-filter:blur(10px);text-align:center;letter-spacing:-.01em;line-height:1.25;transition:opacity .35s, transform .35s}
   #dc-cap.off{opacity:0;transform:translateY(10px)}
   #dc-cap b{color:#f5b544}
-  #dc-card{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:26px;background:radial-gradient(900px 500px at 20% 0%,rgba(139,124,255,.32),transparent 65%),radial-gradient(800px 500px at 100% 110%,rgba(245,181,68,.18),transparent 60%),#070a14;color:#fff;transition:opacity .5s;padding:0 6%}
+  #dc-card{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:26px;background:radial-gradient(900px 500px at 20% 0%,rgba(70,90,170,.22),transparent 65%),radial-gradient(800px 500px at 100% 110%,rgba(245,181,68,.18),transparent 60%),#070a14;color:#fff;transition:opacity .5s;padding:0 6%}
   #dc-card.off{opacity:0}
   #dc-card>*{animation:dcup .7s cubic-bezier(.2,.8,.2,1) both}
   #dc-card>*:nth-child(2){animation-delay:.12s}#dc-card>*:nth-child(3){animation-delay:.24s}#dc-card>*:nth-child(4){animation-delay:.36s}#dc-card>*:nth-child(5){animation-delay:.48s}
   @keyframes dcup{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
-  #dc-card h1{margin:0;font-weight:900;letter-spacing:-.035em;line-height:1.02}
+  #dc-card h1{margin:0;font-family:"Inter Tight",Inter,sans-serif;font-weight:700;letter-spacing:-.028em;line-height:1.06}
   #dc-card p{margin:0;color:#b4bccd;font-weight:500}
-  #dc-card em{font-style:normal;background:linear-gradient(110deg,#8b7cff,#c58bf0 45%,#f5b544);-webkit-background-clip:text;background-clip:text;color:transparent}
+  #dc-card em{font-style:normal;background:linear-gradient(180deg,#ffe3a1 0%,#f2b54a 55%,#c98a24 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
   .dc-err{display:flex;gap:14px;align-items:flex-start;text-align:left;background:#1a0d12;border:1px solid #7f1d1d;border-radius:16px;padding:18px 22px;box-shadow:0 20px 60px rgba(0,0,0,.6);color:#fecaca;animation:dcup .5s both,dcshake .5s .55s!important}
   .dc-err b{display:block;color:#fff;font-size:1.05em}
   .dc-err i{flex:none;width:30px;height:30px;border-radius:50%;background:#dc2626;color:#fff;font-style:normal;display:grid;place-items:center;font-weight:800}
   @keyframes dcshake{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
-  .dc-logo{display:flex;align-items:center;gap:.5em;font-weight:800;letter-spacing:-.02em}
-  .dc-logo span{background:linear-gradient(90deg,#c58bf0,#f5b544 50%,#fcd77a);-webkit-background-clip:text;background-clip:text;color:transparent}
-  .dc-logo .ring{stroke-dasharray:48;stroke-dashoffset:48;animation:dcdraw .9s .15s cubic-bezier(.65,0,.35,1) forwards}
+  .dc-logo{display:flex;align-items:center;gap:.5em;font-family:"Inter Tight",Inter,sans-serif;font-weight:700;letter-spacing:-.015em}
+  .dc-logo span{background:linear-gradient(180deg,#ffe6a0,#f5b544 55%,#c98a24);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .dc-logo .ring{stroke-dasharray:138.3;stroke-dashoffset:138.3;transform:rotate(-90deg);transform-origin:48px 50px;animation:dcdraw .9s .15s cubic-bezier(.65,0,.35,1) forwards}
   .dc-logo .drop{animation:dcdrop .6s .75s cubic-bezier(.3,1.5,.5,1) both}
   .dc-logo .dc-tile{animation:dcpop .6s cubic-bezier(.3,1.4,.5,1) both}
   @keyframes dcdraw{to{stroke-dashoffset:0}}
   @keyframes dcdrop{from{transform:translateY(-9px);opacity:0}to{transform:none;opacity:1}}
   @keyframes dcpop{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
   .dc-big{font-size:2.6em}
-  .dc-btn{display:inline-block;background:linear-gradient(180deg,#6c5ff0,#5b4fe0);color:#fff;font-weight:700;border-radius:14px;padding:.7em 1.3em;box-shadow:0 10px 30px rgba(91,79,224,.5)}
+  .dc-btn{display:inline-block;background:linear-gradient(180deg,#ffe6a0,#f5b544 52%,#c98a24);color:#241703;font-weight:700;border-radius:14px;padding:.7em 1.3em;box-shadow:inset 0 1px 0 #fff6d8,inset 0 -1px 0 #a8701a}
   .dc-url{font:700 1.15em Inter,system-ui,sans-serif;letter-spacing:-.01em;color:#fff}
   .dc-url b{color:#f5b544}
   .dc-ba{position:relative;width:min(1000px,100%);border-radius:18px;overflow:hidden;border:1px solid #1c2440;background:#0c1122;text-align:left;font:500 .62em/1.2 ui-monospace,Menlo,monospace;box-shadow:0 30px 90px rgba(0,0,0,.6)}
@@ -173,7 +173,7 @@ async function record(mode, base, outFile) {
     const box = document.getElementById('dc-steps'); box.classList.toggle('off', !k);
     box.querySelectorAll('span').forEach((e) => { const i = +e.dataset.s; e.classList.toggle('now', i === k); e.classList.toggle('done', i < k); if (i < k) e.querySelector('i').textContent = '\u2713'; });
   }, n);
-  const mark = '<svg class="dc-tile" width="1.9em" height="1.9em" viewBox="0 0 96 96"><defs><linearGradient id="dcg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b7cff"/><stop offset=".45" stop-color="#c58bf0"/><stop offset="1" stop-color="#f5b544"/></linearGradient></defs><rect width="96" height="96" rx="24" fill="url(#dcg)"/><g transform="translate(18 18) scale(2.5)"><circle class="ring" cx="12" cy="13" r="7.5" fill="none" stroke="#fff" stroke-width="3"/><path class="drop" d="M12 2.5v8M9 8l3 3 3-3" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></g></svg>';
+  const mark = '<svg class="dc-tile" width="1.9em" height="1.9em" viewBox="0 0 96 96"><defs><linearGradient id="dct" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1a2142"/><stop offset="1" stop-color="#080b18"/></linearGradient><linearGradient id="dcg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3cc"/><stop offset=".32" stop-color="#f7c25a"/><stop offset=".68" stop-color="#d4901f"/><stop offset="1" stop-color="#8f5c12"/></linearGradient></defs><rect width="96" height="96" rx="24" fill="url(#dct)"/><rect x="1" y="1" width="94" height="94" rx="23" fill="none" stroke="#f5b544" stroke-opacity=".28" stroke-width="1.5"/><circle class="ring" cx="48" cy="50" r="22" fill="none" stroke="url(#dcg)" stroke-width="9"/><path class="drop" d="M38 43l10 10 10-10" fill="none" stroke="url(#dcg)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const logo = (big) => '<div class="dc-logo' + (big ? ' dc-big' : '') + '">' + mark + '<b>Import<span>oro</span></b></div>';
   const ba = '<div class="dc-ba"><table><tr><th>Date</th><th>Description</th><th>Amount</th></tr>'
     + '<tr><td class="bad">Mar 1st 26</td><td>STARBUCKS #4126   HALIFAX</td><td class="bad">$(4.75)</td></tr>'

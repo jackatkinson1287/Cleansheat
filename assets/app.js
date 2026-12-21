@@ -116,7 +116,7 @@
       preset: preset(),
       trim: $('optTrim').checked, dedupe: $('optDedupe').checked, dropEmpty: $('optEmpty').checked,
       dateFormat: $('dateFormat').value, qbLayout: $('qbLayout').value, qbOnly: $('optQbOnly').checked,
-      categories: $('optCategories').checked,
+      categories: $('optCategories').checked, extras: $('optExtras').checked,
       accountCodes: savedCodes(), taxRate: $('taxRate').value
     };
   }
@@ -127,6 +127,7 @@
     els.help.textContent = HELP[p];
     els.qbOptions.classList.toggle('hidden', p !== 'quickbooks');
     els.qbOnlyWrap.classList.toggle('hidden', p !== 'quickbooks');
+    $('extrasWrap').classList.toggle('hidden', p !== 'shopify');
     $('catWrap').classList.toggle('hidden', p !== 'quickbooks');
     $('taxWrap').classList.toggle('hidden', !(p === 'quickbooks' && $('qbLayout').value === 'xero-coded'));
   }
@@ -168,7 +169,7 @@
     let note = 'Combined ' + names.length + ' files into one: ' + names.join(', ') + (opt.preset === 'quickbooks' ? ', in date order' : '') + '.';
     if (failed.length) note += ' Skipped ' + failed.length + ' file' + (failed.length > 1 ? 's' : '') + ' we couldn’t read (' + failed.join(', ') + '). Add ' + (failed.length > 1 ? 'them' : 'it') + ' on its own to see why.';
     const ocr = parts.some((p) => p.source && p.source.ocr);
-    setFile('combined-' + names.length + '-files.csv', text, parts.reduce((n, p) => n + (p.size || 0), 0), note, ocr ? { ocr: true } : null);
+    setFile('combined-' + names.length + '-files.csv', text, parts.reduce((n, p) => n + (p.size || 0), 0), note, { ocr, parts: cleaned.map((x) => ({ name: x.p.name, text: x.p.text })) });
   }
 
   function loadFile(file) {
@@ -268,7 +269,8 @@
   let collector = null;
   function setFile(name, text, size, note, source) {
     if (collector) { collector({ name, text, size, note, source }); return; }
-    current = { name, text, note, figures: source && source.figures, ocr: !!(source && source.ocr), unsure: (source && source.unsure) || [] };
+    current = { name, text, note, figures: source && source.figures, ocr: !!(source && source.ocr), unsure: (source && source.unsure) || [], parts: (source && source.parts) || null };
+    applySetup();
     els.chip.textContent = name + (size ? ' · ' + (size < 1024 ? size + ' B' : Math.ceil(size / 1024).toLocaleString() + ' KB') : '');
     els.chip.classList.remove('hidden');
     // Gold effects: a short dig for a quick file (the miner is already out for a long read), then coins.
@@ -288,6 +290,9 @@
     els.preview.innerHTML = '';
     els.caption.textContent = '';
     els.download.classList.add('hidden');
+    $('qboBox').classList.add('hidden');
+    $('setupBar').classList.add('hidden');
+    $('zipBtn').classList.add('hidden');
     els.paywall.classList.add('hidden');
     els.notices.innerHTML = '';
     els.notices.appendChild(notice('error', msg));
@@ -385,6 +390,9 @@
     const s = r.stats;
     els.result.classList.remove('hidden');
     els.download.classList.remove('hidden');
+    renderQbo();
+    renderSetup();
+    $('zipBtn').classList.toggle('hidden', !(current.parts && current.parts.length > 1));
 
     els.chips.innerHTML = '';
     els.chips.appendChild(chip(s.outputRows.toLocaleString() + ' rows ready', true));
@@ -601,6 +609,7 @@
     const blocked = !u.isPro && u.remaining === 0 && !(current && store('cs_last') === current.name + '|' + current.text.length);
     els.paywall.classList.toggle('hidden', !blocked);
     els.download.classList.toggle('hidden', blocked || !lastResult);
+    if (blocked) $('zipBtn').classList.add('hidden');
   }
 
   function download() {
@@ -623,6 +632,133 @@
     flash('Downloaded ' + name);
   }
 
+  // ---- Saved setups ------------------------------------------------------
+  // A setup remembers every choice made for one kind of file (a bank's export, a supplier's price list),
+  // keyed by that file's column names. The next file with the same columns is set up the same way.
+  // Setups live in this browser only.
+  const SETUP_FIELDS = { dateFormat: 'value', qbLayout: 'value', optTrim: 'checked', optDedupe: 'checked', optEmpty: 'checked', optQbOnly: 'checked', optCategories: 'checked', optExtras: 'checked', taxRate: 'value', qboType: 'value', qboAcct: 'value', qboCur: 'value' };
+  function setups() { try { return JSON.parse(store('io_setups') || '{}') || {}; } catch (e) { return {}; } }
+  function setupKey(text) {
+    const line = String(text || '').split(/\r?\n/).find((l) => l.trim()) || '';
+    const cells = line.toLowerCase().split(/[,\t;|]/).map((c) => c.replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim());
+    // Only a real header row (two or more named columns, not numbers) identifies a kind of file.
+    if (cells.filter((c) => /[a-z]/.test(c)).length < 2) return null;
+    return cells.join('|');
+  }
+  function applySetup() {
+    current.setup = null;
+    const key = setupKey(current.text), s = key && setups()[key];
+    if (!s) return;
+    const p = document.getElementById('p-' + s.preset);
+    if (p) p.checked = true;
+    for (const [id, prop] of Object.entries(SETUP_FIELDS)) if (s[id] !== undefined && $(id)) $(id)[prop] = s[id];
+    renderPreset();
+    current.setup = s.name;
+  }
+  function renderSetup() {
+    const key = current && setupKey(current.text);
+    $('setupBar').classList.toggle('hidden', !key);
+    $('setupForm').classList.add('hidden');
+    if (!key) return;
+    const s = setups()[key];
+    $('setupText').textContent = s ? 'Using your saved setup “' + s.name + '”.' : 'Get this file every month?';
+    $('setupSaveToggle').textContent = s ? 'Update it' : 'Save this setup';
+    $('setupForget').classList.toggle('hidden', !s);
+  }
+  $('setupSaveToggle').addEventListener('click', () => {
+    const s = setups()[setupKey(current.text)];
+    $('setupName').value = s ? s.name : current.name.replace(/\.[a-z0-9]{2,5}$/i, '').replace(/[_-]+/g, ' ').slice(0, 40);
+    $('setupForm').classList.toggle('hidden');
+    $('setupName').focus(); $('setupName').select();
+  });
+  $('setupForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const key = setupKey(current.text);
+    if (!key) return;
+    const all = setups();
+    const s = { name: $('setupName').value.trim() || 'My file', preset: preset(), saved: new Date().toISOString() };
+    for (const [id, prop] of Object.entries(SETUP_FIELDS)) if ($(id)) s[id] = $(id)[prop];
+    all[key] = s; store('io_setups', JSON.stringify(all));
+    current.setup = s.name;
+    renderSetup();
+    $('setupText').textContent = 'Saved as “' + s.name + '”. Next time you add a file with these columns, it’s set up for you.';
+  });
+  $('setupForget').addEventListener('click', () => {
+    const all = setups(); delete all[setupKey(current.text)]; store('io_setups', JSON.stringify(all));
+    current.setup = null; renderSetup();
+    $('setupText').textContent = 'Forgotten. Your choices stay as they are for this file.';
+  });
+
+  // ---- QuickBooks bank feed (.QBO), a Pro download ------------------------
+  const qbo = { box: $('qboBox'), type: $('qboType'), acct: $('qboAcct'), cur: $('qboCur'), btn: $('qboBtn'), msg: $('qboMsg') };
+  // Offered for bank and card files headed to QuickBooks; Xero has its own CSV layouts.
+  function renderQbo() {
+    const show = !!lastResult && preset() === 'quickbooks' && /^[34]$/.test($('qbLayout').value) && lastResult.rows.some((r) => /\d/.test(r[0] || ''));
+    $('qboBox').classList.toggle('hidden', !show);
+    $('qboMsg').textContent = '';
+  }
+  qbo.type.value = store('io_qbo_type') || 'CHECKING';
+  qbo.acct.value = store('io_qbo_acct') || '';
+  qbo.cur.value = store('io_qbo_cur') || (/-CA$/i.test(navigator.language || '') ? 'CAD' : 'USD');
+  qbo.acct.addEventListener('input', () => { qbo.acct.value = qbo.acct.value.replace(/\D/g, '').slice(0, 4); });
+  function downloadQbo() {
+    if (!lastResult || !current) return;
+    if (!usage().isPro) {
+      qbo.msg.innerHTML = '';
+      qbo.msg.append('The .QBO bank feed is part of Pro. ');
+      const a = document.createElement('a');
+      a.href = CHECKOUT_URL; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Get Pro for $10/month';
+      qbo.msg.append(a, '. Your CSV download above is still free.');
+      return;
+    }
+    store('io_qbo_type', qbo.type.value); store('io_qbo_acct', qbo.acct.value); store('io_qbo_cur', qbo.cur.value);
+    let out;
+    try {
+      out = window.ImportoroQBO.toQBO(lastResult.headers, lastResult.rows, {
+        dateFormat: $('dateFormat').value, accountType: qbo.type.value, accountId: qbo.acct.value, currency: qbo.cur.value, balances: lastResult.balances,
+      });
+    } catch (e) { qbo.msg.textContent = e.message; return; }
+    const name = current.name.replace(/\.[a-z0-9]{2,5}$/i, '') + '_cleaned.qbo';
+    const url = URL.createObjectURL(new Blob([out.text], { type: 'application/vnd.intu.qbo' }));
+    const a = document.createElement('a');
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    qbo.msg.textContent = out.count.toLocaleString() + ' transactions saved to ' + name + '.' +
+      (out.skipped ? ' ' + out.skipped + ' row' + (out.skipped > 1 ? 's' : '') + ' without a readable date or amount ' + (out.skipped > 1 ? 'were' : 'was') + ' left out.' : '') +
+      ' In QuickBooks, go to Transactions, then Bank transactions, then Upload transactions.';
+    flash('Downloaded ' + name);
+  }
+  qbo.btn.addEventListener('click', downloadQbo);
+
+  // ---- One cleaned file per statement, in a zip ---------------------------
+  // Alongside the combined file: each statement cleaned on its own, with the same choices.
+  function downloadZip() {
+    if (!lastResult || !current || !current.parts) return;
+    const u = usage();
+    const fileKey = current.name + '|' + current.text.length;
+    const again = store('cs_last') === fileKey;
+    if (!u.isPro && u.remaining === 0 && !again) { renderPaywall(); return; }
+    const opt = Object.assign(options(), { repairAmounts: current.ocr });
+    const files = [];
+    for (const p of current.parts) {
+      let r; try { r = C.cleanCsv(p.text, opt); } catch (e) { continue; }
+      if (r.rows.length) files.push({ name: p.name.replace(/\.[a-z0-9]{2,5}$/i, '') + '_cleaned.csv', text: r.csv });
+    }
+    const combined = lastResult.edited ? C.serializeCSV([lastResult.headers].concat(lastResult.rows), lastResult.stats.lineEnding) : lastResult.csv;
+    files.push({ name: 'all-' + current.parts.length + '-combined_cleaned.csv', text: combined });
+    const name = 'importoro-' + current.parts.length + '-files.zip';
+    const url = URL.createObjectURL(new Blob([window.ImportoroZip.makeZip(files)], { type: 'application/zip' }));
+    const a = document.createElement('a');
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    if (!u.isPro && !again) { store('cs_count', String(u.count + 1)); store('cs_last', fileKey); }
+    renderPlan();
+    flash('Downloaded ' + name + ': ' + (files.length - 1) + ' cleaned files and the combined one');
+  }
+  $('zipBtn').addEventListener('click', downloadZip);
+
   // ---- Wire up ----------------------------------------------------------
   document.querySelectorAll('.js-checkout').forEach((a) => {
     a.href = CHECKOUT_URL;
@@ -631,7 +767,7 @@
   });
   document.querySelectorAll('input[name=preset]').forEach((r) => r.addEventListener('change', () => { renderPreset(); run(); }));
   $('qbLayout').addEventListener('change', renderPreset);
-  ['optTrim', 'optDedupe', 'optEmpty', 'optQbOnly', 'optCategories', 'taxRate', 'dateFormat', 'qbLayout'].forEach((id) => $(id).addEventListener('change', run));
+  ['optTrim', 'optDedupe', 'optEmpty', 'optQbOnly', 'optCategories', 'optExtras', 'taxRate', 'dateFormat', 'qbLayout'].forEach((id) => $(id).addEventListener('change', run));
 
   els.drop.addEventListener('click', () => els.input.click());
   els.drop.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); els.input.click(); } });
@@ -724,6 +860,12 @@
   }));
 
   els.unlockToggle.addEventListener('click', () => { els.unlockForm.classList.toggle('hidden'); els.unlockInput.focus(); });
+  // There are no accounts yet: "Log in" opens the Pro access-code box, which is how a paying customer signs in.
+  const navLogin = document.getElementById('navLogin');
+  if (navLogin) navLogin.addEventListener('click', () => {
+    document.getElementById('tool').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    els.unlockForm.classList.remove('hidden'); setTimeout(() => els.unlockInput.focus({ preventScroll: true }), 400);
+  });
   els.unlockForm.addEventListener('submit', (e) => { e.preventDefault(); tryUnlock(els.unlockInput.value); });
 
   // Stripe can send buyers back to ?unlock=CODE after checkout.

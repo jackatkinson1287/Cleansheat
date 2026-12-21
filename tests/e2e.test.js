@@ -60,7 +60,7 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
       assert.ok(!body.includes('$19'), 'found $19 on the page');
       assert.ok(body.includes('$10'));
       const hrefs = await page.$$eval('.js-checkout', (as) => as.map((a) => a.href));
-      assert.ok(hrefs.length >= 3);
+      assert.ok(hrefs.length >= 2, "the pricing card and the paywall each link to checkout");
       hrefs.forEach((h) => assert.match(h, /^https:\/\/buy\.stripe\.com\//));
     });
 
@@ -78,8 +78,8 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
       const { name, text } = await uploadAndDownload('shopify-supplier-messy.csv');
       assert.equal(name, 'shopify-supplier-messy_cleaned.csv');
       const lines = text.trim().split('\n');
-      assert.equal(lines[0], 'Title,SKU,Vendor,Price,Compare-at price,Cost per item,Inventory quantity,Description,Product image URL');
-      assert.equal(lines[1], 'Black Sunglasses,BS-001,Sunny Co,24.99,1029.00,9.50,1200,Polarized lenses,https://example.com/a.jpg');
+      assert.equal(lines[0], 'Title,SKU,Vendor,Price,Compare-at price,Cost per item,Inventory quantity,Description,Product image URL,SEO title,SEO description,Tags');
+      assert.equal(lines[1], 'Black Sunglasses,BS-001,Sunny Co,24.99,1029.00,9.50,1200,Polarized lenses,https://example.com/a.jpg,Black Sunglasses,Polarized lenses,Sunny Co');
       assert.match(lines[2], /^Café Mug,MUG-02,Brew’s,12.50,/);
       assert.equal(lines.length, 6);
       assert.ok(!text.includes('\r'));
@@ -126,6 +126,96 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
       assert.match(fs.readFileSync(await dl.path(), 'utf8'), /^Date,Description,Credit,Debit\r\n03\/12\/2026,AMAZON MKTPL\*AB12CD,,45\.10\r\n/);
     });
 
+    await t.test('QuickBooks .QBO bank feed: offered on bank files, Pro only, valid file', async () => {
+      const ctx = await browser.newContext({ locale: 'en-CA' });
+      const q = await ctx.newPage();
+      await q.goto(base);
+      await q.click('#sampleBtn');
+      await q.waitForSelector('#result:not(.hidden)');
+      assert.ok(await q.isHidden('#qboBox'), 'not offered for Shopify files');
+      await q.click('label[for=p-quickbooks]');
+      await q.waitForTimeout(200);
+      assert.ok(await q.isHidden('#qboBox'), 'not offered when no row has a date');
+      await q.click('#sampleBtn');
+      await q.waitForSelector('#qboBox:not(.hidden)');
+      assert.equal(await q.inputValue('#qboCur'), 'CAD', 'Canadian browsers default to CAD');
+      await q.click('#qboBtn');
+      await q.waitForFunction(() => document.getElementById('qboMsg').textContent.includes('part of Pro'));
+      assert.match(await q.getAttribute('#qboMsg a', 'href'), /^https:\/\/buy\.stripe\.com\//);
+      await q.selectOption('#qbLayout', 'xero');
+      await q.waitForSelector('#qboBox.hidden', { state: 'attached' });
+      await q.selectOption('#qbLayout', '3');
+      await q.waitForSelector('#qboBox:not(.hidden)');
+      await q.click('#unlockToggle');
+      await q.fill('#unlockInput', 'CLEANSHEET-PRO-2026');
+      await q.click('#unlockForm button');
+      await q.waitForFunction(() => document.getElementById('planBadge').textContent.includes('Pro'));
+      await q.selectOption('#qboType', 'CREDITCARD');
+      await q.fill('#qboAcct', '12a3');
+      assert.equal(await q.inputValue('#qboAcct'), '123', 'digits only');
+      const [d] = await Promise.all([q.waitForEvent('download'), q.click('#qboBtn')]);
+      assert.match(d.suggestedFilename(), /_cleaned\.qbo$/);
+      const text = fs.readFileSync(await d.path(), 'utf8');
+      assert.match(text, /^OFXHEADER:100\r\n/);
+      assert.match(text, /<CCACCTFROM>\r\n<ACCTID>123\r\n/);
+      assert.match(text, /<CURDEF>CAD/);
+      assert.ok((text.match(/<STMTTRN>/g) || []).length >= 3);
+      await q.waitForFunction(() => /transactions saved to/.test(document.getElementById('qboMsg').textContent));
+      if (SHOTS) await q.locator('#result').screenshot({ path: path.join(SHOTS, 'tool-qbo.png') });
+      await ctx.close();
+    });
+
+    await t.test('saved setups: a bank file is set up the same way next time', async () => {
+      const ctx = await browser.newContext();
+      const q = await ctx.newPage();
+      const file = path.join(__dirname, 'fixtures', 'qb-chase-style.csv');
+      await q.goto(base);
+      await q.click('label[for=p-quickbooks]');
+      await q.selectOption('#qbLayout', '4');
+      await q.setInputFiles('#fileInput', file);
+      await q.waitForSelector('#result:not(.hidden)');
+      assert.equal(await q.textContent('#setupText'), 'Get this file every month?');
+      await q.click('#setupSaveToggle');
+      await q.fill('#setupName', 'Chase card');
+      await q.click('#setupForm button');
+      await q.waitForFunction(() => document.getElementById('setupText').textContent.includes('Saved as “Chase card”'));
+      // A new visit, with everything back to the defaults.
+      await q.reload();
+      assert.equal(await q.isChecked('#p-shopify'), true);
+      await q.setInputFiles('#fileInput', file);
+      await q.waitForSelector('#result:not(.hidden)');
+      assert.equal(await q.isChecked('#p-quickbooks'), true);
+      assert.equal(await q.inputValue('#qbLayout'), '4');
+      assert.equal(await q.textContent('#setupText'), 'Using your saved setup “Chase card”.');
+      const head = await q.$$eval('#preview th:not(.rownum)', (ths) => ths.map((th) => th.textContent));
+      assert.deepEqual(head.slice(0, 4), ['Date', 'Description', 'Credit', 'Debit']);
+      await q.click('#setupForget');
+      assert.match(await q.textContent('#setupText'), /^Forgotten/);
+      assert.equal(await q.evaluate(() => localStorage.getItem('io_setups')), '{}');
+      await ctx.close();
+    });
+
+    await t.test('several statements: a zip with each one cleaned plus the combined file', async () => {
+      const ctx = await browser.newContext();
+      const q = await ctx.newPage();
+      await q.goto(base);
+      await q.click('label[for=p-quickbooks]');
+      const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'io-two-'));
+      const a = path.join(dir, 'march.csv'), b = path.join(dir, 'april.csv');
+      fs.writeFileSync(a, 'Date,Description,Amount\n03/01/2026,Coffee,-4.50\n03/02/2026,Payout,100.00\n');
+      fs.writeFileSync(b, 'Date,Description,Amount\n04/01/2026,Rent,-950.00\n');
+      await q.setInputFiles('#fileInput', [a, b]);
+      await q.waitForSelector('#zipBtn:not(.hidden)');
+      const [d] = await Promise.all([q.waitForEvent('download'), q.click('#zipBtn')]);
+      assert.equal(d.suggestedFilename(), 'importoro-2-files.zip');
+      const py = 'import zipfile,sys,json; z=zipfile.ZipFile(sys.argv[1]); print(json.dumps({i.filename: z.read(i).decode() for i in z.infolist()}))';
+      const got = JSON.parse(require('child_process').execFileSync('python3', ['-c', py, await d.path()], { encoding: 'utf8' }));
+      assert.deepEqual(Object.keys(got), ['march_cleaned.csv', 'april_cleaned.csv', 'all-2-combined_cleaned.csv']);
+      assert.match(got['april_cleaned.csv'], /04\/01\/2026,Rent,-950\.00/);
+      assert.equal(got['all-2-combined_cleaned.csv'].trim().split(/\r?\n/).length, 4);
+      await ctx.close();
+    });
+
     await t.test('?unlock= link from Stripe unlocks Pro in a fresh browser', async () => {
       const ctx2 = await browser.newContext();
       const p2 = await ctx2.newPage();
@@ -150,8 +240,8 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
       const [dl] = await Promise.all([p5.waitForEvent('download'), p5.click('#downloadBtn')]);
       assert.equal(dl.suggestedFilename(), 'supplier_cleaned.csv');
       const lines = fs.readFileSync(await dl.path(), 'utf8').trim().split('\n');
-      assert.equal(lines[0], 'Title,SKU,Price,Inventory quantity,Added');
-      assert.equal(lines[1], 'Black Sunglasses,BS-001,24.99,1200,2026-11-03');
+      assert.equal(lines[0], 'Title,SKU,Price,Inventory quantity,Added,SEO title');
+      assert.equal(lines[1], 'Black Sunglasses,BS-001,24.99,1200,2026-11-03,Black Sunglasses');
       assert.equal(lines.length, 4, 'duplicate row removed');
       await p5.click('label[for=p-quickbooks]');
       await p5.setInputFiles('#fileInput', path.join(FIX, 'bank.xlsx'));
@@ -192,13 +282,13 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
       await p6.setInputFiles('#fileInput', path.join(FIX, 'supplier-pricelist.pdf'));
       await p6.waitForFunction(() => document.querySelector('#preview th:not(.rownum)') && document.querySelector('#preview th:not(.rownum)').textContent === 'Title');
       out = await dl();
-      assert.equal(out.text.trim().split('\n')[1].trim(), 'Black Sunglasses,BS-001,24.99,9.50,1200');
+      assert.equal(out.text.trim().split('\n')[1].trim(), 'Black Sunglasses,BS-001,24.99,9.50,1200,Black Sunglasses');
 
       await p6.setInputFiles('#fileInput', path.join(FIX, 'supplier-order.docx'));
       await p6.waitForFunction(() => /Word document/.test(document.getElementById('notices').textContent));
       out = await dl();
       assert.equal(out.name, 'supplier-order_cleaned.csv');
-      assert.deepEqual(out.text.trim().split('\n').map((l) => l.trim()), ['Title,SKU,Price,Inventory quantity', 'Black Sunglasses,BS-001,24.99,1200', 'Café Mug (dishwasher safe),MUG-02,12.50,30', 'Canvas Tote Bag,TOTE-3,18.00,15']);
+      assert.deepEqual(out.text.trim().split('\n').map((l) => l.trim()), ['Title,SKU,Price,Inventory quantity,SEO title', 'Black Sunglasses,BS-001,24.99,1200,Black Sunglasses', 'Café Mug (dishwasher safe),MUG-02,12.50,30,Café Mug (dishwasher safe)', 'Canvas Tote Bag,TOTE-3,18.00,15,Canvas Tote Bag']);
 
       // A scan or photo with no table in it gets a clear message, not an empty file.
       await p6.setInputFiles('#fileInput', path.join(FIX, 'scanned.pdf'));
@@ -489,7 +579,7 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
       await p9.click('#pasteBtn');
       await p9.waitForFunction(() => /What we changed/.test(document.getElementById('notices').innerText));
       const heads = await p9.$$eval('#preview th:not(.rownum)', (t) => t.map((x) => x.textContent));
-      assert.deepEqual(heads, ['Title', 'Option1 value', 'Option2 value', 'Price', 'Option1 name', 'Option2 name', 'URL handle']);
+      assert.deepEqual(heads, ['Title', 'Option1 value', 'Option2 value', 'Price', 'Option1 name', 'Option2 name', 'URL handle', 'SEO title']);
       await ctx9.close();
     });
 
@@ -565,6 +655,17 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
       await p12.click('#demoTry');
       assert.ok(!(await p12.evaluate(() => document.getElementById('demoDialog').open)));
       await ctx12.close();
+    });
+
+    await t.test('before/after slider shows the real cleaner output and moves', async () => {
+      await page.goto(base);
+      await page.waitForSelector('.ba-after tbody tr');
+      const after = await page.$$eval('.ba-after tbody tr', (rs) => rs.map((r) => [...r.cells].map((c) => c.textContent.trim())));
+      assert.deepStrictEqual(after.map((r) => r[r.length - 1]), ['-4.75', '-12.40', '1250.00', '-950.00']);
+      assert.ok(after.some((r) => r.includes('Café Lumière')));
+      assert.equal(await page.$$eval('.ba-before tbody tr', (rs) => rs.length), 8);
+      await page.$eval('#baRange', (r) => { r.value = 20; r.dispatchEvent(new Event('input')); });
+      assert.equal(await page.$eval('.ba-stage', (e) => e.style.getPropertyValue('--ba')), '20%');
     });
 
     await t.test('privacy: no request ever leaves the site, and no page errors', async () => {

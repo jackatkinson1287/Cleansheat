@@ -119,8 +119,8 @@ function layout({ title, description, url, bodyHtml, crumbs, jsonld }) {
 </head>
 <body class="lp-body">
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-    <defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b7cff"/><stop offset=".45" stop-color="#c58bf0"/><stop offset="1" stop-color="#f5b544"/></linearGradient></defs>
-    <symbol id="logo" viewBox="0 0 96 96"><rect width="96" height="96" rx="24" fill="url(#g1)"/><g transform="translate(18 18) scale(2.5)"><circle cx="12" cy="13" r="7.5" fill="none" stroke="#fff" stroke-width="3"/><path d="M12 2.5v8M9 8l3 3 3-3" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></g></symbol>
+    <defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe6a0"/><stop offset=".45" stop-color="#f5b544"/><stop offset="1" stop-color="#c98a24"/></linearGradient></defs>
+    <linearGradient id="lg-t" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1a2142"/><stop offset="1" stop-color="#080b18"/></linearGradient><linearGradient id="lg-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3cc"/><stop offset=".32" stop-color="#f7c25a"/><stop offset=".68" stop-color="#d4901f"/><stop offset="1" stop-color="#8f5c12"/></linearGradient><symbol id="logo" viewBox="0 0 96 96"><rect width="96" height="96" rx="24" fill="url(#lg-t)"/><rect x="1" y="1" width="94" height="94" rx="23" fill="none" stroke="#f5b544" stroke-opacity=".28" stroke-width="1.5"/><circle cx="48" cy="50" r="22" fill="none" stroke="url(#lg-g)" stroke-width="9"/><path d="M33.5 37.5a22 22 0 0 1 21-9.3" fill="none" stroke="#fff8e0" stroke-opacity=".75" stroke-width="2" stroke-linecap="round"/><path d="M38 43l10 10 10-10" fill="none" stroke="url(#lg-g)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-arrow" viewBox="0 0 20 20"><path d="M4 10h11M10.5 5.5L15 10l-4.5 4.5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   </svg>
   <a class="skip" href="#main">Skip to content</a>
@@ -128,7 +128,7 @@ function layout({ title, description, url, bodyHtml, crumbs, jsonld }) {
     <div class="wrap nav-inner">
       <a class="logo" href="/" aria-label="Importoro home"><svg width="28" height="28"><use href="#logo"/></svg><b>Import<span>oro</span></b></a>
       <div class="nav-links"><a href="/#features">Features</a><a href="/#pricing">Pricing</a><a href="/guides/">Guides</a></div>
-      <a class="btn btn-white btn-sm" href="/#tool">Clean a file free</a>
+      <a class="btn btn-primary btn-sm" href="/#tool">Start free</a>
     </div>
   </nav>
   <main id="main" class="lp">
