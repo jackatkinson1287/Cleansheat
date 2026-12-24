@@ -193,6 +193,7 @@
       trim: $('optTrim').checked, dedupe: $('optDedupe').checked, dropEmpty: $('optEmpty').checked,
       dateFormat: $('dateFormat').value, qbLayout: $('qbLayout').value, qbOnly: $('optQbOnly').checked,
       categories: $('optCategories').checked, extras: $('optExtras').checked,
+      swapSigns: $('optSwap').checked, splitFees: $('optFees').checked && usage().isPro,
       corrections: usage().isPro ? corrections() : null,
       accountCodes: savedCodes(), taxRate: $('taxRate').value
     };
@@ -206,6 +207,7 @@
     els.qbOnlyWrap.classList.toggle('hidden', p !== 'quickbooks');
     $('extrasWrap').classList.toggle('hidden', p !== 'shopify');
     $('catWrap').classList.toggle('hidden', p !== 'quickbooks');
+    $('swapWrap').classList.toggle('hidden', p !== 'quickbooks');
     $('clientBar').classList.toggle('hidden', p !== 'quickbooks');
     $('taxWrap').classList.toggle('hidden', !(p === 'quickbooks' && $('qbLayout').value === 'xero-coded'));
   }
@@ -213,6 +215,7 @@
   // ---- Files ------------------------------------------------------------
   // Several statements or sheets at once: read each, clean each, then combine them into one file.
   let batchLabel = '';
+  const SIGNED_NOTE = 'Your statement prints withdrawals without a minus sign, so we added one to every amount listed under withdrawals, purchases or fees.';
   function readOne(file) {
     return new Promise((resolve) => { collector = (r) => { collector = null; resolve(r); }; loadFile(file); });
   }
@@ -229,11 +232,21 @@
     }
     batchLabel = '';
     if (!parts.length) { showError('We couldn’t read any of the ' + files.length + ' files. Add them one at a time to see what’s wrong with each.'); return; }
+    const text = combineParts(parts);
+    const used = text.names;
+    let note = 'Combined ' + used.length + ' files into one: ' + used.join(', ') + (preset() === 'quickbooks' ? ', in date order' : '') + '.';
+    if (failed.length) note += ' Skipped ' + failed.length + ' file' + (failed.length > 1 ? 's' : '') + ' we couldn’t read (' + failed.join(', ') + '). Add ' + (failed.length > 1 ? 'them' : 'it') + ' on its own to see why.';
+    const ocr = parts.some((p) => p.source && p.source.ocr);
+    setFile('combined-' + used.length + '-files.csv', text.csv, parts.reduce((n, p) => n + (p.size || 0), 0), note, { ocr, failed, parts: text.parts });
+  }
+  const isCard = (p) => p.card || !!(p.source && p.source.card);
+  // Clean each file on its own, then line the columns up under each other.
+  function combineParts(parts) {
     // Clean each file the same way (keeping balances so overlapping statements can be spotted), then line the columns up.
-    const opt = Object.assign(options(), { qbOnly: false, dedupe: false, repairAmounts: false, categories: false, corrections: null });
+    const opt = Object.assign(options(), { qbOnly: false, dedupe: false, repairAmounts: false, categories: false, corrections: null, swapSigns: false });
     // Combine plain rows; the account codes are added when the combined file is cleaned.
     if (opt.qbLayout === 'xero-coded') opt.qbLayout = 'xero';
-    const cleaned = parts.map((p) => ({ p, r: C.cleanCsv(p.text, opt) })).filter((x) => x.r.rows.length);
+    const cleaned = parts.map((p) => ({ p, r: C.cleanCsv(p.text, Object.assign({}, opt, { card: isCard(p) })) })).filter((x) => x.r.rows.length);
     if (opt.preset === 'quickbooks') {
       const first = (x) => { const d = x.r.rows[0] && x.r.rows[0][0]; const m = /^(\d{1,4})[/-](\d{1,2})[/-](\d{2,4})/.exec(d || ''); if (!m) return 0; return opt.dateFormat === 'DMY' ? +m[3] * 400 + +m[2] * 32 + +m[1] : (m[1].length === 4 ? +m[1] * 400 + +m[2] * 32 + +m[3] : +m[3] * 400 + +m[1] * 32 + +m[2]); };
       cleaned.sort((a, b) => first(a) - first(b));
@@ -242,12 +255,18 @@
     cleaned.forEach(({ r }) => r.headers.forEach((h) => { if (!headers.includes(h)) headers.push(h); }));
     const rows = [];
     cleaned.forEach(({ r }) => r.rows.forEach((row) => rows.push(headers.map((h) => { const i = r.headers.indexOf(h); return i === -1 ? '' : row[i]; }))));
-    const text = C.serializeCSV([headers].concat(rows));
-    const names = cleaned.map((x) => x.p.name);
-    let note = 'Combined ' + names.length + ' files into one: ' + names.join(', ') + (opt.preset === 'quickbooks' ? ', in date order' : '') + '.';
-    if (failed.length) note += ' Skipped ' + failed.length + ' file' + (failed.length > 1 ? 's' : '') + ' we couldn’t read (' + failed.join(', ') + '). Add ' + (failed.length > 1 ? 'them' : 'it') + ' on its own to see why.';
-    const ocr = parts.some((p) => p.source && p.source.ocr);
-    setFile('combined-' + names.length + '-files.csv', text, parts.reduce((n, p) => n + (p.size || 0), 0), note, { ocr, failed, parts: cleaned.map((x) => ({ name: x.p.name, text: x.p.text, ocr: !!(x.p.source && x.p.source.ocr) })) });
+    // What was decided about each file is shown with the combined one.
+    const notes = [], warnings = [];
+    cleaned.forEach(({ p, r }) => {
+      r.stats.notes.filter((n) => /credit card file|no money moved|^Took the fee|as two lines/.test(n)).forEach((n) => notes.push(p.name + ': ' + n));
+      r.stats.warnings.filter((w) => /still pending/.test(w)).forEach((w) => warnings.push(p.name + ': ' + w));
+    });
+    const fees = cleaned.map((x) => x.r.stats.fees).filter(Boolean);
+    return {
+      csv: C.serializeCSV([headers].concat(rows)), names: cleaned.map((x) => x.p.name),
+      parts: cleaned.map((x) => ({ name: x.p.name, text: x.p.text, ocr: x.p.ocr || !!(x.p.source && x.p.source.ocr), card: isCard(x.p) })),
+      decided: { notes, warnings, card: cleaned.length > 0 && cleaned.every((x) => x.r.stats.cardFlipped), fees: fees.length ? { count: fees.reduce((n, f) => n + f.count, 0), total: fees.reduce((n, f) => n + f.total, 0) } : null },
+    };
   }
 
   function loadFile(file) {
@@ -270,6 +289,7 @@
           if (r.unreadable || r.rows.length < 2) { showError('We couldn’t find a table in this photo. Take the photo straight on, in good light, with the whole table in the frame and the text sharp, then try again.'); return; }
           const notes = ['Read the table from your photo. Numbers read from pictures can be wrong, so compare the preview with your original.'];
           if (r.yearAdded) notes.push('Some dates had no year, so we added ' + r.yearAdded + ' from the statement.');
+          if (r.signed) notes.push(SIGNED_NOTE);
           setFile(file.name, C.serializeCSV(r.rows), file.size, notes.join(' '), r);
         } catch (e) {
           showError(/load the text reader/.test(e.message) || !navigator.onLine
@@ -296,6 +316,7 @@
             if (r.unreadable || r.rows.length < 2) { showError('We couldn’t find a table in this scanned PDF. If the scan is faint or blurry, scan it again at 300 dpi, or download the statement as CSV, Excel or a text PDF instead.'); return; }
             const notes = ['This PDF is a scan, so we read the text in it' + (r.pagesRead < r.pageCount ? ' (the first ' + r.pagesRead + ' of ' + r.pageCount + ' pages)' : '') + '. Numbers read from scans can be wrong, so compare the preview with your original.'];
             if (r.yearAdded) notes.push('Some dates had no year, so we added ' + r.yearAdded + ' from the statement.');
+          if (r.signed) notes.push(SIGNED_NOTE);
             setFile(file.name, C.serializeCSV(r.rows), file.size, notes.join(' '), r);
             return;
           }
@@ -304,6 +325,7 @@
             ? 'Read the first ' + pdf.pagesRead + ' of ' + pdf.pageCount + ' pages. Split longer PDFs into parts of ' + pdf.pagesRead + ' pages or fewer to read the rest.'
             : 'Read the table from your ' + pdf.pageCount + '-page PDF.'];
           if (pdf.yearAdded) notes.push('Some dates had no year, so we added ' + pdf.yearAdded + ' from the statement.');
+          if (pdf.signed) notes.push(SIGNED_NOTE);
           setFile(file.name, C.serializeCSV(pdf.rows), file.size, notes.join(' '), pdf);
         } catch (e) {
           if (e && /load the text reader/.test(e.message)) showError('The text reader couldn’t be downloaded. Check your internet connection and try again.');
@@ -364,8 +386,9 @@
   let collector = null;
   function setFile(name, text, size, note, source) {
     if (collector) { collector({ name, text, size, note, source }); return; }
-    current = { name, text, note, figures: source && source.figures, ocr: !!(source && source.ocr), unsure: (source && source.unsure) || [], parts: (source && source.parts) || null, failed: (source && source.failed) || [] };
+    current = { name, text, note, figures: source && source.figures, ocr: !!(source && source.ocr), card: !!(source && source.card), unsure: (source && source.unsure) || [], parts: (source && source.parts) || null, failed: (source && source.failed) || [] };
     older = null;
+    $('optSwap').checked = $('optFees').checked = false;
     applySetup();
     els.chip.textContent = name + (size ? ' · ' + (size < 1024 ? size + ' B' : Math.ceil(size / 1024).toLocaleString() + ' KB') : '');
     els.chip.classList.remove('hidden');
@@ -391,6 +414,7 @@
     $('yearBox').classList.add('hidden');
     $('memoryBox').classList.add('hidden'); $('memoryMsg').replaceChildren();
     $('priceBox').classList.add('hidden');
+    $('feeBox').classList.add('hidden');
     $('zipBtn').classList.add('hidden');
     els.paywall.classList.add('hidden');
     els.notices.innerHTML = '';
@@ -484,12 +508,21 @@
       return;
     }
     let r;
-    try { r = C.cleanCsv(current.text, Object.assign(options(), { repairAmounts: current.ocr })); } catch (e) { showError('Something went wrong reading this file: ' + e.message); return; }
+    try {
+      // Fees and card signs are worked out file by file, before the files are combined.
+      const combined = current.parts ? combineParts(current.parts) : null;
+      r = C.cleanCsv(combined ? combined.csv : current.text, Object.assign(options(), { repairAmounts: current.ocr, card: current.card }));
+      if (combined) {
+        r.stats.notes.unshift(...combined.decided.notes); r.stats.warnings.unshift(...combined.decided.warnings);
+        r.stats.cardFlipped = combined.decided.card; r.stats.fees = combined.decided.fees;
+      }
+    } catch (e) { showError('Something went wrong reading this file: ' + e.message); return; }
     lastResult = r;
     const s = r.stats;
     els.result.classList.remove('hidden');
     els.download.classList.remove('hidden');
     renderQbo();
+    renderFees();
     renderSetup();
     $('zipBtn').classList.toggle('hidden', !(current.parts && current.parts.length > 1));
 
@@ -946,7 +979,7 @@
   // A setup remembers every choice made for one kind of file (a bank's export, a supplier's price list),
   // keyed by that file's column names. The next file with the same columns is set up the same way.
   // Setups live in this browser only.
-  const SETUP_FIELDS = { dateFormat: 'value', qbLayout: 'value', optTrim: 'checked', optDedupe: 'checked', optEmpty: 'checked', optQbOnly: 'checked', optCategories: 'checked', optExtras: 'checked', taxRate: 'value', qboType: 'value', qboAcct: 'value', qboCur: 'value' };
+  const SETUP_FIELDS = { dateFormat: 'value', qbLayout: 'value', optTrim: 'checked', optDedupe: 'checked', optEmpty: 'checked', optQbOnly: 'checked', optCategories: 'checked', optExtras: 'checked', optSwap: 'checked', optFees: 'checked', taxRate: 'value', qboType: 'value', qboAcct: 'value', qboCur: 'value' };
   function setups() { try { return JSON.parse(store('io_setups') || '{}') || {}; } catch (e) { return {}; } }
   function setupKey(text) {
     const line = String(text || '').split(/\r?\n/).find((l) => l.trim()) || '';
@@ -1005,6 +1038,8 @@
   function renderQbo() {
     const show = !!lastResult && preset() === 'quickbooks' && /^[34]$/.test($('qbLayout').value) && lastResult.rows.some((r) => /\d/.test(r[0] || ''));
     $('qboBox').classList.toggle('hidden', !show);
+    // A card statement goes into a credit card account, unless the person has said otherwise.
+    if (lastResult && current && !current.setup && !current.typeChosen) qbo.type.value = lastResult.stats.cardFlipped ? 'CREDITCARD' : store('io_qbo_type') || 'CHECKING';
     $('qboMsg').textContent = '';
   }
   function loadQbo() {
@@ -1013,6 +1048,7 @@
     qbo.cur.value = store('io_qbo_cur') || (/-CA$/i.test(navigator.language || '') ? 'CAD' : 'USD');
   }
   loadQbo();
+  qbo.type.addEventListener('change', () => { if (current) current.typeChosen = true; });
   qbo.acct.addEventListener('input', () => { qbo.acct.value = qbo.acct.value.replace(/\D/g, '').slice(0, 4); });
   function downloadQbo() {
     if (!lastResult || !current) return;
@@ -1024,7 +1060,8 @@
       qbo.msg.append(a, '. Your CSV download above is still free.');
       return;
     }
-    store('io_qbo_type', qbo.type.value); store('io_qbo_acct', qbo.acct.value); store('io_qbo_cur', qbo.cur.value);
+    if (current.typeChosen) store('io_qbo_type', qbo.type.value);
+    store('io_qbo_acct', qbo.acct.value); store('io_qbo_cur', qbo.cur.value);
     let out;
     try {
       out = window.ImportoroQBO.toQBO(lastResult.headers, lastResult.rows, {
@@ -1045,6 +1082,24 @@
   }
   qbo.btn.addEventListener('click', downloadQbo);
 
+  // ---- Sales and fees ------------------------------------------------------
+  // PayPal, Stripe, Shopify and Square files: the full sale and the fee on their own lines.
+  function renderFees() {
+    const f = lastResult && preset() === 'quickbooks' && lastResult.stats.fees;
+    $('feeBox').classList.toggle('hidden', !f);
+    $('feeMsg').replaceChildren();
+    if (!f) return;
+    if (!usage().isPro) $('optFees').checked = false;
+    $('feeHeadline').textContent = C.formatMoney(f.total) + ' in fees was taken out of ' + f.count.toLocaleString() + ' payment' + (f.count === 1 ? '' : 's') + '.';
+  }
+  $('optFees').addEventListener('change', () => {
+    if (usage().isPro) { run(); return; }
+    $('optFees').checked = false;
+    const a = document.createElement('a');
+    a.href = CHECKOUT_URL; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Get Pro for $10/month';
+    $('feeMsg').replaceChildren('Separate lines for sales and fees are part of Pro. ', a, '. Your file still has the right total.');
+  });
+
   // ---- Year check ---------------------------------------------------------
   // Several statements at once: is any month missing, and does each one start where the last one ended?
   const Y = window.ImportoroYearCheck;
@@ -1054,7 +1109,7 @@
     if (preset() === 'quickbooks' && current.parts && current.parts.length > 1) {
       year.order = $('dateFormat').value;
       const parts = current.parts.map((p) => {
-        try { return { name: p.name, result: C.cleanCsv(p.text, { preset: 'quickbooks', qbLayout: '3', dateFormat: year.order, dedupe: false, repairAmounts: p.ocr }) }; } catch (e) { return null; }
+        try { return { name: p.name, result: C.cleanCsv(p.text, { preset: 'quickbooks', qbLayout: '3', dateFormat: year.order, dedupe: false, repairAmounts: p.ocr, card: isCard(p) }) }; } catch (e) { return null; }
       }).filter(Boolean);
       const found = Y.check(parts, year.order);
       if (found.from !== null) {
@@ -1193,7 +1248,7 @@
     const opt = Object.assign(options(), { repairAmounts: current.ocr });
     const files = [];
     for (const p of current.parts) {
-      let r; try { r = C.cleanCsv(p.text, opt); } catch (e) { continue; }
+      let r; try { r = C.cleanCsv(p.text, Object.assign({}, opt, { card: isCard(p) })); } catch (e) { continue; }
       if (r.rows.length) files.push({ name: p.name.replace(/\.[a-z0-9]{2,5}$/i, '') + '_cleaned.csv', text: r.csv });
     }
     const combined = lastResult.edited ? C.serializeCSV([lastResult.headers].concat(lastResult.rows), lastResult.stats.lineEnding) : lastResult.csv;
@@ -1219,7 +1274,7 @@
   });
   document.querySelectorAll('input[name=preset]').forEach((r) => r.addEventListener('change', () => { renderPreset(); run(); }));
   $('qbLayout').addEventListener('change', renderPreset);
-  ['optTrim', 'optDedupe', 'optEmpty', 'optQbOnly', 'optCategories', 'optExtras', 'taxRate', 'dateFormat', 'qbLayout'].forEach((id) => $(id).addEventListener('change', run));
+  ['optTrim', 'optDedupe', 'optEmpty', 'optQbOnly', 'optCategories', 'optExtras', 'optSwap', 'taxRate', 'dateFormat', 'qbLayout'].forEach((id) => $(id).addEventListener('change', run));
 
   els.drop.addEventListener('click', () => els.input.click());
   els.drop.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); els.input.click(); } });
