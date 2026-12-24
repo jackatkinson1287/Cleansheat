@@ -159,7 +159,7 @@
     if (/^\(.*\)$/.test(s)) { negative = true; s = s.slice(1, -1); }
     if (/\b(DR|DB)\.?$/i.test(s)) { negative = true; s = s.replace(/\s*(DR|DB)\.?$/i, ''); }
     s = s.replace(/\s*CR\.?$/i, '');
-    s = s.replace(/^[A-Z]{3}\s*|\s*[A-Z]{3}$/g, '').replace(/[$£€¥₹\s']/g, '');
+    s = s.replace(/^([-+]?)\s*(?:US|CA|AU|NZ|HK|SG?|C|A)(?=\$)/i, '$1').replace(/^([-+]?)\s*[A-Z]{3}\s*/, '$1').replace(/\s*[A-Z]{3}$/, '').replace(/[$£€¥₹\s']/g, '');
     if (/^-/.test(s)) { negative = !negative; s = s.slice(1); }
     if (/^\+/.test(s)) s = s.slice(1);
     if (/-$/.test(s)) { negative = !negative; s = s.slice(0, -1); }
@@ -354,6 +354,23 @@
     return res;
   }
   const NON_TXN = /^(opening|closing|starting|ending|beginning|previous|new)? ?balance\b|\bbalance (brought|carried) forward\b|\bbalance forward\b|^(sub)?totals?\b|^total (purchases|payments|credits|debits|deposits|withdrawals|fees|interest)/i;
+
+  // On a dated row with an amount, only a line that says nothing else is a balance or total line:
+  // "Total Wine & More", "Balance Gym" and "New Balance #0123" are shops.
+  const LINE_WORDS = 'for|on|as|of|at|the|this|period|statement|month|year|to|from|date|account|brought|carried|forward|and|other|purchases|payments|credits|debits|deposits|withdrawals|fees|interest|charges|charged|additions|subtractions|checks|transactions|cash|advances|jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?';
+  const ONLY_BALANCE = new RegExp('^(?:(?:opening|closing|starting|ending|beginning|previous|new|final) )?(?:balance|(?:sub)?totals?)\\b(?:[\\s\\d/.,:$()-]|\\b(?:' + LINE_WORDS + ')\\b)*$', 'i');
+  const isBalanceLine = (text) => ONLY_BALANCE.test(text) && !/^new balance\s+\d{2,}$/i.test(text);
+
+  // Files with one unsigned amount and a column saying Debit or Credit: which column says it.
+  const MONEY_OUT = /^(debits?|dr|db|d|withdrawals?|money out|paid out|out)\.?$/i;
+  const MONEY_IN = /^(credits?|cr|c|deposits?|money in|paid in|in)\.?$/i;
+  function directionColumn(keys, body) {
+    return keys.findIndex((k, i) => {
+      if (!/\b(type|dr|cr|debit|credit|indicator|direction|sign|d c)\b/.test(k)) return false;
+      const vals = body.map((r) => cleanText(r[i] == null ? '' : r[i], true)).filter(Boolean);
+      return vals.length > 0 && vals.every((v) => MONEY_OUT.test(v) || MONEY_IN.test(v)) && vals.some((v) => MONEY_OUT.test(v));
+    });
+  }
 
   // A header-less bank export: find the date column, money columns and the description from the values.
   function inferBankHeader(rows) {
@@ -685,10 +702,29 @@
     while (rawHeaders.length > 1 && rawHeaders[rawHeaders.length - 1] === '' &&
       parsed.slice(1).every((r) => cleanText(r[rawHeaders.length - 1] || '', true) === '')) rawHeaders.pop();
     const keys = rawHeaders.map(headerKey);
-    const body = parsed.slice(1);
+    let body = parsed.slice(1);
     stats.inputRows = body.length;
+    // Files joined together, or printed page by page, repeat the header row further down.
+    if (keys.filter(Boolean).length > 1) {
+      const line = keys.join('|'), before = body.length;
+      body = body.filter((r) => r.slice(0, keys.length).map(headerKey).join('|') !== line);
+      if (body.length < before) stats.notes.push('Removed ' + plural(before - body.length, 'repeated header row', 'repeated header rows') + ' from the middle of the file.');
+    }
 
-    let raggedRows = 0, rejoined = 0;
+    // "Smith, John" without quotes splits in two and pushes the amount along. Put it back when there is
+    // exactly one text column where doing so makes the row's dates and amounts readable again.
+    const isBank = opt.preset === 'quickbooks', roles = isBank ? assignQbRoles(keys) : opt.preset === 'shopify' ? assignRoles(keys, SHOPIFY_ROLES) : null;
+    const at = (name) => (roles ? roles.indexOf[name] : undefined);
+    const textCols = (isBank ? ['Description'] : ['Title', 'Description']).map(at).filter((i) => i !== undefined);
+    const moneyCols = (isBank ? ['Amount', 'Debit', 'Credit'] : ['Price', 'Cost per item', 'Compare-at price', 'Inventory quantity']).map(at).filter((i) => i !== undefined);
+    const readable = (r) => moneyCols.every((i) => { const v = cleanText(r[i] == null ? '' : r[i], true); return !v || !Number.isNaN(parseAmount(v)); }) &&
+      moneyCols.some((i) => cleanText(r[i] == null ? '' : r[i], true)) && (at('Date') === undefined || !!parseDate(cleanText(r[at('Date')] || '', true), opt.dateFormat));
+    const rejoinText = (r) => {
+      const extra = r.length - rawHeaders.length;
+      const fits = textCols.map((i) => r.slice(0, i).concat(r.slice(i, i + extra + 1).map((c) => String(c).trim()).join(', '), r.slice(i + extra + 1))).filter(readable);
+      return fits.length === 1 ? fits[0] : null;
+    };
+    let raggedRows = 0, rejoined = 0, rejoinedText = 0;
     for (const r of body) {
       // An unquoted amount like $1,234.50 splits into "$1" and "234.50": put it back together.
       while (r.length > rawHeaders.length && r.slice(rawHeaders.length).some((c) => cleanText(c, true) !== '')) {
@@ -697,8 +733,12 @@
         r.splice(k, 2, r[k] + ',' + r[k + 1]);
         rejoined++;
       }
-      if (r.length > rawHeaders.length && r.slice(rawHeaders.length).some((c) => cleanText(c, true) !== '')) raggedRows++;
+      if (r.length > rawHeaders.length && r.slice(rawHeaders.length).some((c) => cleanText(c, true) !== '')) {
+        const fixed = rejoinText(r);
+        if (fixed) { r.splice(0, r.length, ...fixed); rejoinedText++; } else raggedRows++;
+      }
     }
+    if (rejoinedText) stats.notes.push('Rejoined ' + plural(rejoinedText, 'description', 'descriptions') + ' that a comma had split into two columns.');
     if (rejoined) stats.notes.push('Rejoined ' + plural(rejoined, 'amount', 'amounts') + ' like $1,234.50 that the comma had split into two columns.');
     if (body.length === 0) stats.warnings.push('There are no rows under the header row.');
     if (raggedRows) {
@@ -770,6 +810,19 @@
         const gi = keys.findIndex((k, i) => roleOf[i] === null && /^gross( amount)?$/.test(k));
         if (gi !== -1) { roleOf[gi] = 'Amount'; indexOf.Amount = gi; }
       }
+      // An unsigned amount with a Debit/Credit column: the word decides which way the money went.
+      let dir = directionColumn(keys, body);
+      if (dir !== -1) {
+        const role = roleOf[dir];
+        if (role) { delete indexOf[role]; roleOf[dir] = null; }
+        if (indexOf.Amount === undefined) {
+          const ai = keys.findIndex((k, i) => i !== dir && roleOf[i] === null && /\b(amount|value|sum)\b/.test(k));
+          if (ai !== -1) { roleOf[ai] = 'Amount'; indexOf.Amount = ai; }
+        }
+        const nums = indexOf.Amount === undefined ? [] : body.map((r) => parseAmount(r[indexOf.Amount])).filter((n) => typeof n === 'number' && !Number.isNaN(n));
+        if (!nums.length || nums.some((n) => n < 0)) dir = -1; // already signed
+        else stats.notes.push('Used the “' + rawHeaders[dir] + '” column to tell money out from money in.');
+      }
       const di = indexOf.Date, de = indexOf.Description, am = indexOf.Amount, db = indexOf.Debit, cr = indexOf.Credit;
       // A second description column ("Description 2", "Memo 2") is added to the first.
       const de2 = keys.findIndex((k, i) => i !== de && /^(description|memo|details|narrative) 2$/.test(k));
@@ -809,7 +862,8 @@
         // Balance and total lines are not transactions: QuickBooks would import them as money moving.
         const dsc = cell(de);
         const hasAmount = [am, db, cr].some((i) => cell(i) !== '');
-        if (r.some((c) => String(c || '').trim() !== '') && (NON_TXN.test(dsc) || (!hasAmount && NON_TXN.test(cell(di) || dsc)) || (!cell(di) && hasAmount && /\btotal\b/i.test(r.join(' '))) || NON_TXN.test(cell(di)))) {
+        const isTxn = hasAmount && !!parseDate(cell(di), order) && dsc !== '' && !isBalanceLine(dsc) && !/\bbalance (brought |carried )?forward\b/i.test(dsc);
+        if (!isTxn && r.some((c) => String(c || '').trim() !== '') && (NON_TXN.test(dsc) || (!hasAmount && NON_TXN.test(cell(di) || dsc)) || (!cell(di) && hasAmount && /\btotal\b/i.test(r.join(' '))) || NON_TXN.test(cell(di)))) {
           // An opening / brought-forward balance seeds the running-balance check.
           if (!seenTxn && opening === null && /^(opening|starting|beginning|previous)? ?balance\b|brought forward|balance forward/i.test(dsc || cell(di))) {
             const ob = parseAmount(bi !== -1 && cell(bi) ? cell(bi) : [am, cr, db].map(cell).find((t) => t) || '');
@@ -840,7 +894,7 @@
           amount = (amount || 0) + sign * Math.abs(n) * (i === am ? Math.sign(n) || 1 : 1);
         };
         // A signed amount column wins; separate money out / money in columns fill in when it's blank.
-        if (am !== undefined && cell(am) !== '') read(am, 1);
+        if (am !== undefined && cell(am) !== '') read(am, dir !== -1 && MONEY_OUT.test(cell(dir)) ? -1 : 1);
         else {
           if (db !== undefined) read(db, -1);
           if (cr !== undefined) read(cr, 1);
@@ -888,6 +942,17 @@
         seen.add(key);
       }
       finalRows.push(row);
+    }
+
+    // Without a running balance, two real purchases of the same thing look exactly like a repeated row.
+    if (isBank && stats.duplicatesRemoved && !finalRows.some((r) => rowMeta.has(r) && rowMeta.get(r).bal !== null)) {
+      const n = stats.duplicatesRemoved;
+      stats.warnings.push('Removed ' + plural(n, 'row that was', 'rows that were') + ' identical to another one. If you really made the same payment twice in a day, untick “Remove duplicate rows” to keep ' + (n > 1 ? 'them' : 'it') + '.');
+    }
+    if (opt.preset === 'shopify') {
+      const codes = headers.map((h, i) => (/^(variant )?(barcodes?|sku)$/i.test(h) ? i : -1)).filter((i) => i !== -1);
+      const lost = finalRows.filter((r) => codes.some((i) => /^\d(\.\d+)?E\+?\d+$/i.test(String(r[i])))).length;
+      if (lost) stats.warnings.push('Excel shortened ' + plural(lost, 'barcode or SKU', 'barcodes or SKUs') + ' to something like 7.12E+11, and the missing digits can’t be recovered from this file. Ask your supplier for the original, or set that column to Text in Excel before saving.');
     }
 
     if (opt.preset === 'shopify') shopifyVariants(headers, finalRows, stats);
