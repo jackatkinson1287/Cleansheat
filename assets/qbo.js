@@ -86,9 +86,12 @@
       }
       if (!date || Number.isNaN(amt)) { skipped++; return; }
       const desc = String(de === -1 ? '' : r[de] || '').replace(/\s+/g, ' ').trim() || 'Transaction';
-      const key = date + '|' + amt.toFixed(2) + '|' + desc.toLowerCase();
+      // The id comes from the bank's own wording, so correcting a name later doesn't make QuickBooks
+      // see the same transaction as a new one.
+      const source = String((o.sources && o.sources[i]) || desc).replace(/\s+/g, ' ').trim();
+      const key = date + '|' + amt.toFixed(2) + '|' + source.toLowerCase();
       const n = (seen.get(key) || 0) + 1; seen.set(key, n);
-      txns.push({ date, amt, desc, fitid: date + hash(key + '#' + n), row: i });
+      txns.push({ date, amt, desc, source, fitid: date + hash(key + '#' + n), row: i });
     });
     if (!txns.length) throw new Error('None of the rows has a date and an amount QuickBooks could read.');
 
@@ -128,7 +131,8 @@
       const name = t.desc.length > 32 ? t.desc.slice(0, 32).trim() : t.desc;
       L.push('<STMTTRN>', '<TRNTYPE>' + (t.amt < 0 ? 'DEBIT' : 'CREDIT'), '<DTPOSTED>' + t.date + '120000',
         '<TRNAMT>' + t.amt.toFixed(2), '<FITID>' + t.fitid, '<NAME>' + esc(name));
-      if (t.desc.length > 32) L.push('<MEMO>' + esc(t.desc.slice(0, 255)));
+      if (t.source !== t.desc) L.push('<MEMO>' + esc(t.source.slice(0, 255)));
+      else if (t.desc.length > 32) L.push('<MEMO>' + esc(t.desc.slice(0, 255)));
       L.push('</STMTTRN>');
     }
     L.push('</BANKTRANLIST>', '<LEDGERBAL>', '<BALAMT>' + (balance === null ? '0.00' : balance.toFixed(2)), '<DTASOF>' + end + '120000', '</LEDGERBAL>',
