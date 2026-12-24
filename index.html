@@ -223,6 +223,19 @@
                 <p class="qbo-msg" id="yearMsg"></p>
                 <p class="qbo-sub year-tip">Works on one account at a time. Your statements stay on this computer.</p>
               </section>
+              <section class="year-box hidden" id="priceBox" aria-labelledby="priceTitle">
+                <div class="qbo-head"><strong id="priceTitle">What changed since last time?</strong><span class="pro-tag">Pro</span></div>
+                <p class="qbo-sub">Add an earlier price list from the same supplier to see new, missing and repriced products.</p>
+                <p class="price-headline" id="priceHeadline" role="status"></p>
+                <div class="price-list"><table class="cat-table" id="priceTable"></table></div>
+                <p class="qbo-msg" id="priceMsg" role="status"></p>
+                <div id="pricePro" class="price-buttons hidden">
+                  <button type="button" class="btn btn-secondary btn-block" id="priceUpdate">Download only what changed, for Shopify</button>
+                  <button type="button" class="link-btn" id="priceReport">Download the change list</button>
+                </div>
+                <button type="button" class="link-btn" id="priceChoose">Choose the earlier list</button>
+                <input type="file" id="priceFile" accept=".csv,.tsv,.txt,.xlsx,.xlsm,.pdf,.docx,image/*" hidden />
+              </section>
               <div class="mapping" id="mapping"></div>
               <div class="preview" id="preview"></div>
               <p class="preview-caption" id="previewCaption"></p>
@@ -411,6 +424,7 @@
             <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>Remembers your corrections: change “AMZN MKTP” to “Amazon” once and it’s done next month</li>
             <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>Client folders: each client’s names, categories and account codes kept separate</li>
             <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>Year check: finds missing months and balances that don’t match, with a client report</li>
+            <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>Price changes: compare two supplier lists and import only what changed</li>
             <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>Everything in Free</li>
             <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>Instant unlock after checkout</li>
             <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>Cancel anytime</li>
@@ -432,6 +446,7 @@
         <details><summary>Can I combine several statements into one file?</summary><p>Yes. Choose or drop several files at once (up to 24), even a mix of CSV, Excel, PDF and photos. Importoro cleans each one, lines up the columns, puts bank statements in date order and removes transactions that appear in two overlapping statements. Two identical purchases on the same day are kept, because the running balance shows they’re real.</p></details>
         <details><summary>Can it tell me if a client’s statement is missing?</summary><p>Yes. Drop in all the statements for one account at once (up to 24 files). The year check shows which months have no transactions, and compares each statement’s closing balance with the next one’s opening balance, so a gap shows up even when a month looks covered. Everyone sees the months and how many things need checking. Pro lists each problem and gives you a one-page report to keep or send to your client.</p></details>
         <details><summary>Will sizes and colours import as variants in Shopify?</summary><p>Yes. Columns like Size, Colour or Material become Shopify options, and rows with the same product name share a URL handle, so a T-shirt in three sizes imports as one product with three variants instead of three separate products. If two rows have the same product and the same options, Importoro tells you before Shopify rejects them.</p></details>
+        <details><summary>Can it show what changed in a new supplier price list?</summary><p>Yes. Clean the new list for Shopify, then choose an earlier list from the same supplier. Importoro matches products by SKU (or barcode, or name) and counts the prices that went up or down, the new products and the ones that are gone. It also points out changes of half or more, which are often typos. Pro shows each product and gives you a Shopify file with only the products that changed, plus a change list you can open in Excel.</p></details>
         <details><summary>Can it sort my transactions into categories?</summary><p>Yes. For bank and card statements, Importoro shows your spending by category under the preview, for example Starbucks and Tim Hortons under Meals, Uber under Travel and Shopify payouts under Sales income. For Xero, choose “Xero, precoded” under Import into: each line gets an account code from its category, and with the tax rate you type in, most lines arrive in Xero already coded. You can change any code to match your chart of accounts. Leave out lines that pay an invoice or bill already in Xero, or Xero will record them twice. For QuickBooks, which doesn’t take categories in its bank upload, tick “Add a Category column” to keep them in your download for review. Categories are suggested from the description, on your device, so check them before you rely on them.</p></details>
         <details><summary>Do I have to fix the same names every month?</summary><p>Not with Pro. Click a description in the preview and type the name you want, for example “Amazon” instead of “AMZN MKTP US*2K4X9”. Importoro changes the similar rows and does the same in every bank file you add later, even when the code at the end is different. It works for categories too, once “Add a Category column” is ticked. You can change or forget a correction at any time. Corrections are saved in your browser and never sent to us.</p></details>
         <details><summary>I do the books for several clients. Can I keep them apart?</summary><p>Yes, with Pro. Choose QuickBooks, click “Add a client” and pick that client before you add their files. Name and category corrections, Xero account codes, saved setups and .QBO choices are then kept for that client only, so “Amazon” can be office supplies for one and stock for another. Your clients are saved in your browser, not with us. “Save a backup” gives you a file you can use to move them to another computer.</p></details>
@@ -511,6 +526,7 @@
   <script src="/assets/messages.js"></script>
   <script src="/assets/qbo.js"></script>
   <script src="/assets/yearcheck.js"></script>
+  <script src="/assets/pricechanges.js"></script>
   <script src="/assets/zip.js"></script>
   <script src="/assets/gold.js"></script>
   <script src="/assets/beforeafter.js"></script>
