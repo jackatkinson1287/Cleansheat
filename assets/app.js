@@ -184,7 +184,11 @@
         showLoading('Reading the text in your photo… The first photo downloads the text reader (about 6 MB), which can take up to a minute on a slow connection.');
         try {
           const r = await D.readImage(new Blob([bytes], { type: file.type || '' }), progress);
-          if (r.undecodable) { showError('Your browser can’t open this picture format. On iPhone, share the photo as JPEG (or take a screenshot of it) and drop that here.'); return; }
+          if (r.undecodable) {
+            if (/\.(heic|heif)$/i.test(file.name) || /heic|heif/i.test(file.type || '')) showError('Your browser can’t open this picture format. On iPhone, share the photo as JPEG (or take a screenshot of it) and drop that here.');
+            else showError('We couldn’t open this picture. It may be damaged or only partly downloaded: save or download it again, or take a screenshot of it, then try once more.');
+            return;
+          }
           if (r.unreadable || r.rows.length < 2) { showError('We couldn’t find a table in this photo. Take the photo straight on, in good light, with the whole table in the frame and the text sharp, then try again.'); return; }
           const notes = ['Read the table from your photo. Numbers read from pictures can be wrong, so compare the preview with your original.'];
           if (r.yearAdded) notes.push('Some dates had no year, so we added ' + r.yearAdded + ' from the statement.');
@@ -194,6 +198,10 @@
             ? 'The text reader couldn’t be downloaded. Check your internet connection and try again.'
             : 'We couldn’t read this photo. Try again, or use the CSV, Excel or PDF version of the file.');
         }
+        return;
+      }
+      if (k === 'badpdf') {
+        showError('We couldn’t open this PDF. It may be damaged or only partly downloaded: download it again from your bank or supplier and try once more.');
         return;
       }
       if (k === 'otherdoc') {
@@ -252,6 +260,15 @@
         return;
       }
       const { text } = C.decodeBytes(reader.result);
+      // Plain text with no table at all (a note, a message): one clear message instead of several.
+      if (text.trim() && !collector) {
+        const rows = C.parseCSV(text).rows.filter((r) => r.some((c) => String(c).trim() !== ''));
+        const sentence = (c) => { const t = String(c).trim(); return t.split(/\s+/).length > 4 || /[.!?]$/.test(t); };
+        if (rows.length < 2 && rows.every((r) => r.length < 2 || r.some(sentence))) {
+          showError('We couldn’t find a table in this file. Importoro cleans rows and columns, like a bank export or a supplier price list.');
+          return;
+        }
+      }
       setFile(file.name, text, file.size);
     };
     reader.onerror = () => showError('Your browser could not read that file. Try saving it again as CSV.');

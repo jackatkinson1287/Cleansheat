@@ -11,6 +11,7 @@
   function kind(bytes, name) {
     const n = (name || '').toLowerCase();
     if (sig(bytes, [0x25, 0x50, 0x44, 0x46])) return 'pdf';                         // %PDF
+    if (/\.pdf$/.test(n)) return 'badpdf';                                          // named .pdf but isn't one
     if (sig(bytes, [0xff, 0xd8, 0xff]) || sig(bytes, [0x89, 0x50, 0x4e, 0x47]) ||     // JPEG, PNG
         sig(bytes, [0x47, 0x49, 0x46, 0x38]) || /\.(heic|heif|webp|jpe?g|png|gif|tiff?|bmp)$/.test(n)) return 'image';
     if (/\.docx$/.test(n)) return 'docx';

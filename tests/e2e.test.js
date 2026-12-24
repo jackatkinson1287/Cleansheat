@@ -40,7 +40,7 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
   const offsite = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-  page.on('request', (r) => { if (!r.url().startsWith(base) && !r.url().startsWith('data:')) offsite.push(r.url()); });
+  page.on('request', (r) => { if (!r.url().startsWith(base) && !r.url().startsWith('data:') && !r.url().startsWith('blob:' + base)) offsite.push(r.url()); });
 
   async function uploadAndDownload(fixture) {
     await page.setInputFiles('#fileInput', path.join(FIX, fixture));
@@ -326,6 +326,22 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
       await page.setInputFiles('#fileInput', { name: 'book.xlsx', mimeType: 'application/octet-stream', buffer: Buffer.from('PK\u0003\u0004\u0000\u0000binary') });
       await page.waitForSelector('.notice.error');
       assert.match(await page.textContent('.notice.error'), /Excel/);
+    });
+
+    await t.test('a fake PDF, a damaged picture and a plain note each get one clear message', async () => {
+      const cases = [
+        [{ name: 'statement.pdf', mimeType: 'application/pdf', buffer: Buffer.from('this is not a pdf') }, /This PDF won\u2019t open/],
+        [{ name: 'photo.png', mimeType: 'image/png', buffer: Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(200)]) }, /This picture won\u2019t open/],
+        [{ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('Just some notes, nothing tabular here.') }, /No table found in this file/],
+      ];
+      for (const [file, re] of cases) {
+        await page.goto(base);
+        await page.setInputFiles('#fileInput', file);
+        await page.waitForSelector('.notice.error');
+        const errors = await page.$$eval('.notice.error', (n) => n.map((x) => x.textContent));
+        assert.equal(errors.length, 1, file.name + ' shows ' + errors.length + ' messages');
+        assert.match(errors[0], re, file.name);
+      }
     });
 
     await t.test('mobile layout has no sideways scrolling', async () => {
