@@ -6,8 +6,6 @@
   // Stripe Payment Link for Pro ($10/month).
   const CHECKOUT_URL = 'https://buy.stripe.com/28E14odT7dGCbNk5i7fnO01';
   const FREE_MONTHLY_LIMIT = 3;
-  // SHA-256 of the Pro access code (the code itself is not stored in the page).
-  const PRO_CODE_HASH = '0fbcfd03b601474f217a060d68980d56afd70f6e8f80d7ea53976d9aebdfcd88';
   // -----------------------------------------------------------------------
 
   const C = window.CleanSheet;
@@ -18,7 +16,7 @@
     preview: $('preview'), caption: $('previewCaption'), paywall: $('paywall'), download: $('downloadBtn'),
     help: $('presetHelp'), qbOptions: $('qbOptions'), qbOnlyWrap: $('qbOnlyWrap'),
     unlockWrap: $('unlockWrap'), unlockToggle: $('unlockToggle'), unlockForm: $('unlockForm'),
-    unlockInput: $('unlockInput'), unlockMsg: $('unlockMsg'), sample: $('sampleBtn')
+    loginEmail: $('loginEmail'), loginProof: $('loginProof'), unlockMsg: $('unlockMsg'), sample: $('sampleBtn')
   };
 
   const HELP = {
@@ -52,51 +50,98 @@
 
   // ---- Usage & Pro ------------------------------------------------------
   function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } return null; }
+  // Whether this browser is Pro is decided by Stripe, through /api/pro (see worker/index.mjs).
+  // The time of the last "yes" is kept so Pro still works for a few days if that check can't be reached.
+  const PRO_GRACE_MS = 3 * 86400000;
+  try { localStorage.removeItem('cs_pro'); } catch (e) { /* storage blocked */ } // from the old access code
+  let proSeen = parseInt(store('io_pro_seen') || '0', 10) || 0;
+  function proActive() { return Date.now() - proSeen < PRO_GRACE_MS; }
+  function setPro(on) {
+    proSeen = on ? Date.now() : 0;
+    store('io_pro_seen', String(proSeen));
+    renderPlan();
+  }
+  async function api(path, body) {
+    const res = await fetch('/api/' + path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : undefined);
+    const data = await res.json();
+    if (typeof data.pro !== 'boolean') throw new Error('unavailable');
+    if (data.pro) setManageUrl(data.manageUrl);
+    return data;
+  }
+  let manageUrl = '';
+  function setManageUrl(url) { manageUrl = /^https:\/\/billing\.stripe\.com\//.test(url || '') ? url : ''; }
+  // Only browsers that have been Pro ask the server; everyone else makes no request at all.
+  async function refreshPro() {
+    let hint = false;
+    try { hint = document.cookie.includes('importoro_pro_hint=1'); } catch (e) { /* cookies blocked */ }
+    if (!proSeen && !hint) return;
+    try { setPro((await api('pro')).pro); } catch (e) { /* offline or Stripe is down: the grace period covers it */ }
+  }
   function usage() {
     const month = new Date().toISOString().slice(0, 7);
     let count = parseInt(store('cs_count') || '0', 10) || 0;
     if (store('cs_month') !== month) { count = 0; store('cs_month', month); store('cs_count', '0'); }
-    return { count, isPro: store('cs_pro') === 'true', remaining: Math.max(0, FREE_MONTHLY_LIMIT - count) };
+    return { count, isPro: proActive(), remaining: Math.max(0, FREE_MONTHLY_LIMIT - count) };
   }
   function renderPlan() {
     const u = usage();
-    if (u.isPro) {
-      els.badge.textContent = 'Pro · Unlimited';
-      els.badge.className = 'badge pro';
-      document.querySelectorAll('.go-pro').forEach((b) => b.classList.add('hidden'));
-      els.unlockWrap.classList.add('hidden');
-    } else {
-      els.badge.textContent = 'Free: ' + u.remaining + ' file' + (u.remaining === 1 ? '' : 's') + ' left this month';
-      els.badge.className = 'badge';
-    }
+    els.badge.textContent = u.isPro ? 'Pro · Unlimited' : 'Free: ' + u.remaining + ' file' + (u.remaining === 1 ? '' : 's') + ' left this month';
+    els.badge.className = u.isPro ? 'badge pro' : 'badge';
+    document.querySelectorAll('.go-pro').forEach((b) => b.classList.toggle('hidden', u.isPro && !(b.id === 'navLogin' && manageUrl)));
+    if ($('navLogin')) $('navLogin').textContent = u.isPro && manageUrl ? 'Manage plan' : 'Log in';
+    els.unlockWrap.classList.toggle('hidden', u.isPro);
     if (lastResult) renderPaywall();
   }
 
-  async function sha256(text) {
-    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-    return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
-  }
-  async function tryUnlock(code, silent, fromCheckout) {
-    const ok = code && (await sha256(code.trim().toUpperCase())) === PRO_CODE_HASH;
-    if (ok) {
-      store('cs_pro', 'true');
-      renderPlan();
-      els.unlockMsg.textContent = '';
-      if (fromCheckout) showWelcome(code.trim().toUpperCase());
-      else flash('Pro unlocked. Enjoy unlimited files!');
-    } else if (!silent) {
-      els.unlockMsg.textContent = 'That code didn’t work. Check the code on your Stripe receipt.';
-      els.unlockMsg.style.color = '#fca5a5';
+  // Straight after checkout, Stripe sends the buyer back with ?session_id=…
+  async function claimPurchase(sessionId) {
+    flash('Payment received. Unlocking Pro…');
+    let reason = 'unavailable';
+    // The first answer can arrive before Stripe has finished setting up the subscription.
+    for (const wait of [0, 1500, 4000]) {
+      if (wait) await new Promise((r) => setTimeout(r, wait));
+      try {
+        const r = await api('claim', { sessionId });
+        if (r.pro) {
+          history.replaceState(null, '', location.pathname);
+          setPro(true);
+          const d = $('welcome');
+          if (typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open', '');
+          return;
+        }
+        reason = r.reason;
+        if (reason !== 'unpaid') break;
+      } catch (e) { reason = 'unavailable'; }
     }
-    return ok;
+    // Reloading the page after a successful unlock isn't an error.
+    if (proActive()) { history.replaceState(null, '', location.pathname); return; }
+    openLogin();
+    if (reason === 'unavailable' || reason === 'unpaid') loginMessage('We couldn’t confirm your payment with Stripe just yet. Reload this page in a minute, or log in with the email you paid with.');
+    else { history.replaceState(null, '', location.pathname); loginMessage('This checkout link has already been used. Log in with the email you paid with.'); }
   }
 
-  // After checkout: show the access code so the buyer can unlock other browsers and devices.
-  function showWelcome(code) {
-    const d = $('welcome');
-    if (!d) { flash('Pro unlocked. Enjoy unlimited files!'); return; }
-    $('welcomeCode').textContent = code;
-    if (typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open', '');
+  const LOGIN_ERRORS = {
+    'no-match': 'Those details don’t match a Pro subscription. Check the email and card you paid with.',
+    ended: 'Your Pro subscription has ended. You can start it again from Pricing.',
+    'slow-down': 'Too many tries. Wait a minute, then try again.',
+    invalid: 'Enter the email you paid with and the last 4 digits of your card.',
+  };
+  function loginMessage(text) { els.unlockMsg.textContent = text; els.unlockMsg.style.color = text ? '#fca5a5' : ''; }
+  function openLogin() {
+    $('tool').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    els.unlockForm.classList.remove('hidden');
+    setTimeout(() => els.loginEmail.focus({ preventScroll: true }), 400);
+  }
+  async function login(e) {
+    e.preventDefault();
+    const btn = els.unlockForm.querySelector('button');
+    btn.disabled = true; loginMessage('');
+    try {
+      const r = await api('login', { email: els.loginEmail.value, proof: els.loginProof.value });
+      if (r.pro) { els.unlockForm.reset(); setPro(true); flash('Welcome back. Pro is unlocked in this browser.'); }
+      else loginMessage(LOGIN_ERRORS[r.reason] || LOGIN_ERRORS['no-match']);
+    } catch (err) { loginMessage('We couldn’t reach Stripe to check your subscription. Try again in a minute.'); }
+    btn.disabled = false;
   }
 
   function flash(msg) {
@@ -876,28 +921,27 @@
     $('tool').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }));
 
-  els.unlockToggle.addEventListener('click', () => { els.unlockForm.classList.toggle('hidden'); els.unlockInput.focus(); });
-  // There are no accounts yet: "Log in" opens the Pro access-code box, which is how a paying customer signs in.
-  const navLogin = document.getElementById('navLogin');
+  els.unlockToggle.addEventListener('click', () => { els.unlockForm.classList.toggle('hidden'); els.loginEmail.focus(); });
+  const navLogin = $('navLogin');
   if (navLogin) navLogin.addEventListener('click', () => {
-    document.getElementById('tool').scrollIntoView({ behavior: 'smooth', block: 'start' });
-    els.unlockForm.classList.remove('hidden'); setTimeout(() => els.unlockInput.focus({ preventScroll: true }), 400);
+    if (usage().isPro && manageUrl) window.open(manageUrl, '_blank', 'noopener');
+    else openLogin();
   });
-  els.unlockForm.addEventListener('submit', (e) => { e.preventDefault(); tryUnlock(els.unlockInput.value); });
+  els.unlockForm.addEventListener('submit', login);
+  // Checkout opens in its own tab. When that tab unlocks Pro, unlock the one with the file in it too.
+  window.addEventListener('storage', (e) => {
+    if (e.key !== 'io_pro_seen') return;
+    proSeen = parseInt(e.newValue || '0', 10) || 0;
+    renderPlan();
+    if (proActive()) $('qboMsg').textContent = '';
+  });
 
-  // Stripe can send buyers back to ?unlock=CODE after checkout.
+  // A tab left open for days checks again when someone comes back to it.
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && proSeen && Date.now() - proSeen > 12 * 3600000) refreshPro();
+  });
+
   const params = new URLSearchParams(location.search);
-  if (params.get('unlock')) {
-    tryUnlock(params.get('unlock'), false, true).then(() => history.replaceState(null, '', location.pathname));
-  }
-
-  const copyBtn = $('welcomeCopy');
-  if (copyBtn) copyBtn.addEventListener('click', () => {
-    const code = $('welcomeCode').textContent;
-    (navigator.clipboard ? navigator.clipboard.writeText(code) : Promise.reject()).then(
-      () => { copyBtn.textContent = 'Copied'; setTimeout(() => { copyBtn.textContent = 'Copy code'; }, 2000); },
-      () => { const r = document.createRange(); r.selectNodeContents($('welcomeCode')); getSelection().removeAllRanges(); getSelection().addRange(r); });
-  });
 
   // Demo video in a dialog; it only downloads when someone opens it.
   const demo = $('demoDialog'), demoVideo = $('demoVideo');
@@ -924,4 +968,6 @@
   }());
   renderPreset();
   renderPlan();
+  if (params.get('session_id')) claimPurchase(params.get('session_id'));
+  else refreshPro();
 })();

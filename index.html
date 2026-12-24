@@ -153,11 +153,14 @@
             </div>
 
             <div class="tool-foot" id="unlockWrap">
-              Already Pro? <button type="button" class="link-btn" id="unlockToggle">Enter your access code</button>
-              <form class="unlock-form hidden" id="unlockForm">
-                <label for="unlockInput" class="sr-only">Pro access code</label>
-                <input id="unlockInput" autocomplete="off" placeholder="Access code from your receipt" />
-                <button class="btn btn-primary btn-sm" type="submit">Unlock</button>
+              Already Pro? <button type="button" class="link-btn" id="unlockToggle">Log in</button>
+              <form class="unlock-form login-form hidden" id="unlockForm">
+                <label for="loginEmail" class="sr-only">Email you paid with</label>
+                <input id="loginEmail" type="email" autocomplete="email" required placeholder="Email you paid with" />
+                <label for="loginProof" class="sr-only">Last 4 digits of the card you paid with, or your invoice number</label>
+                <input id="loginProof" autocomplete="off" required maxlength="40" placeholder="Last 4 digits of your card" />
+                <button class="btn btn-primary btn-sm" type="submit">Log in</button>
+                <p class="login-hint">Didn’t pay by card? Use the invoice number on your Stripe receipt instead.</p>
               </form>
               <div class="unlock-msg" id="unlockMsg" role="status"></div>
             </div>
@@ -355,6 +358,7 @@
           <p class="sub">For weekly importers</p>
           <ul>
             <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>Unlimited files every month</li>
+            <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>QuickBooks .QBO bank feed files</li>
             <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>Everything in Free</li>
             <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>Instant unlock after checkout</li>
             <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>Cancel anytime</li>
@@ -380,7 +384,7 @@
         <details><summary>Can it read PDF bank statements, Word documents or photos?</summary><p>Yes. Drop in a PDF bank statement or price list and Importoro finds the table, splits it into columns and adds the year to dates like “Nov 03”. Word and Google Docs files (.docx) work too. Photos and scanned PDFs are read with text recognition that runs in your browser, so the picture never leaves your computer; the first one takes a few seconds to set up.</p></details>
         <details><summary>How do I know the numbers are right?</summary><p>When your statement prints a running balance, Importoro checks every amount against it and tells you “Verified”, or highlights the rows that don’t add up. It also checks your money in and money out against totals printed on the statement. If a photo or scan misreads a digit and the balance proves what it should be, Importoro fixes it and marks the row in blue. You can click any cell in the preview to correct it before downloading.</p></details>
         <details><summary>Does it work with Excel files?</summary><p>Yes. Drop in an .xlsx file and Importoro reads the sheet with your data, including dates, and gives you back a clean CSV ready to import. It also reads semicolon and tab-separated files and older Excel CSVs that show characters like “Ã©”. For very old .xls files, save them as .xlsx or CSV first.</p></details>
-        <details><summary>How does Pro work, and how do I cancel?</summary><p>Pay through Stripe’s secure checkout and you’re brought straight back to Importoro with Pro unlocked. You’ll also see your access code, so you can unlock Pro on your other computers and browsers. You can cancel anytime through Stripe and you won’t be charged again.</p></details>
+        <details><summary>How does Pro work, and how do I cancel?</summary><p>Pay through Stripe’s secure checkout and you’re brought straight back to Importoro with Pro unlocked. To use Pro on another computer or browser, click Log in and enter the email you paid with and the last 4 digits of your card. You can cancel anytime through Stripe: you keep Pro until the end of the period you paid for, and you won’t be charged again.</p></details>
         <details><summary>Is Importoro made by Shopify or Intuit?</summary><p>No. Importoro is an independent tool. Shopify and QuickBooks are trademarks of their respective owners.</p></details>
     </div>
   </section>
@@ -427,7 +431,7 @@
       </nav>
       <div class="legal">
         <h2 class="foot-h">Privacy policy &amp; terms</h2>
-        <p><b>Local-only processing.</b> Importoro processes CSV files entirely in your browser’s memory. File contents are never uploaded to, stored on or logged by any server. Your free-file count and Pro status are kept in your browser’s local storage.</p>
+        <p><b>Local-only processing.</b> Importoro processes CSV files entirely in your browser’s memory. File contents are never uploaded to, stored on or logged by any server. Your free-file count is kept in your browser’s local storage. If you have Pro, a cookie remembers your subscription so we can check with Stripe that it’s active.</p>
         <p><b>Billing.</b> Pro is an optional subscription of $10 per month, processed by Stripe. We never see your card details. You can cancel anytime and keep Pro until the end of the period you paid for.</p>
         <p><b>No warranty.</b> Importoro is provided as is. Always review the preview and keep your original file. Shopify and QuickBooks are trademarks of their respective owners; Importoro is not affiliated with them.</p>
       </div>
@@ -438,8 +442,8 @@
     <form method="dialog">
       <div class="welcome-ic"><svg width="28" height="28" aria-hidden="true"><use href="#i-check"/></svg></div>
       <h2 id="welcomeTitle">Welcome to Importoro Pro</h2>
-      <p>You now have unlimited cleaned files in this browser. Save this access code to unlock Pro on your other computers and browsers:</p>
-      <div class="code-box"><code id="welcomeCode"></code><button type="button" class="btn btn-secondary btn-sm" id="welcomeCopy">Copy code</button></div>
+      <p>You now have unlimited cleaned files and the QuickBooks .QBO download. If you had a file open in another tab, it’s unlocked there too.</p>
+      <p>On another computer or browser, click Log in and enter the email you paid with and the last 4 digits of your card.</p>
       <button class="btn btn-primary btn-lg btn-block" value="ok" autofocus>Start cleaning</button>
     </form>
   </dialog>

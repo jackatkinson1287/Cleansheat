@@ -4,3 +4,5 @@ content
 scripts
 README.md
 wrangler.jsonc
+/worker
+.dev.vars

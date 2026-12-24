@@ -17,10 +17,31 @@ const FIX = path.join(__dirname, 'fixtures');
 const SHOTS = process.env.SHOTS_DIR;
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.wasm': 'application/wasm', '.webm': 'video/webm', '.mp4': 'video/mp4', '.jpg': 'image/jpeg', '.png': 'image/png' };
 
+// The real Worker answers /api/*, talking to a pretend Stripe (see stripe-mock.js).
+const { mockStripe, PRODUCT } = require('./stripe-mock.js');
+const stripe = mockStripe();
+async function answerApi(req, res) {
+  const { default: worker } = await import('../worker/index.mjs');
+  const chunks = [];
+  for await (const c of req) chunks.push(c);
+  const r = await worker.fetch(new Request('http://' + req.headers.host + req.url, { method: req.method, headers: req.headers, body: req.method === 'POST' ? Buffer.concat(chunks) : undefined }),
+    { STRIPE_KEY: 'rk_test', STRIPE_PRODUCT: PRODUCT, MANAGE_URL: 'https://billing.stripe.com/p/login/test', STRIPE_FETCH: stripe.fetch });
+  res.writeHead(r.status, { 'Content-Type': 'application/json', 'Set-Cookie': r.headers.getSetCookie() });
+  res.end(await r.text());
+}
+async function logIn(page, email = 'pat@example.com', proof = '4242') {
+  if (await page.isHidden('#unlockForm')) await page.click('#unlockToggle');
+  await page.fill('#loginEmail', email);
+  await page.fill('#loginProof', proof);
+  await page.click('#unlockForm button');
+}
+const proBadge = (page) => page.waitForFunction(() => document.getElementById('planBadge').textContent.includes('Pro'));
+
 function serve() {
   return new Promise((resolve) => {
     const server = http.createServer((req, res) => {
       const url = decodeURIComponent(req.url.split('?')[0]);
+      if (url.startsWith('/api/')) return void answerApi(req, res);
       const file = path.join(ROOT, url.endsWith('/') ? url + 'index.html' : url);
       if (!file.startsWith(ROOT) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); return res.end(); }
       res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream' });
@@ -113,14 +134,12 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
       if (SHOTS) await page.locator('#tool').screenshot({ path: path.join(SHOTS, 'tool-paywall.png') });
     });
 
-    await t.test('wrong access code is refused, right one unlocks Pro', async () => {
-      await page.click('#unlockToggle');
-      await page.fill('#unlockInput', 'nope');
-      await page.click('#unlockForm button');
-      await page.waitForFunction(() => document.getElementById('unlockMsg').textContent.includes('didn’t work'));
-      await page.fill('#unlockInput', 'cleansheet-pro-2026');
-      await page.click('#unlockForm button');
-      await page.waitForFunction(() => document.getElementById('planBadge').textContent.includes('Pro'));
+    await t.test('wrong login details are refused, the right ones unlock Pro', async () => {
+      await logIn(page, 'pat@example.com', '1111');
+      await page.waitForFunction(() => document.getElementById('unlockMsg').textContent.includes('don’t match'));
+      errors.length = 0; // Chrome logs the refused login as a console error
+      await logIn(page);
+      await proBadge(page);
       assert.ok(await page.isHidden('#paywall'));
       const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#downloadBtn')]);
       assert.match(fs.readFileSync(await dl.path(), 'utf8'), /^Date,Description,Credit,Debit\r\n03\/12\/2026,AMAZON MKTPL\*AB12CD,,45\.10\r\n/);
@@ -146,10 +165,8 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
       await q.waitForSelector('#qboBox.hidden', { state: 'attached' });
       await q.selectOption('#qbLayout', '3');
       await q.waitForSelector('#qboBox:not(.hidden)');
-      await q.click('#unlockToggle');
-      await q.fill('#unlockInput', 'CLEANSHEET-PRO-2026');
-      await q.click('#unlockForm button');
-      await q.waitForFunction(() => document.getElementById('planBadge').textContent.includes('Pro'));
+      await logIn(q);
+      await proBadge(q);
       await q.selectOption('#qboType', 'CREDITCARD');
       await q.fill('#qboAcct', '12a3');
       assert.equal(await q.inputValue('#qboAcct'), '123', 'digits only');
@@ -216,17 +233,53 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
       await ctx.close();
     });
 
-    await t.test('?unlock= link from Stripe unlocks Pro in a fresh browser', async () => {
+    await t.test('paying unlocks Pro by itself, in the checkout tab and the tab with the file', async () => {
       const ctx2 = await browser.newContext();
+      const work = await ctx2.newPage();
+      await work.goto(base);
       const p2 = await ctx2.newPage();
-      await p2.goto(base + '?unlock=CLEANSHEET-PRO-2026');
-      await p2.waitForFunction(() => document.getElementById('planBadge').textContent.includes('Pro'));
-      assert.equal(new URL(p2.url()).search, '', 'code is removed from the address bar');
-      assert.ok(await p2.isVisible('#welcome'), 'welcome dialog shows the access code');
-      assert.equal(await p2.textContent('#welcomeCode'), 'CLEANSHEET-PRO-2026');
+      await p2.goto(base + '?session_id=' + stripe.newCheckout());
+      await proBadge(p2);
+      assert.equal(new URL(p2.url()).search, '', 'the checkout id is removed from the address bar');
+      assert.ok(await p2.isVisible('#welcome'));
       await p2.click('#welcome button[value=ok]');
       assert.ok(await p2.isHidden('#welcome'));
+      await proBadge(work);
+      assert.equal(await p2.textContent('#navLogin'), 'Manage plan');
+
+      // Still Pro after the browser clears local storage, as Safari does after a week away.
+      await p2.evaluate(() => localStorage.clear());
+      await p2.reload();
+      await proBadge(p2);
       await ctx2.close();
+    });
+
+    await t.test('Pro ends when the subscription does, and survives Stripe being down', async () => {
+      const c = await browser.newContext();
+      const p = await c.newPage();
+      await p.goto(base + '?session_id=' + stripe.newCheckout('cus_leaver'));
+      await proBadge(p);
+      stripe.down = true;
+      await Promise.all([p.waitForResponse(/api\/pro/), p.reload()]);
+      await proBadge(p);
+      stripe.down = false;
+      stripe.setStatus('cus_leaver', 'canceled');
+      await p.reload();
+      await p.waitForFunction(() => document.getElementById('planBadge').textContent.startsWith('Free'));
+      await c.close();
+    });
+
+    await t.test('an old checkout link and the old access code do not unlock Pro', async () => {
+      const c = await browser.newContext();
+      const p = await c.newPage();
+      await p.goto(base + '?session_id=' + stripe.newCheckout('cus_old', { ageSeconds: 7200 }));
+      await p.waitForFunction(() => document.getElementById('unlockMsg').textContent.includes('already been used'));
+      assert.match(await p.textContent('#planBadge'), /^Free/);
+      await p.goto(base + '?unlock=CLEANSHEET-PRO-2026');
+      await p.evaluate(() => localStorage.setItem('cs_pro', 'true'));
+      await p.reload();
+      assert.match(await p.textContent('#planBadge'), /^Free/);
+      await c.close();
     });
 
     await t.test('Excel .xlsx files are read and cleaned', async () => {
@@ -259,8 +312,8 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
       const errs6 = [];
       p6.on('pageerror', (e) => errs6.push(e.message));
       await p6.goto(base);
-      await p6.evaluate(() => localStorage.setItem('cs_pro', 'true'));
-      await p6.reload();
+      await logIn(p6);
+      await proBadge(p6);
       const dl = async () => { const [d] = await Promise.all([p6.waitForEvent('download'), p6.click('#downloadBtn')]); return { name: d.suggestedFilename(), text: fs.readFileSync(await d.path(), 'utf8') }; };
 
       await p6.click('label[for=p-quickbooks]');
@@ -364,8 +417,8 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
       const errs7 = [];
       p7.on('pageerror', (e) => errs7.push(e.message));
       await p7.goto(base);
-      await p7.evaluate(() => localStorage.setItem('cs_pro', 'true'));
-      await p7.reload();
+      await logIn(p7);
+      await proBadge(p7);
       await p7.click('label[for=p-quickbooks]');
       let csv = 'Date,Description,Amount,Balance\n';
       let bal = 1000;
@@ -414,10 +467,8 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
       // A different file at the limit is behind the paywall.
       await a.setInputFiles('#fileInput', { name: 'c.csv', mimeType: 'text/csv', buffer: Buffer.from('Date,Description,Amount\n12/04/2026,B,-2.00\n') });
       await a.waitForSelector('#paywall:not(.hidden)');
-      // The access code works with stray spaces and any capitals.
-      await a.click('#unlockToggle');
-      await a.fill('#unlockInput', '  Cleansheet-Pro-2026 ');
-      await a.click('#unlockForm button');
+      // Logging in works with stray spaces and any capitals.
+      await logIn(a, ' Pat@Example.com ', ' 4242 ');
       await a.waitForSelector('#paywall.hidden', { state: 'attached' });
       await c1.close();
 
@@ -495,7 +546,7 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
       await first.locator('summary').click();
       assert.equal(await first.getAttribute('open'), null);
 
-      // Access code form toggles.
+      // Login form toggles.
       await p4.click('#unlockToggle');
       assert.ok(await p4.isVisible('#unlockForm'));
 
