@@ -646,7 +646,7 @@
     while (parsed.length && parsed[0].every((c) => cleanText(c, true) === '')) parsed.shift();
     // Some banks put a summary block above the real header row. Find the row that looks most like a header.
     const rowMeta = new WeakMap();
-    let qbOpening = null;
+    let qbOpening = null, qbClosing = null;
     const roleTable = opt.preset === 'quickbooks' ? QB_ROLES : opt.preset === 'shopify' ? SHOPIFY_ROLES : null;
     if (roleTable && parsed.length > 1) {
       const score = (r) => {
@@ -810,6 +810,10 @@
             const ob = parseAmount(bi !== -1 && cell(bi) ? cell(bi) : [am, cr, db].map(cell).find((t) => t) || '');
             if (!Number.isNaN(ob)) opening = ob;
           }
+          if (/^(closing|ending|final|new) balance\b/i.test(dsc || cell(di))) {
+            const cb = parseAmount(bi !== -1 && cell(bi) ? cell(bi) : [am, cr, db].map(cell).find((t) => t) || '');
+            if (!Number.isNaN(cb)) qbClosing = cb;
+          }
           skipped++; return null;
         }
         if (r.some((c) => String(c || '').trim() !== '')) seenTxn = true;
@@ -897,11 +901,11 @@
       }
     }
 
-    let balances = null, opening = null;
+    let balances = null, opening = null, amounts = null;
     if (opt.preset === 'quickbooks' && finalRows.length && rowMeta.has(finalRows[0])) {
       balances = finalRows.map((r) => rowMeta.get(r).bal);
       opening = qbOpening;
-      const amounts = finalRows.map((r) => rowMeta.get(r).amt);
+      amounts = finalRows.map((r) => rowMeta.get(r).amt);
       let check = checkBalances(amounts, balances, opening);
       if (check && check.bad.length && opt.repairAmounts) {
         const fixes = repairWithBalances(amounts, balances, opening, check);
@@ -975,7 +979,7 @@
     if (defused) stats.notes.push('Put an apostrophe in front of ' + plural(defused, 'cell', 'cells') + ' that started like a spreadsheet formula, so ' + (defused > 1 ? 'they open' : 'it opens') + ' as plain text and can’t run.');
     stats.outputRows = finalRows.length;
     const all = [headers].concat(finalRows);
-    return { headers, rows: finalRows, csv: serializeCSV(all, stats.lineEnding), stats, balances, opening };
+    return { headers, rows: finalRows, csv: serializeCSV(all, stats.lineEnding), stats, balances, opening, closing: qbClosing, amounts };
   }
 
   return {

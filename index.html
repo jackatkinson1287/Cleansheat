@@ -181,6 +181,22 @@
                 </form>
               </div>
               <div id="notices"></div>
+              <section class="year-box hidden" id="yearBox" aria-labelledby="yearTitle">
+                <div class="qbo-head"><strong id="yearTitle">Year check</strong><span class="pro-tag">Pro</span></div>
+                <p class="year-headline" id="yearHeadline" role="status"></p>
+                <div class="year-months" id="yearMonths"></div>
+                <div class="qbo-opts year-period">
+                  <label>From<select id="yearFrom"></select></label>
+                  <label>To<select id="yearTo"></select></label>
+                </div>
+                <ul class="year-problems" id="yearProblems"></ul>
+                <div id="yearPro">
+                  <label class="year-client">Client name for the report (optional)<input id="yearClient" maxlength="80" autocomplete="off" /></label>
+                  <button type="button" class="btn btn-secondary btn-block" id="yearReport">Print or save the report</button>
+                </div>
+                <p class="qbo-msg" id="yearMsg"></p>
+                <p class="qbo-sub year-tip">Works on one account at a time. Your statements stay on this computer.</p>
+              </section>
               <div class="mapping" id="mapping"></div>
               <div class="preview" id="preview"></div>
               <p class="preview-caption" id="previewCaption"></p>
@@ -359,6 +375,7 @@
           <ul>
             <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>Unlimited files every month</li>
             <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>QuickBooks .QBO bank feed files</li>
+            <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>Year check: finds missing months and balances that don’t match, with a client report</li>
             <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>Everything in Free</li>
             <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>Instant unlock after checkout</li>
             <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>Cancel anytime</li>
@@ -378,6 +395,7 @@
         <details><summary>Which Shopify columns does it produce?</summary><p>It renames supplier headers to Shopify’s current product CSV names, such as Title, URL handle, Description, Vendor, Type, Tags, SKU, Barcodes, Price, Compare-at price, Cost per item, Inventory quantity and Product image URL. If your file is already a Shopify export, its headers are kept and only the values are cleaned. Columns it doesn’t recognise are kept as they are.</p></details>
         <details><summary>Which QuickBooks format does it create?</summary><p>QuickBooks Online’s bank upload accepts either 3 columns (Date, Description, Amount, with money out as negative numbers) or 4 columns (Date, Description, Credit, Debit). Importoro can produce either, with every date in the one format you choose. For Xero, pick “Xero: Date, Payee, Amount” under Import into.</p></details>
         <details><summary>Can I combine several statements into one file?</summary><p>Yes. Choose or drop several files at once (up to 24), even a mix of CSV, Excel, PDF and photos. Importoro cleans each one, lines up the columns, puts bank statements in date order and removes transactions that appear in two overlapping statements. Two identical purchases on the same day are kept, because the running balance shows they’re real.</p></details>
+        <details><summary>Can it tell me if a client’s statement is missing?</summary><p>Yes. Drop in all the statements for one account at once (up to 24 files). The year check shows which months have no transactions, and compares each statement’s closing balance with the next one’s opening balance, so a gap shows up even when a month looks covered. Everyone sees the months and how many things need checking. Pro lists each problem and gives you a one-page report to keep or send to your client.</p></details>
         <details><summary>Will sizes and colours import as variants in Shopify?</summary><p>Yes. Columns like Size, Colour or Material become Shopify options, and rows with the same product name share a URL handle, so a T-shirt in three sizes imports as one product with three variants instead of three separate products. If two rows have the same product and the same options, Importoro tells you before Shopify rejects them.</p></details>
         <details><summary>Can it sort my transactions into categories?</summary><p>Yes. For bank and card statements, Importoro shows your spending by category under the preview, for example Starbucks and Tim Hortons under Meals, Uber under Travel and Shopify payouts under Sales income. For Xero, choose “Xero, precoded” under Import into: each line gets an account code from its category, and with the tax rate you type in, most lines arrive in Xero already coded. You can change any code to match your chart of accounts. Leave out lines that pay an invoice or bill already in Xero, or Xero will record them twice. For QuickBooks, which doesn’t take categories in its bank upload, tick “Add a Category column” to keep them in your download for review. Categories are suggested from the description, on your device, so check them before you rely on them.</p></details>
         <details><summary>What if something can’t be fixed automatically?</summary><p>Importoro leaves the value as it was and tells you how many rows need a look, for example a price that says “call us” or a date it can’t read. Nothing is silently dropped except exact duplicates and empty rows, and you can turn those off.</p></details>
@@ -480,6 +498,7 @@
   <script src="/assets/categories.js"></script>
   <script src="/assets/messages.js"></script>
   <script src="/assets/qbo.js"></script>
+  <script src="/assets/yearcheck.js"></script>
   <script src="/assets/zip.js"></script>
   <script src="/assets/gold.js"></script>
   <script src="/assets/beforeafter.js"></script>

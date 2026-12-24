@@ -91,7 +91,7 @@
     document.querySelectorAll('.go-pro').forEach((b) => b.classList.toggle('hidden', u.isPro && !(b.id === 'navLogin' && (manageUrl || accountsOn || account.email()))));
     if ($('navLogin')) $('navLogin').textContent = account.email() ? 'Account' : u.isPro && accountsOn ? 'Create account' : u.isPro && manageUrl ? 'Manage plan' : 'Log in';
     els.unlockWrap.classList.toggle('hidden', u.isPro);
-    if (lastResult) renderPaywall();
+    if (lastResult) { renderPaywall(); renderYear(); }
   }
 
   // Straight after checkout, Stripe sends the buyer back with ?session_id=…
@@ -231,7 +231,7 @@
     let note = 'Combined ' + names.length + ' files into one: ' + names.join(', ') + (opt.preset === 'quickbooks' ? ', in date order' : '') + '.';
     if (failed.length) note += ' Skipped ' + failed.length + ' file' + (failed.length > 1 ? 's' : '') + ' we couldn’t read (' + failed.join(', ') + '). Add ' + (failed.length > 1 ? 'them' : 'it') + ' on its own to see why.';
     const ocr = parts.some((p) => p.source && p.source.ocr);
-    setFile('combined-' + names.length + '-files.csv', text, parts.reduce((n, p) => n + (p.size || 0), 0), note, { ocr, parts: cleaned.map((x) => ({ name: x.p.name, text: x.p.text })) });
+    setFile('combined-' + names.length + '-files.csv', text, parts.reduce((n, p) => n + (p.size || 0), 0), note, { ocr, failed, parts: cleaned.map((x) => ({ name: x.p.name, text: x.p.text, ocr: !!(x.p.source && x.p.source.ocr) })) });
   }
 
   function loadFile(file) {
@@ -348,7 +348,7 @@
   let collector = null;
   function setFile(name, text, size, note, source) {
     if (collector) { collector({ name, text, size, note, source }); return; }
-    current = { name, text, note, figures: source && source.figures, ocr: !!(source && source.ocr), unsure: (source && source.unsure) || [], parts: (source && source.parts) || null };
+    current = { name, text, note, figures: source && source.figures, ocr: !!(source && source.ocr), unsure: (source && source.unsure) || [], parts: (source && source.parts) || null, failed: (source && source.failed) || [] };
     applySetup();
     els.chip.textContent = name + (size ? ' · ' + (size < 1024 ? size + ' B' : Math.ceil(size / 1024).toLocaleString() + ' KB') : '');
     els.chip.classList.remove('hidden');
@@ -371,6 +371,7 @@
     els.download.classList.add('hidden');
     $('qboBox').classList.add('hidden');
     $('setupBar').classList.add('hidden');
+    $('yearBox').classList.add('hidden');
     $('zipBtn').classList.add('hidden');
     els.paywall.classList.add('hidden');
     els.notices.innerHTML = '';
@@ -497,6 +498,7 @@
     renderCheck();
     renderTable();
     renderCategories();
+    startYear();
     renderPaywall();
   }
 
@@ -811,6 +813,69 @@
     flash('Downloaded ' + name);
   }
   qbo.btn.addEventListener('click', downloadQbo);
+
+  // ---- Year check ---------------------------------------------------------
+  // Several statements at once: is any month missing, and does each one start where the last one ended?
+  const Y = window.ImportoroYearCheck;
+  const year = { parts: null, order: 'MDY', from: null, to: null, report: null };
+  function startYear() {
+    year.parts = null; year.report = null;
+    if (preset() === 'quickbooks' && current.parts && current.parts.length > 1) {
+      year.order = $('dateFormat').value;
+      const parts = current.parts.map((p) => {
+        try { return { name: p.name, result: C.cleanCsv(p.text, { preset: 'quickbooks', qbLayout: '3', dateFormat: year.order, dedupe: false, repairAmounts: p.ocr }) }; } catch (e) { return null; }
+      }).filter(Boolean);
+      const found = Y.check(parts, year.order);
+      if (found.from !== null) {
+        year.parts = parts; year.from = found.from; year.to = found.to;
+        // Statements at either end can be missing too, so the period can be stretched by a year each way.
+        const fill = (id, a, b, value) => $(id).replaceChildren(...Array.from({ length: b - a + 1 }, (_, i) => new Option(Y.monthName(a + i), a + i, false, a + i === value)));
+        fill('yearFrom', found.from - 12, found.to, found.from);
+        fill('yearTo', found.from, found.to + 12, found.to);
+      }
+    }
+    renderYear();
+  }
+  function renderYear() {
+    $('yearBox').classList.toggle('hidden', !year.parts);
+    if (!year.parts) return;
+    const r = year.report = Y.check(year.parts, year.order, { from: year.from, to: year.to });
+    current.failed.forEach((name) => r.problems.push({ kind: 'unread', name }));
+    const pro = usage().isPro, n = r.problems.length;
+    $('yearHeadline').textContent = Y.headline(r);
+    $('yearHeadline').classList.toggle('good', !n);
+    $('yearMonths').replaceChildren(...r.months.map((m) => {
+      const d = document.createElement('div'), b = document.createElement('b');
+      d.className = m.status; b.textContent = Y.monthName(m.month, true);
+      d.append(b, Y.STATUS[m.status]);
+      return d;
+    }));
+    $('yearProblems').replaceChildren(...(pro ? r.problems : []).map((p) => {
+      const e = Y.explain(p), li = document.createElement('li'), b = document.createElement('b');
+      b.textContent = e.title; li.append(b, e.text);
+      return li;
+    }));
+    $('yearPro').classList.toggle('hidden', !pro);
+    $('yearMsg').replaceChildren();
+    if (!pro) {
+      const a = document.createElement('a');
+      a.href = CHECKOUT_URL; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Get Pro for $10/month';
+      $('yearMsg').append(a, n ? ' to see exactly what to check, and a one-page report for your client.' : ' for a one-page report to keep or send to your client.');
+    }
+  }
+  $('yearFrom').addEventListener('change', (e) => { year.from = +e.target.value; if (year.to < year.from) { year.to = year.from; $('yearTo').value = year.to; } renderYear(); });
+  $('yearTo').addEventListener('change', (e) => { year.to = +e.target.value; if (year.from > year.to) { year.from = year.to; $('yearFrom').value = year.from; } renderYear(); });
+  // The browser's print window also saves PDFs, so the report needs no upload and no extra software.
+  $('yearReport').addEventListener('click', () => {
+    if (!year.report || !usage().isPro) return;
+    const old = $('yearFrame'); if (old) old.remove();
+    const f = document.createElement('iframe');
+    f.id = 'yearFrame'; f.title = 'Statement check report';
+    f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+    f.onload = () => { f.contentWindow.focus(); f.contentWindow.print(); };
+    f.srcdoc = Y.report(year.report, $('yearClient').value.trim(), new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }));
+    document.body.appendChild(f);
+  });
 
   // ---- One cleaned file per statement, in a zip ---------------------------
   // Alongside the combined file: each statement cleaned on its own, with the same choices.
