@@ -49,6 +49,33 @@ usbank:[`<h2>U.S. Bank</h2><p>Statement Period: Jan 2, 2026 through Jan 31, 2026
 hsbcUK:[`<h2>HSBC</h2><p>1 January to 31 January 2026</p>`+
  sec('Your Bank Account details',[['Date','Payment type and details','Paid out','Paid in','Balance'],['31 Dec 25','BALANCE BROUGHT FORWARD','','','1,000.00'],['05 Jan 26','CR ACME LTD','','500.00',''],['','VIS TESCO','45.00','','1,455.00'],['08 Jan 26','DD EDF ENERGY','15.00','','1,440.00'],['31 Jan 26','BALANCE CARRIED FORWARD','','','1,440.00']],'80px 1fr 80px 80px 90px'),
  [['01/05/2026',500],['01/05/2026',-45],['01/08/2026',-15]],'DMY'],
+// Layouts from sample statements that banks and the Federal Reserve publish, with made-up transactions.
+creditUnion:[`<h2>Member Statement</h2><p>Statement For: 01/01/2025 - 01/31/2025</p><p>ID 0020 EXTREME CHECKING Beginning Balance $1,000.00</p>`+
+ sec('EXTREME CHECKING',[['Date','Transaction Description','Withdrawal','Deposit','Balance'],['01/03','Withdrawal Home Banking Transfer To Share 0000','200.00-','','800.00'],['01/21','Draft 4501 Processed Check - STATE FARM','306.50-','','493.50'],['01/31','Deposit ACH Dfas-Cleveland TYPE: RET','','100.00','593.50']],'60px 1fr 80px 80px 80px')+`<p>Ending Balance $593.50</p>`+
+ sec('Summary by Check Number',[['Number','Cleared','Amount'],['4501','01/21/25','$306.50']]),
+ [['01/03/2025',-200],['01/21/2025',-306.5],['01/31/2025',100]]],
+fedCard:[`<h2>XXX Bank Credit Card Account Statement</h2><p>February 21, 2012 to March 22, 2012</p><p>Previous Balance $535.07</p><p>Total Minimum Payment Due $53.00</p><p>Credit Limit $2,000.00</p>`+
+ sec('Payments and Other Credits',[['Reference Number','Trans Date','Post Date','Description of Transaction or Credit','Amount'],['854338203FS8OO0Z5','2/25','2/25','Pymt Thank You','$450.00–']],'130px 70px 70px 1fr 80px')+
+ sec('Purchases',[['Reference Number','Trans Date','Post Date','Description of Transaction or Credit','Amount'],['5884186PS0388W6YM','2/22','2/23','Store #1','$133.74'],['0544400060ZLV72VL','2/24','2/25','Store #2','$247.36']],'130px 70px 70px 1fr 80px')+
+ sec('Fees',[['Reference Number','Trans Date','Post Date','Description of Transaction or Credit','Amount'],['9525156489SFD4545Q','2/23','2/23','Late Fee','$35.00'],['','','','TOTAL FEES FOR THIS PERIOD','$35.00']],'130px 70px 70px 1fr 80px')+
+ sec('Interest Charged',[['','Interest Charge on Purchases','$6.31'],['','TOTAL INTEREST FOR THIS PERIOD','$6.31']]),
+ [['02/25/2012',450],['02/23/2012',-133.74],['02/25/2012',-247.36],['02/23/2012',-35],['02/23/2012',-6.31]]],
+sideBySide:[`<h2>Carson Bank</h2><p>Statement Date: 01/31/2026</p>`+
+ sec('DEPOSITS AND CREDITS',[['Date','Description','Amount'],['01/05','DEPOSIT','500.00'],['01/09','PAYROLL ACME','200.00']])+
+ sec('WITHDRAWALS AND DEBITS',[['Date','Description','Amount'],['01/06','POS SHELL OIL','45.00-'],['01/08','POS STAPLES','15.00-']])+
+ `<h3>DAILY BALANCE SUMMARY</h3><div class=g style="grid-template-columns:60px 90px 60px 90px"><span>Date</span><span class=r>Balance</span><span>Date</span><span class=r>Balance</span><span>01/05</span><span class=r>1,500.00</span><span>01/06</span><span class=r>1,455.00</span><span>01/08</span><span class=r>1,440.00</span><span>01/09</span><span class=r>1,640.00</span></div>`,
+ [['01/05/2026',500],['01/09/2026',200],['01/06/2026',-45],['01/08/2026',-15]]],
+hsbcSG:[`<h2>HSBC</h2><p>Statement From 14 AUG 2026 to 13 SEP 2026</p><p>Minimum Payment Due 50.00</p><p>Payment Due Date 05 OCT 2026</p><p>Credit Limit 10,000</p>`+
+ sec('Your card transactions',[['Post date','Tran date','Description','Amount(SGD)'],['','','Previous Statement Balance','850.00'],['03 Sep','02 Sep','COFFEE HOUSE CENTRAL SINGAPORE SG','12.50'],['05 Sep','05 Sep','PAYMENT - THANK YOU','850.00CR'],['06 Sep','04 Sep','ONLINE BOOKSTORE LONDON GB','88.30'],['','','Total Due','100.80']],'80px 80px 1fr 90px'),
+ [['09/03/2026',-12.5],['09/05/2026',850],['09/06/2026',-88.3]]],
+summaryAbove:[`<h2>Card Services</h2><div class=g style="grid-template-columns:110px 120px 130px 170px 1fr"><span>STATEMENT DATE</span><span>PAYMENT DUE DATE</span><span>TOTAL CREDIT LIMIT</span><span>AVAILABLE CREDIT LIMIT</span><span>MINIMUM PAYMENT DUE</span><span>01-07-2026</span><span>24-07-2026</span><span>$5,000</span><span>$4,300.00</span><span>$50.00</span></div>`+
+ sec('',[['TRANSACTION DATE','DESCRIPTION','','','AMOUNT'],['13/06','CORNER CAFE','SINGAPORE','SG','4.20'],['15/06','CITY TRAIN','SINGAPORE','SG','1.38'],['16/06','BOOK SHOP','LONDON','GB','20.00'],['20/06','PAYMENT BY INTERNET','','','(100.00)']],'120px 190px 90px 60px 1fr')+
+ sec('',[['HB1234 - PAGE 1 OF 2','']],'1fr 60px'),
+ [['06/13/2026',-4.2],['06/15/2026',-1.38],['06/16/2026',-20],['06/20/2026',100]]],
+tracer:[`<h2>Old National Bank</h2><p>Statement Date January 31, 2026</p>`+
+ sec('DEPOSITS AND OTHER CREDITS',[['DATE','DESCRIPTION','TRACER','AMOUNT'],['01-05','ACH DEPOSIT','7001234','500.00'],['','ACME INC PAYROLL','',''],['01-09','DEPOSIT','7005678','200.00']],'60px 1fr 100px 90px')+
+ sec('OTHER WITHDRAWALS',[['DATE','DESCRIPTION','TRACER','AMOUNT'],['01-06','DEBIT CARD PURCHASE','7001111','45.00'],['','SHELL OIL EVANSVILLE IN','',''],['01-08','DEBIT CARD PURCHASE','7002222','15.00'],['','STAPLES 1234','','']],'60px 1fr 100px 90px'),
+ [['01/05/2026',500],['01/09/2026',200],['01/06/2026',-45],['01/08/2026',-15]]],
 };
 
 test('printed statements: dates, amounts and money in or out are right', { skip: !chromium && 'Playwright not installed', timeout: 120000 }, async (t) => {
