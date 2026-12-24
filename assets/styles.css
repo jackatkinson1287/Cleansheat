@@ -208,6 +208,23 @@ select option { background: #0f1424; }
 .welcome h2 { font-size: 24px; margin-bottom: 10px; }
 .welcome p { color: var(--ink-2); font-size: 15px; margin-bottom: 18px; }
 
+/* Year check */
+.year-box { margin: 12px 0; padding: 14px 16px 16px; border: 1px solid var(--line-2); border-radius: 14px; background: rgba(255,255,255,.02); }
+.year-headline { font-size: 15px; font-weight: 600; margin: 8px 0 12px; color: var(--warn); }
+.year-headline.good { color: var(--ok); }
+.year-months { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; margin-bottom: 12px; }
+.year-months div { padding: 7px 9px; border: 1px solid var(--line); border-radius: 9px; font-size: 12px; line-height: 1.35; color: var(--muted); }
+.year-months b { display: block; font-size: 13px; color: var(--ink); }
+.year-months .ok { border-color: rgba(52,211,153,.25); background: var(--ok-soft); color: var(--ok); }
+.year-months .missing { border-color: var(--bad); background: var(--bad-soft); color: #fda4af; }
+.year-months .check { border-color: var(--warn); background: rgba(251,191,36,.1); color: #fcd34d; }
+.year-problems { margin: 0 0 14px; padding: 0; list-style: none; font-size: 13.5px; color: var(--ink-2); }
+.year-problems li { padding: 10px 0; border-top: 1px solid var(--line); }
+.year-problems b { display: block; color: var(--ink); overflow-wrap: anywhere; }
+.year-client { display: grid; gap: 5px; margin-bottom: 10px; font-size: 12.5px; font-weight: 600; color: var(--ink-2); }
+.year-client input { width: 100%; padding: 10px 11px; border: 1px solid var(--line-2); border-radius: 10px; background: rgba(0,0,0,.35); font: 14px var(--font); color: var(--ink); }
+.year-tip { margin: 10px 0 0; }
+
 /* Unlock */
 .unlock-form { display: flex; gap: 8px; margin-top: 10px; }
 .unlock-form input { flex: 1; }

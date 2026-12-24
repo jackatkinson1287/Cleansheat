@@ -269,6 +269,55 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
       await c.close();
     });
 
+    await t.test('year check: free sees the months, Pro sees the problems and prints the report', async () => {
+      const c = await browser.newContext({ viewport: { width: 1360, height: 900 } }), p = await c.newPage();
+      const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+      await p.addInitScript(() => { window.print = () => { window.top.printed = document.documentElement.outerHTML; }; });
+      let bal = 5000;
+      const files = Array.from({ length: 12 }, (_, m) => {
+        const mm = String(m + 1).padStart(2, '0');
+        const rows = [['03', 'Client payment', 900 + m], ['11', 'Rent', -700], ['27', 'Hosting', -20.5]].map(([d, t, a]) => { bal += a; return [mm + '/' + d + '/2026', t, a.toFixed(2), bal.toFixed(2)].join(','); });
+        return { name: 'chequing-' + mm + '.csv', mimeType: 'text/csv', buffer: Buffer.from('Date,Description,Amount,Balance\n' + rows.join('\n')) };
+      });
+      await p.goto(base);
+      await p.click('label[for=p-quickbooks]');
+      await p.setInputFiles('#fileInput', files.filter((_, i) => i !== 6));
+      await p.waitForSelector('#yearBox:not(.hidden)');
+      assert.equal(await p.textContent('#yearHeadline'), '2 things to check');
+      assert.deepEqual(await p.$$eval('#yearMonths .missing b', (b) => b.map((x) => x.textContent)), ['Jul 2026']);
+      assert.equal(await p.locator('#yearProblems li').count(), 0);
+      assert.ok(await p.isHidden('#yearReport'));
+      assert.match(await p.getAttribute('#yearMsg a', 'href'), /^https:\/\/buy\.stripe\.com\//);
+      if (SHOTS) await p.locator('#yearBox').screenshot({ path: path.join(SHOTS, 'year-free.png') });
+
+      await logIn(p);
+      await proBadge(p);
+      assert.match(await p.textContent('#yearProblems'), /July 2026: no transactions found.*Balances don’t meet between Jun 27, 2026 and Aug 3, 2026.*185\.50/);
+      if (SHOTS) await p.locator('#yearBox').screenshot({ path: path.join(SHOTS, 'year-pro.png') });
+      await p.fill('#yearClient', 'Maple & Co');
+      await p.click('#yearReport');
+      await p.waitForFunction(() => window.printed);
+      const html = await p.evaluate(() => window.printed);
+      assert.match(html, /Statement check: Maple &amp; Co/);
+      if (SHOTS) { const q = await c.newPage(); await q.setContent(html); await q.pdf({ path: path.join(SHOTS, 'year-report.pdf'), format: 'Letter' }); await q.close(); }
+
+      // Stretching the period shows a month missing at the end; changing the dates to day-first keeps the answer.
+      await p.selectOption('#yearTo', { label: 'January 2027' });
+      assert.equal(await p.textContent('#yearHeadline'), '3 things to check');
+      await p.selectOption('#dateFormat', 'DMY');
+      assert.equal(await p.textContent('#yearHeadline'), '2 things to check');
+      await p.setInputFiles('#fileInput', files);
+      await p.waitForFunction(() => document.getElementById('yearHeadline').textContent === 'Every month is here and every balance matches');
+      await p.click('label[for=p-shopify]');
+      await p.waitForSelector('#yearBox', { state: 'hidden' });
+      await p.click('label[for=p-quickbooks]');
+      await p.setInputFiles('#fileInput', files[0]);
+      await p.waitForFunction(() => document.getElementById('fileChip').textContent.includes('chequing-01'));
+      assert.ok(await p.isHidden('#yearBox'), 'needs more than one statement');
+      assert.deepEqual(errs, []);
+      await c.close();
+    });
+
     await t.test('an old checkout link and the old access code do not unlock Pro', async () => {
       const c = await browser.newContext();
       const p = await c.newPage();
