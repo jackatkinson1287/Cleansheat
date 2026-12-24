@@ -90,6 +90,11 @@
       const score = [lines, mode];
       if (score[0] > bestScore[0] || (score[0] === bestScore[0] && score[1] > bestScore[1])) { best = d; bestScore = score; }
     }
+    // European amounts ("150,00") can outvote the semicolons when rows differ in length. The header decides.
+    if (perLine.length && !perLine[0][best]) {
+      const fits = candidates.find((d) => perLine[0][d] >= 3 && perLine.every((l) => l[d] >= perLine[0][d]));
+      if (fits) return fits;
+    }
     return bestScore[0] > 0 ? best : ',';
   }
 
@@ -317,10 +322,10 @@
       'created utc', 'created', 'created date', 'date completed', 'completed date', 'date time', 'datetime', 'transaction date time', 'txn posted date', 'tran date',
       'datum', 'transactiedatum', 'boekdatum', 'buchungstag', 'buchungsdatum', 'valuta', 'valutadatum', 'wertstellung',
       'date operation', 'date de l operation', 'fecha', 'fecha operacion', 'data', 'data operazione']],
-    ['Description', ['description', 'full description', 'transaction description', 'original description', 'narration', 'transaction remarks', 'remarks', 'payee', 'merchant', 'name', 'details', 'transaction details', 'narrative', 'memo', 'reference', 'particulars',
-      'description 1', 'payee name', 'counterparty', 'counterparty name', 'merchant name', 'vendor', 'vendor name', 'supplier', 'supplier name', 'store', 'shop', 'customer', 'customer name', 'company', 'item', 'note', 'purpose', 'category',
-      'omschrijving', 'naam omschrijving', 'mededelingen', 'verwendungszweck', 'buchungstext', 'beschreibung', 'empfanger', 'auftraggeber empfanger',
-      'libelle', 'libelle operation', 'concepto', 'descripcion', 'causale', 'descrizione']],
+    ['Description', ['description', 'full description', 'transaction description', 'original description', 'narration', 'transaction remarks', 'remarks', 'payee', 'merchant', 'name', 'details', 'transaction details', 'narrative', 'memo', 'particulars',
+      'omschrijving', 'naam omschrijving', 'mededelingen', 'verwendungszweck', 'umsatztext', 'buchungstext', 'beschreibung', 'empfanger', 'auftraggeber empfanger',
+      'libelle', 'libelle operation', 'concepto', 'descripcion', 'causale', 'descrizione',
+      'reference', 'description 1', 'payee name', 'partner name', 'counterparty', 'counterparty name', 'merchant name', 'vendor', 'vendor name', 'supplier', 'supplier name', 'store', 'shop', 'customer', 'customer name', 'company', 'item', 'title', 'note', 'notes', 'name of sender receiver', 'purpose', 'category', 'text']],
     ['Amount', ['amount', 'transaction amount', 'amt', 'net amount', 'net total', 'total collected', 'amount total', 'total', 'value', 'net sales', 'amount usd', 'amount cad', 'amount eur', 'amount gbp',
       'cad', 'usd', 'eur', 'gbp', 'aud',
       'bedrag', 'bedrag eur', 'betrag', 'betrag eur', 'umsatz', 'montant', 'montant eur', 'importe', 'importo']],
@@ -356,7 +361,8 @@
       if (indexOf[role] !== undefined) continue;
       if ((role === 'Debit' || role === 'Credit') && indexOf.Amount !== undefined) continue;
       if (role === 'Amount' && (indexOf.Debit !== undefined || indexOf.Credit !== undefined)) continue;
-      const idx = keys.findIndex((k, i) => roleOf[i] === null && re.test(k) && !/\bbalance\b/.test(k));
+      const idx = keys.findIndex((k, i) => roleOf[i] === null && re.test(k) && !/\bbalance\b/.test(k) &&
+        !(role !== 'Date' && /\b(id|number|no|date|time|type|status)$/.test(k))); // "Transaction ID" describes nothing
       if (idx !== -1) { roleOf[idx] = role; indexOf[role] = idx; }
     }
     return res;
@@ -367,7 +373,8 @@
   // "Total Wine & More", "Balance Gym" and "New Balance #0123" are shops.
   const LINE_WORDS = 'for|on|as|of|at|the|this|period|statement|month|year|to|from|date|account|brought|carried|forward|and|other|purchases|payments|credits|debits|deposits|withdrawals|fees|interest|charges|charged|additions|subtractions|checks|transactions|cash|advances|jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?';
   const ONLY_BALANCE = new RegExp('^(?:(?:opening|closing|starting|ending|beginning|previous|new|final) )?(?:balance|(?:sub)?totals?)\\b(?:[\\s\\d/.,:$()-]|\\b(?:' + LINE_WORDS + ')\\b)*$', 'i');
-  const isBalanceLine = (text) => ONLY_BALANCE.test(text) && !/^new balance\s+\d{2,}$/i.test(text);
+  const LAST_BALANCE = /^(your )?(previous|last)( (statement|month)('s|’s)?)? balance$/i;
+  const isBalanceLine = (text) => LAST_BALANCE.test(text) || ONLY_BALANCE.test(text) && !/^new balance\s+\d{2,}$/i.test(text);
 
   // Files with one unsigned amount and a column saying Debit or Credit: which column says it.
   const MONEY_OUT = /^(debits?|dr|db|d|dbit|withdrawals?|money out|paid out|out|af|debet|soll|s)\.?$/i;
@@ -380,8 +387,10 @@
     });
   }
 
+  const FEE = /^fees?( taxes)?$/; // Etsy: "Fees & Taxes"
+
   // Rows with these statuses never moved any money.
-  const NEVER_HAPPENED = /^(failed|reverted|declined|denied|cancell?ed|void(ed)?|expired|rejected)$/i;
+  const NEVER_HAPPENED = /^(failed|reverted|declined|denied|error|cancell?ed|void(ed)?|expired|rejected)$/i;
   const NOT_SETTLED = /^(pending|processing|in progress|authori[sz]ed)$/i;
 
   // Card companies (Amex, Discover, most printed card statements) list purchases as positive numbers
@@ -397,13 +406,19 @@
     if (printedCard) return mostlyUp;
     if (pays.length) return mostlyUp && pays.every((x) => x.amount < 0);
     const has = (...ks) => ks.every((k) => keys.includes(k));
+    // Apple Card says what each line is: purchases go up, payments go down.
+    const buys = real.filter((x) => /^purchase$/i.test(x.type || ''));
+    if (buys.length && buys.every((x) => x.amount > 0) && (real.some((x) => x.amount < 0) || has('clearing date'))) return true;
     return mostlyUp && (has('card member') || (has('trans date', 'post date', 'category', 'amount') && !has('type')));
   }
 
   // A header-less bank export: find the date column, money columns and the description from the values.
   function inferBankHeader(rows) {
-    const first = rows[0].map(headerKey);
-    if (QB_ROLES.some(([, syns]) => syns.some((x) => first.includes(x)))) return null;
+    const first = rows[0].map(headerKey), isDate = (c) => !!parseDate(cleanText(c, true), 'MDY');
+    // Words with no date or number among them are a header, even one worded in a way we don't know.
+    if (rows[0].filter((c) => /[A-Za-z]/.test(c)).length >= 3 && !rows[0].some((c) => /\d/.test(c))) return null;
+    // A data row can hold a header word too: the currency "EUR".
+    if (!rows[0].some(isDate) && QB_ROLES.some(([, syns]) => syns.some((x) => first.includes(x)))) return null;
     const sample = rows.slice(0, 30).filter((r) => r.some((c) => String(c).trim() !== ''));
     const width = Math.max(...sample.map((r) => r.length));
     if (width < 2 || sample.length < 1) return null;
@@ -756,6 +771,15 @@
         }
         return false;
       });
+      // Etsy and others write "--" where there is nothing.
+      body.forEach((r) => r.forEach((c, i) => { if (/^\s*[-\u2013\u2014]+\s*$/.test(c)) r[i] = ''; }));
+      // PayPal repeats a cart's items and holds as "Memo" lines. The money is on the main line.
+      const im = keys.indexOf('balance impact');
+      if (im !== -1) {
+        const before = body.length;
+        body = body.filter((r) => !/^memo$/i.test(cleanText(r[im] == null ? '' : r[im], true)));
+        if (body.length < before) stats.notes.push('Left out ' + plural(before - body.length, 'PayPal memo line', 'PayPal memo lines') + ', like the items in a cart, because ' + (before - body.length > 1 ? 'they don’t' : 'it doesn’t') + ' move any money.');
+      }
       const si = keys.findIndex((k) => /^(transaction )?(status|state)$/.test(k));
       if (si !== -1) {
         const status = (r) => cleanText(r[si] == null ? '' : r[si], true), before = body.length;
@@ -779,7 +803,19 @@
       const fits = textCols.map((i) => r.slice(0, i).concat(r.slice(i, i + extra + 1).map((c) => String(c).trim()).join(', '), r.slice(i + extra + 1))).filter(readable);
       return fits.length === 1 ? fits[0] : null;
     };
-    let raggedRows = 0, rejoined = 0, rejoinedText = 0;
+    // "29,50" typed with a decimal comma splits into 29 and 50. The other rows show the column holds cents.
+    const width = rawHeaders.length, centsCols = moneyCols.filter((i) => {
+      const whole = body.filter((r) => r.length <= width && /\d/.test(r[i] || ''));
+      return whole.length && whole.filter((r) => /\.\d{2}\s*$/.test(r[i])).length > whole.length / 2;
+    });
+    const rejoinCents = (r) => {
+      if (r.length !== width + 1) return false;
+      const hit = centsCols.filter((i) => /^\s*[-(]?[$£€]?\s*\d+$/.test(r[i] || '') && /^\d{2}\s*$/.test(r[i + 1] || ''));
+      if (hit.length !== 1) return false;
+      r.splice(hit[0], 2, r[hit[0]].trim() + '.' + r[hit[0] + 1].trim());
+      return true;
+    };
+    let raggedRows = 0, rejoined = 0, rejoinedText = 0, rejoinedCents = 0;
     for (const r of body) {
       // An unquoted amount like $1,234.50 splits into "$1" and "234.50": put it back together.
       while (r.length > rawHeaders.length && r.slice(rawHeaders.length).some((c) => cleanText(c, true) !== '')) {
@@ -789,11 +825,13 @@
         rejoined++;
       }
       if (r.length > rawHeaders.length && r.slice(rawHeaders.length).some((c) => cleanText(c, true) !== '')) {
+        if (rejoinCents(r)) { rejoinedCents++; continue; }
         const fixed = rejoinText(r);
         if (fixed) { r.splice(0, r.length, ...fixed); rejoinedText++; } else raggedRows++;
       }
     }
     if (rejoinedText) stats.notes.push('Rejoined ' + plural(rejoinedText, 'description', 'descriptions') + ' that a comma had split into two columns.');
+    if (rejoinedCents) stats.notes.push('Rejoined ' + plural(rejoinedCents, 'price', 'prices') + ' like 29,50 that the comma had split into two columns.');
     if (rejoined) stats.notes.push('Rejoined ' + plural(rejoined, 'amount', 'amounts') + ' like $1,234.50 that the comma had split into two columns.');
     if (body.length === 0) stats.warnings.push('There are no rows under the header row.');
     if (raggedRows) {
@@ -823,6 +861,13 @@
         }
       }
       const keepHeaders = keys.some((k) => SHOPIFY_LEGACY.includes(k));
+      // Wholesalers price by the case: the cost of one is the case cost divided by the case pack.
+      let packIdx = -1, casesSplit = 0;
+      if (indexOf['Cost per item'] === undefined && !keepHeaders) {
+        const cc = keys.findIndex((k, i) => roleOf[i] === null && /^(case|carton) (cost|price)$|^(cost|price) per (case|carton)$/.test(k));
+        packIdx = keys.findIndex((k, i) => roleOf[i] === null && /^(case pack|case qty|case quantity|units per case|qty per case|pieces per case|carton qty|units per carton)$/.test(k));
+        if (cc !== -1 && packIdx !== -1 && body.every((r) => { const n = Number(cleanText(r[packIdx] == null ? '' : r[packIdx], true)); return Number.isInteger(n) && n >= 0; })) { roleOf[cc] = 'Cost per item'; indexOf['Cost per item'] = cc; } else packIdx = -1;
+      }
       headers = rawHeaders.map((h, i) => (keepHeaders || !roleOf[i]) ? (h || 'Column ' + (i + 1)) : roleOf[i]);
       headers.forEach((h, i) => { if (h !== rawHeaders[i]) stats.headerChanges.push({ from: rawHeaders[i] || '(blank)', to: h }); });
       if (indexOf.Title === undefined && indexOf['URL handle'] === undefined) {
@@ -866,6 +911,8 @@
         if ((role === 'Price' || role === 'Compare-at price' || role === 'Cost per item') && v) {
           let n = parseAmount(v);
           if (Number.isNaN(n)) { n = parseAmount(barePrice(v)); if (!Number.isNaN(n) && PER_PACK.test(v)) perPack++; }
+          const pack = role === 'Cost per item' && packIdx !== -1 ? Number(cleanText(r[packIdx], true)) : 0;
+          if (pack > 0 && !Number.isNaN(n)) { n /= pack; casesSplit++; }
           if (Number.isNaN(n)) badPrices++; else v = formatMoney(n);
         }
         if (role === 'Inventory quantity' && v) {
@@ -903,6 +950,7 @@
         stats.warnings.push('This list has your cost but no selling price. Add a “Price” column before you import it, or your products won’t have a price.');
       }
       if (converted) stats.notes.push('Converted ' + plural(converted, 'weight', 'weights') + ' to grams, the unit Shopify imports.');
+      if (casesSplit) stats.notes.push('Divided the case cost by the case pack for ' + plural(casesSplit, 'product', 'products') + ', so “Cost per item” is what one costs you.');
       if (soldOut) stats.notes.push('Wrote “out of stock” as 0 for ' + plural(soldOut, 'product', 'products') + '.');
       if (atLeast) stats.notes.push('Read ' + plural(atLeast, 'quantity', 'quantities') + ' like “10+” as the number given, so you never sell more than your supplier promised.');
       if (perPack) stats.warnings.push(plural(perPack, 'price is', 'prices are') + ' per case, box or dozen, not per item. Check ' + (perPack > 1 ? 'them' : 'it') + ' before you import.');
@@ -912,9 +960,14 @@
       stats.lineEnding = '\n';
     } else if (opt.preset === 'quickbooks') {
       const { roleOf, indexOf } = assignQbRoles(keys);
+      const giveRole = (role, i) => { if (indexOf[role] !== undefined) roleOf[indexOf[role]] = null; roleOf[i] = role; indexOf[role] = i; };
+      // Brokerages describe the payment under "Action"; "Description" is the name of the fund.
+      if (keys.includes('action') && keys.includes('symbol')) giveRole('Description', keys.indexOf('action'));
+      // Restaurant tills list the bill, the tip and the total: the total is what was paid.
+      if (keys[indexOf.Amount] === 'amount' && keys.includes('tip') && keys.includes('total')) giveRole('Amount', keys.indexOf('total'));
       // Payment apps (PayPal, Stripe) list Gross, Fee and Net: Net is what reached the balance.
-      const netIdx = keys.findIndex((k) => /^net( amount| total)?$/.test(k));
-      if (netIdx !== -1 && keys.some((k) => /^fees?$/.test(k)) && indexOf.Amount !== netIdx) {
+      const netIdx = keys.findIndex((k) => /^(net( amount| total)?|deposited)$/.test(k));
+      if (netIdx !== -1 && keys.some((k) => FEE.test(k)) && indexOf.Amount !== netIdx) {
         if (indexOf.Amount !== undefined) roleOf[indexOf.Amount] = null;
         roleOf[netIdx] = 'Amount'; indexOf.Amount = netIdx;
         stats.notes.push('Used the “' + rawHeaders[netIdx] + '” column (after fees) as the amount, because that is what reached your account.');
@@ -949,16 +1002,20 @@
       // Shopify Payments lists an order number instead of a description: "charge #1001".
       const od = keys.findIndex((k, i) => roleOf[i] === null && /^(order|order number|order id|invoice|invoice number)$/.test(k));
       // Other columns that describe the payment, for rows where the main one is blank.
-      const alt = keys.map((k, i) => i).filter((i) => i !== de && i !== de2 && roleOf[i] === null && /^(description|full description|name|payee|merchant|merchant name|counter ?party|payment reference|reference|memo|note|notes and tags|bank description|narrative|details)$/.test(keys[i]));
+      const alt = keys.map((k, i) => i).filter((i) => i !== de && i !== de2 && roleOf[i] === null && /^(description|full description|name|name of sender receiver|partner name|payee|merchant|merchant name|counter ?party|payment reference|reference|memo|notes?|notes and tags|bank description|narrative|details)$/.test(keys[i]));
+      const payouts = keys.includes('payout date') && keys.includes('charges') && keys.includes('total'); // Shopify's list of payouts
       const describe = (r) => {
         const cell = (i) => (i === undefined || i === -1 ? '' : cleanText(r[i] == null ? '' : r[i], true));
-        const main = cell(de), more = cell(de2);
+        const main = keys[de] === 'amount description' && cell(ty) ? (cell(ty) + ': ' + cell(de)) : cell(de), more = cell(de2); // Amazon: "Order: Principal"
         if (main || more) return main && more ? main + ' ' + more : main || more;
         for (const i of alt) if (/[^\W\d_]/u.test(cell(i))) return cell(i);
-        return (cell(ty) + ' ' + cell(od)).trim();
+        if (cell(ty) || cell(od) || payouts) return (cell(ty) + ' ' + cell(od)).trim() || 'Shopify payout';
+        if (am === undefined && db === undefined && cr === undefined) return '';
+        // A printed line laid out differently ("Interest charge on purchases  6.31") can put its words under another heading.
+        return r.map((_, i) => (i === di || i === am || i === db || i === cr ? '' : cell(i))).filter((t) => /[A-Za-z]{3,} [A-Za-z]/.test(t)).sort((a, b) => b.length - a.length)[0] || '';
       };
       if (di === undefined) stats.warnings.push('No date column was found. QuickBooks needs a "Date" column.');
-      if (de === undefined && !(ty !== -1 && od !== -1)) stats.warnings.push('No description column was found. QuickBooks needs a "Description" column.');
+      if (de === undefined && ty === -1 && !alt.length && !payouts) stats.warnings.push('No description column was found. QuickBooks needs a "Description" column.');
       if (am === undefined && db === undefined && cr === undefined) stats.warnings.push('No amount column was found. QuickBooks needs an "Amount" column, or "Credit" and "Debit".');
       const order = di === undefined ? opt.dateFormat : detectDateOrder(body.map((r) => r[di] || ''), opt.dateFormat);
       if (di !== undefined && order !== opt.dateFormat) {
@@ -979,7 +1036,10 @@
       });
       stats.headerChanges = stats.headerChanges.filter((c) => c.from !== c.to);
 
-      const bi = keys.findIndex((k) => /\b(balance|bal|saldo|solde|kontostand)\b/.test(k));
+      const bi = keys.findIndex((k) => k !== 'balance impact' && /\b(balance|bal|saldo|solde|kontostand)\b/.test(k));
+      // Some statements mark only money in, with "CR", and leave everything else bare: "850.00CR", "12.50".
+      const amText = am === undefined ? [] : body.map((r) => cleanText(r[am] == null ? '' : r[am], true)).filter((t) => t && !Number.isNaN(parseAmount(t)));
+      const crMarks = dir === -1 && amText.some((t) => /CR\.?$/i.test(t)) && amText.some((t) => !/CR\.?$/i.test(t)) && amText.every((t) => parseAmount(t) >= 0);
       // One row's signed amount: { amount: number | null, bad: unreadable cells, text: the first unreadable one }.
       const readAmount = (r) => {
         const cell = (i) => (i === undefined ? '' : cleanText(r[i] == null ? '' : r[i], true));
@@ -987,7 +1047,8 @@
         const read = (i, sign) => {
           const t = cell(i);
           if (!t) return;
-          const n = parseAmount(t);
+          let n = parseAmount(t);
+          if (i === am && crMarks && /CR\.?$/i.test(t)) n = -n;
           if (Number.isNaN(n)) { res.bad++; res.text = res.text || t; return; }
           res.amount = (res.amount || 0) + sign * Math.abs(n) * (i === am ? Math.sign(n) || 1 : 1);
         };
@@ -997,12 +1058,15 @@
           if (db !== undefined) read(db, -1);
           if (cr !== undefined) read(cr, 1);
         }
+        // Etsy writes a payout's amount only in its title: "$12.00 sent to your bank account".
+        const sent = res.amount === null && !res.bad && /^(\S*\d\S*) sent to your bank account/i.exec(cell(de));
+        if (sent && !Number.isNaN(parseAmount(sent[1]))) res.amount = -parseAmount(sent[1]);
         return res;
       };
       // PayPal, Stripe, Shopify and Square list the sale, the fee and what's left. Bookkeepers record the sale
       // and the fee separately, so the difference between the two is known exactly for every row.
-      const grossIdx = netIdx === -1 ? -1 : [/^gross( amount)?$/, /^total collected$/, /^(transaction )?amount$/].reduce((f, re) => (f !== -1 ? f : keys.findIndex((k, i) => i !== netIdx && re.test(k))), -1);
-      const feeCol = keys.findIndex((k) => /^fees?$/.test(k));
+      const grossIdx = netIdx === -1 ? -1 : [/^gross( amount)?$/, /^(total )?collected$/, /^(transaction )?amount$/].reduce((f, re) => (f !== -1 ? f : keys.findIndex((k, i) => i !== netIdx && re.test(k))), -1);
+      const feeCol = keys.findIndex((k) => FEE.test(k));
       const grossOf = (r, net) => {
         if (grossIdx === -1 || am !== netIdx || feeCol === -1 || net === null) return null;
         const g = parseAmount(cleanText(r[grossIdx] == null ? '' : r[grossIdx], true)), f = parseAmount(cleanText(r[feeCol] == null ? '' : r[feeCol], true));
@@ -1023,18 +1087,20 @@
           stats.notes.push('Took the fee off ' + plural(charged, 'transaction', 'transactions') + ', because your bank lists fees in a separate column.');
         } else feeIdx = -1;
       }
-      const signs = dated.map((r) => ({ text: describe(r), amount: readAmount(r).amount }));
+      const signs = dated.map((r) => ({ text: describe(r), amount: readAmount(r).amount, type: ty === -1 ? '' : cleanText(r[ty] == null ? '' : r[ty], true) }));
       const isCard = am !== undefined && bi === -1 && dir === -1 && cardSigns(keys, signs, opt.card);
-      const flip = isCard !== !!opt.swapSigns;
+      const flip = (isCard || crMarks) !== !!opt.swapSigns;
       stats.cardFlipped = isCard;
       if (flip && isCard) stats.notes.push('This looks like a credit card file, where purchases are listed as positive numbers. Turned them around so purchases count as money out and payments as money in.');
+      else if (crMarks && !opt.swapSigns) stats.notes.push('Counted amounts marked “CR” as money in and the rest as money out, the way your statement does.');
       else if (!isCard && !opt.swapSigns && am !== undefined && bi === -1 && dir === -1 && netIdx === -1 && signs.length >= 5 && signs.every((x) => x.amount > 0)) {
         stats.notes.push('Every amount in this file is money in. If they are really purchases, tick “Swap money in and money out”.');
       }
       const fees = { count: 0, total: 0 };
       // Files listed newest first need each pair the other way up, so the running balance still adds up.
       const netCheck = opt.splitFees && bi !== -1 ? checkBalances(dated.map((r) => readAmount(r).amount || 0), dated.map((r) => parseAmount(r[bi])), null) : null;
-      let lastDate = '', carried = 0;
+      let lastDate = '', carried = 0, noAmount = 0, smallPrint = 0;
+      const otherDates = keys.map((k, i) => i).filter((i) => i !== di && /^(started|transaction|trans|posted|post|posting|payment|created) date$/.test(keys[i]));
       let skipped = 0, opening = null, seenTxn = false;
       outRows = body.flatMap((r) => {
         const cell = (i) => (i === undefined ? '' : cleanText(r[i] == null ? '' : r[i], true));
@@ -1042,7 +1108,7 @@
         const dsc = cell(de);
         const hasAmount = [am, db, cr].some((i) => cell(i) !== '');
         const isTxn = hasAmount && !!parseDate(cell(di), order) && dsc !== '' && !isBalanceLine(dsc) && !/\bbalance (brought |carried )?forward\b/i.test(dsc);
-        if (!isTxn && r.some((c) => String(c || '').trim() !== '') && (NON_TXN.test(dsc) || (!hasAmount && NON_TXN.test(cell(di) || dsc)) || (!cell(di) && hasAmount && /\btotal\b/i.test(r.join(' '))) || NON_TXN.test(cell(di)))) {
+        if (!isTxn && r.some((c) => String(c || '').trim() !== '') && (NON_TXN.test(dsc) || LAST_BALANCE.test(dsc) || (!hasAmount && NON_TXN.test(cell(di) || dsc)) || (!cell(di) && hasAmount && /\btotal\b/i.test(r.join(' '))) || NON_TXN.test(cell(di)))) {
           // An opening / brought-forward balance seeds the running-balance check.
           if (!seenTxn && opening === null && /^(opening|starting|beginning|previous)? ?balance\b|brought forward|balance forward/i.test(dsc || cell(di))) {
             const ob = parseAmount(bi !== -1 && cell(bi) ? cell(bi) : [am, cr, db].map(cell).find((t) => t) || '');
@@ -1054,8 +1120,12 @@
           }
           skipped++; return [];
         }
+        // Small print under the table ("Date downloaded ...") sits alone in the date column.
+        if (rawHeaders.length > 2 && cell(di) && !/^[\d/.\s-]+$/.test(cell(di)) && !parseDate(cell(di), order) && !hasAmount && r.filter((c) => String(c || '').trim() !== '').length <= 2) { smallPrint++; return []; }
         if (r.some((c) => String(c || '').trim() !== '')) seenTxn = true;
         let date = cell(di);
+        // Not settled yet, so no completed date: the day it was made is on the same line.
+        if (!date && hasAmount) for (const i of otherDates) if (!date && parseDate(cell(i), order)) date = cell(i);
         // Printed statements show the date once and leave it blank for the day's other transactions.
         if (!date && hasAmount && lastDate) { date = lastDate; carried++; }
         if (date) {
@@ -1066,7 +1136,10 @@
         }
         const desc = describe(r);
         const got = readAmount(r);
+        // The bank's name and address printed again on the next page: words where both the date and the amount go.
+        if (got.bad && /[A-Za-z]{3}/.test(got.text) && di !== undefined && /[A-Za-z]{3,}.* /.test(date) && !parseDate(date, order)) { badDates--; smallPrint++; return []; }
         badAmounts += got.bad;
+        if (got.amount === null && !got.bad && date && desc) noAmount++;
         const rawAmountText = got.text;
         let amount = got.amount;
         if (amount !== null && feeIdx !== -1) amount -= feeOf(r);
@@ -1103,6 +1176,8 @@
       if (carried) stats.notes.push('Filled in the date for ' + plural(carried, 'transaction', 'transactions') + ' your statement listed under the same day.');
       if (badDates) stats.warnings.push(plural(badDates, 'date', 'dates') + ' could not be read and ' + (badDates > 1 ? 'were' : 'was') + ' left as-is. QuickBooks needs one date format for every row.');
       if (badAmounts) stats.warnings.push(plural(badAmounts, 'amount is', 'amounts are') + ' not a number and ' + (badAmounts > 1 ? 'were' : 'was') + ' left as-is.');
+      if (smallPrint) stats.notes.push('Left out ' + plural(smallPrint, 'line', 'lines') + ' of small print, because ' + (smallPrint > 1 ? 'they aren’t transactions.' : 'it isn’t a transaction.'));
+      if (noAmount) stats.warnings.push(plural(noAmount, 'transaction has', 'transactions have') + ' no amount in your file. Fill ' + (noAmount > 1 ? 'them' : 'it') + ' in or delete ' + (noAmount > 1 ? 'those rows' : 'that row') + ' before you import.');
       stats.lineEnding = '\r\n';
     } else {
       headers = rawHeaders.map((h, i) => h || 'Column ' + (i + 1));
