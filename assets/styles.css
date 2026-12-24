@@ -208,6 +208,19 @@ select option { background: #0f1424; }
 .welcome h2 { font-size: 24px; margin-bottom: 10px; }
 .welcome p { color: var(--ink-2); font-size: 15px; margin-bottom: 18px; }
 
+/* Price changes */
+.price-headline { font-size: 15px; font-weight: 600; margin: 0 0 6px; }
+.price-headline:empty { display: none; }
+.price-list { max-height: 300px; overflow: auto; }
+.price-list td:first-child { min-width: 0; overflow-wrap: anywhere; }
+.price-up td:last-child { color: var(--warn); }
+.price-down td:last-child, .price-new td:last-child { color: var(--ok); }
+.price-big td:last-child { color: #fda4af; font-weight: 600; }
+.price-gone td { color: var(--muted); }
+.price-buttons { margin: 12px 0 10px; }
+.price-buttons .link-btn { display: inline-block; margin-top: 12px; }
+#priceChoose { margin-top: 10px; font-size: 13.5px; }
+
 /* Year check */
 .year-box { margin: 12px 0; padding: 14px 16px 16px; border: 1px solid var(--line-2); border-radius: 14px; background: rgba(255,255,255,.02); }
 .year-headline { font-size: 15px; font-weight: 600; margin: 8px 0 12px; color: var(--warn); }

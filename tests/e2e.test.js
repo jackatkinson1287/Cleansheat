@@ -723,6 +723,47 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
       await ctx10.close();
     });
 
+    await t.test('price changes: the counts are free, Pro gets the list and a file with only what changed', async () => {
+      const c = await browser.newContext({ acceptDownloads: true, viewport: { width: 1360, height: 900 } }), p = await c.newPage();
+      const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+      const list = (name, rows) => ({ name, mimeType: 'text/csv', buffer: Buffer.from('Item SKU,Product Name,Retail Price\n' + rows.join('\n')) });
+      await p.goto(base);
+      await p.setInputFiles('#fileInput', list('december.csv', ['m-1,Mug,$12.00', 'p-1,Plate,$180.00', 'b-1,Bowl,$5.00', 's-1,Spoon,$3.00']));
+      await p.waitForSelector('#priceBox:not(.hidden)');
+      await p.setInputFiles('#priceFile', list('november.csv', ['m-1,Mug,$10.00', 'p-1,Plate,$18.00', 'b-1,Bowl,$5.00', 'f-1,Fork,$2.00']));
+      await p.waitForFunction(() => document.getElementById('priceHeadline').textContent);
+      assert.equal(await p.textContent('#priceHeadline'), '2 prices went up, 1 new product, 1 product gone');
+      assert.match(await p.textContent('#priceMsg'), /Compared with november\.csv\. 1 price changed by half or more.*Get Pro/);
+      assert.equal(await p.locator('#priceTable tr').count(), 0);
+      assert.ok(await p.isHidden('#priceUpdate'));
+
+      await logIn(p); await proBadge(p);
+      assert.deepEqual(await p.$$eval('#priceTable tbody tr', (t) => t.map((r) => [...r.cells].map((x) => x.textContent))),
+        [['Plate', '18.00', '180.00', '+900%'], ['Mug', '10.00', '12.00', '+20%'], ['Spoon', '', '3.00', 'New'], ['Fork', '2.00', '', 'Gone']]);
+      if (SHOTS) { await p.waitForTimeout(3600); await p.locator('#priceBox').screenshot({ path: path.join(SHOTS, 'prices.png') }); }
+      const td = p.locator('#preview tbody tr').nth(1).locator('td').nth(3); // fix the typo first
+      await td.click(); await td.fill('18.00'); await td.press('Enter');
+      const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#priceUpdate')]);
+      assert.equal(dl.suggestedFilename(), 'december_changes_only.csv');
+      const text = fs.readFileSync(await dl.path(), 'utf8');
+      assert.match(text, /Mug/); assert.match(text, /Spoon/); assert.doesNotMatch(text, /Plate|Bowl|Fork/);
+
+      // An earlier list as a PDF shows progress while it's read; the result and the edit come back.
+      await p.setInputFiles('#priceFile', path.join(FIX, 'supplier-pricelist.pdf'));
+      await p.waitForFunction(() => /same supplier|same kind|went|Nothing/.test(document.getElementById('priceBox').textContent) && !document.querySelector('#notices .loading'));
+      assert.equal(await td.textContent(), '18.00');
+      await p.setInputFiles('#priceFile', path.join(FIX, 'corrupt.pdf'));
+      await p.waitForFunction(() => /couldn’t open this PDF/.test(document.getElementById('priceMsg').textContent));
+      assert.equal(await td.textContent(), '18.00');
+      await p.click('label[for=p-quickbooks]');
+      assert.ok(await p.isHidden('#priceBox'));
+      await p.click('label[for=p-shopify]');
+      await p.setViewportSize({ width: 375, height: 800 });
+      assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scrolling');
+      assert.deepEqual(errs, []);
+      await c.close();
+    });
+
     await t.test('landing page button opens the tool set up for Xero, and account codes can be changed', async () => {
       const ctx11 = await browser.newContext();
       const p11 = await ctx11.newPage();

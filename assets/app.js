@@ -90,7 +90,7 @@
     document.querySelectorAll('.go-pro').forEach((b) => b.classList.toggle('hidden', u.isPro && !(b.id === 'navLogin' && manageUrl)));
     if ($('navLogin')) $('navLogin').textContent = u.isPro && manageUrl ? 'Manage plan' : 'Log in';
     els.unlockWrap.classList.toggle('hidden', u.isPro);
-    if (lastResult) { renderPaywall(); renderYear(); }
+    if (lastResult) { renderPaywall(); renderYear(); renderPrices(); }
   }
 
   // Straight after checkout, Stripe sends the buyer back with ?session_id=…
@@ -332,6 +332,7 @@
   function setFile(name, text, size, note, source) {
     if (collector) { collector({ name, text, size, note, source }); return; }
     current = { name, text, note, figures: source && source.figures, ocr: !!(source && source.ocr), unsure: (source && source.unsure) || [], parts: (source && source.parts) || null, failed: (source && source.failed) || [] };
+    older = null;
     applySetup();
     els.chip.textContent = name + (size ? ' · ' + (size < 1024 ? size + ' B' : Math.ceil(size / 1024).toLocaleString() + ' KB') : '');
     els.chip.classList.remove('hidden');
@@ -355,6 +356,7 @@
     $('qboBox').classList.add('hidden');
     $('setupBar').classList.add('hidden');
     $('yearBox').classList.add('hidden');
+    $('priceBox').classList.add('hidden');
     $('zipBtn').classList.add('hidden');
     els.paywall.classList.add('hidden');
     els.notices.innerHTML = '';
@@ -482,6 +484,7 @@
     renderTable();
     renderCategories();
     startYear();
+    renderPrices();
     renderPaywall();
   }
 
@@ -857,6 +860,80 @@
     f.srcdoc = Y.report(year.report, $('yearClient').value.trim(), new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }));
     document.body.appendChild(f);
   });
+
+  // ---- Price changes --------------------------------------------------------
+  // This month's supplier list next to an earlier one. The summary is free; the list and downloads are Pro.
+  const P = window.ImportoroPrices;
+  let older = null; // { name, text } of the earlier list
+  function comparePrices() {
+    const before = C.cleanCsv(older.text, Object.assign(options(), { preset: 'shopify', extras: false }));
+    return P.compare(before, lastResult);
+  }
+  function renderPrices() {
+    const heads = lastResult ? lastResult.headers : [];
+    const show = !!lastResult && preset() === 'shopify' && lastResult.rows.length > 0 && heads.some((h) => /price|cost/i.test(h));
+    $('priceBox').classList.toggle('hidden', !show);
+    if (!show) return;
+    $('priceChoose').textContent = older ? 'Choose a different list' : 'Choose the earlier list';
+    ['priceHeadline', 'priceMsg'].forEach((id) => $(id).replaceChildren());
+    $('priceTable').replaceChildren(); $('pricePro').classList.add('hidden');
+    if (!older) return;
+    const r = comparePrices(), pro = usage().isPro;
+    if (r.error) { $('priceMsg').textContent = r.error; return; }
+    const any = r.changed.length + r.added.length + r.gone.length;
+    $('priceHeadline').textContent = P.headline(r);
+    const notes = ['Compared with ' + older.name + '.'];
+    if (r.big) notes.push(r.big + (r.big === 1 ? ' price' : ' prices') + ' changed by half or more, so check ' + (r.big === 1 ? 'it isn’t a typo.' : 'they aren’t typos.'));
+    if (r.repeated.length) notes.push(r.repeated.length + (r.repeated.length === 1 ? ' product is' : ' products are') + ' listed more than once, so we couldn’t compare ' + (r.repeated.length === 1 ? 'it.' : 'them.'));
+    $('priceMsg').append(notes.join(' '));
+    if (!any) return;
+    if (!pro) {
+      const a = document.createElement('a');
+      a.href = CHECKOUT_URL; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Get Pro for $10/month';
+      $('priceMsg').append(' ', a, ' to see each one and download a file with only what changed.');
+      return;
+    }
+    const lines = r.changed.map((c) => [c.title || c.code, C.formatMoney(c.was), C.formatMoney(c.is), c.percent === null ? '' : (c.percent > 0 ? '+' : '') + c.percent + '%', c.big ? 'big' : c.up ? 'up' : 'down', c.field === r.fields[0] ? '' : c.field])
+      .concat(r.added.map((x) => [x.title || x.code, '', x.prices[r.fields[0]] === undefined ? '' : C.formatMoney(x.prices[r.fields[0]]), 'New', 'new', '']))
+      .concat(r.gone.map((x) => [x.title || x.code, x.prices[r.fields[0]] === undefined ? '' : C.formatMoney(x.prices[r.fields[0]]), '', 'Gone', 'gone', '']));
+    const t = $('priceTable'), head = t.createTHead().insertRow(), body = t.createTBody();
+    ['Product', 'Before', 'Now', 'Change'].forEach((h) => { const th = document.createElement('th'); th.scope = 'col'; th.textContent = h; head.appendChild(th); });
+    lines.slice(0, 50).forEach(([name, was, is, change, kind, field]) => {
+      const tr = body.insertRow(); tr.className = 'price-' + kind;
+      tr.insertCell().textContent = name + (field ? ' (' + field + ')' : '');
+      [was, is, change].forEach((v) => { tr.insertCell().textContent = v; });
+    });
+    if (lines.length > 50) $('priceMsg').append(' Showing 50 of ' + lines.length.toLocaleString() + '; the change list has them all.');
+    $('pricePro').classList.remove('hidden');
+    $('priceUpdate').classList.toggle('hidden', !(r.changed.length + r.added.length));
+  }
+  $('priceChoose').addEventListener('click', () => $('priceFile').click());
+  $('priceFile').addEventListener('change', async () => {
+    const f = $('priceFile').files[0]; $('priceFile').value = '';
+    if (!f || !lastResult || collector) return;
+    const keep = lastResult, file = current;
+    const read = await readOne(f);
+    if (current !== file) return; // another file was added while this one was being read
+    // Reading a PDF or photo shows a progress message in place of the result, so put the result back.
+    if (lastResult !== keep) { run(); if (keep.edited) { lastResult = keep; recheck(); renderCheck(); renderTable(); } }
+    if (window.ImportoroGold && window.ImportoroGold.active()) window.ImportoroGold.cancel();
+    if (!read.error) older = { name: f.name, text: read.text };
+    renderPrices();
+    if (read.error) $('priceMsg').textContent = read.error;
+    $('priceBox').scrollIntoView({ block: 'nearest' });
+  });
+  function savePrices(suffix, rows) {
+    const name = current.name.replace(/\.[a-z0-9]{2,5}$/i, '') + suffix;
+    const url = URL.createObjectURL(new Blob([C.serializeCSV(rows, '\r\n')], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    flash('Downloaded ' + name);
+  }
+  // Compared again on download, so prices fixed in the preview are included.
+  $('priceUpdate').addEventListener('click', () => { if (older && usage().isPro) savePrices('_changes_only.csv', [lastResult.headers].concat(P.rowsToUpdate(lastResult, comparePrices()))); });
+  $('priceReport').addEventListener('click', () => { if (older && usage().isPro) savePrices('_price_changes.csv', P.report(comparePrices())); });
 
   // ---- One cleaned file per statement, in a zip ---------------------------
   // Alongside the combined file: each statement cleaned on its own, with the same choices.
