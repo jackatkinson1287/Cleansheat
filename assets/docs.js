@@ -19,6 +19,21 @@
     return null;
   }
 
+  const STARTS_WITH_DATE = /^(\d{1,2}[\/.-]\d{1,2}([\/.-]\d{2,4})?\*?|\d{4}-\d{1,2}-\d{1,2}|(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? \d{1,2}(,? \d{2,4})?|\d{1,2} (jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?( \d{2,4})?)(\s|$)/i;
+  const AMOUNT_CELL = /^[-(]?\s*[$£€]?\s*-?\d[\d,]*\.\d{2}\)?-?$/;
+  // Which way money goes in a statement section, from its heading: 'in', 'out' or null.
+  function sectionWay(text) {
+    if (text.length > 70 || /^(sub)?totals?\b|summary/i.test(text)) return null;
+    const into = /\b(deposits?|additions|credits|payments received|refunds?|interest (paid|earned)|money in|paid in)\b/i.test(text);
+    const out = /\b(withdrawals?|subtractions|purchases|charges|checks( paid)?|cheques( paid)?|fees|debits|electronic payments|money out|paid out)\b/i.test(text);
+    return into === out ? null : into ? 'in' : 'out';
+  }
+  // Words only a credit card statement has. Card statements list purchases as positive numbers.
+  function isCardStatement(text) {
+    return [/minimum payment( due)?/i, /payment due date/i, /credit (limit|line|access line)/i, /available credit/i, /cash advances?/i, /total amount due/i]
+      .filter((re) => re.test(text)).length >= 2;
+  }
+
   // ---- Turn positioned text into rows and columns -------------------------
   // pages: [[{ str, x, y, w, h }]] with y measured downward from the top of the page.
   function rowsFromTextItems(pages) {
@@ -65,7 +80,12 @@
     const counts = {};
     multi.forEach((l) => { counts[l.cells.length] = (counts[l.cells.length] || 0) + 1; });
     const mode = +Object.keys(counts).sort((a, b) => counts[b] - counts[a] || b - a)[0];
-    const tableLines = multi.filter((l) => l.cells.length >= Math.max(2, mode - 1));
+    // A summary block above the transactions ("Deposits and Additions 700.00") and total lines are laid out
+    // differently, and would run two columns of the real table together.
+    const firstDated = multi.findIndex((l) => STARTS_WITH_DATE.test(l.cells[0].str));
+    const dated = multi.filter((l) => STARTS_WITH_DATE.test(l.cells[0].str)).length;
+    const layout = dated < 3 ? multi : multi.filter((l, i) => i >= firstDated - 1 && !(l.cells.length < mode && /^(sub)?totals?\b/i.test(l.cells[0].str)));
+    const tableLines = layout.filter((l) => l.cells.length >= Math.max(2, mode - 1));
 
     // Column boundaries are the vertical strips that no cell crosses.
     const spans = [];
@@ -103,6 +123,7 @@
 
     const rows = [];
     const meta = new Map();  // row -> { page, top, bottom, font, firstCol }
+    let way = null;          // the section we're in: money 'in' or 'out'
     let prev = null;         // { line, row, page, y, font }
     let lastData = null;     // the last row that has digits in it
     const singles = [];      // lone lines decided after all rows are known
@@ -125,7 +146,7 @@
     lines.forEach((l) => {
       if (isFooter(l)) return;
       const text = l.cells.map((c) => c.str).join(' ');
-      if (l.cells.length === 1) { singles.push({ line: l, after: prev ? prev.row : null }); return; }
+      if (l.cells.length === 1) { way = sectionWay(text) || way; singles.push({ line: l, after: prev ? prev.row : null }); return; }
       const close = prev && prev.page === l.page && l.y > prev.y && l.y - prev.y < wrapLimit(prev.line.h);
       const prevText = prev ? prev.row.join(' ') : '';
       const prevIsHeader = prev && !/\d/.test(prevText);
@@ -146,7 +167,7 @@
       placeInto(row, l);
       rows.push(row);
       if (/\d/.test(text)) lastData = row;
-      meta.set(row, { page: l.page, top: l.y, bottom: l.y, font: fontOf(l), h: l.h, header: !/\d/.test(text) });
+      meta.set(row, { page: l.page, top: l.y, bottom: l.y, font: fontOf(l), h: l.h, header: !/\d/.test(text), way });
       prev = { line: l, row, page: l.page, y: l.y, font: fontOf(l) };
     });
 
@@ -217,8 +238,28 @@
       if (seen.has(key)) return false;
       seen.add(key); return true;
     });
+    // Some statements (Chase, many credit unions) print every amount without a sign and only say
+    // "Withdrawals" or "Deposits" above the section. Put the minus signs in.
+    const moneyIn = (r) => r.map((c, i) => (AMOUNT_CELL.test(c.trim()) ? i : -1)).filter((i) => i !== -1);
+    const txns = out.filter((r) => STARTS_WITH_DATE.test(r[0]) && moneyIn(r).length);
+    let signed = false;
+    if (txns.length && txns.every((r) => meta.get(r).way && moneyIn(r).length === 1 && !/[-(]/.test(r[moneyIn(r)[0]])) && txns.some((r) => meta.get(r).way === 'out')) {
+      txns.forEach((r) => { if (meta.get(r).way === 'out') { const i = moneyIn(r)[0]; r[i] = '-' + r[i].trim(); } });
+      signed = true;
+    }
+    // A left-aligned heading over right-aligned numbers can land in a column of its own: join the two.
+    const isHead = (r) => !/\d/.test(r.join(''));
+    const head = out.find(isHead);
+    if (head) {
+      for (let i = 0; i + 1 < head.length; i++) {
+        const lone = head[i] !== '' && head[i + 1] === '' && out.every((r) => isHead(r) || r[i] === '') && out.every((r) => !isHead(r) || r[i + 1] === '');
+        if (lone && out.some((r) => r[i + 1] !== '')) out.forEach((r) => { if (r[i] === '') { r[i] = r[i + 1]; } r[i + 1] = ''; });
+      }
+    }
     const keep = out[0].map((_, i) => out.some((r) => r[i] !== ''));
-    return out.map((r) => r.filter((_, i) => keep[i]));
+    const result = out.map((r) => r.filter((_, i) => keep[i]));
+    if (signed) result.signed = true;
+    return result;
   }
 
   // Bank statements often print dates like "Nov 03" or "11/03" with the year only in the
@@ -234,7 +275,9 @@
     const monthOf = (cell) => {
       let m = cell.match(/^([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2})$/);
       if (m && MONTHS.includes(m[1].toLowerCase())) return MONTHS.indexOf(m[1].toLowerCase()) + 1;
-      m = cell.match(/^(\d{1,2})[\/\-](\d{1,2})$/);
+      m = cell.match(/^(\d{1,2})[\s-]?([A-Za-z]{3})[a-z]*\.?$/);           // 5 Jan
+      if (m && +m[1] <= 31 && MONTHS.includes(m[2].toLowerCase())) return MONTHS.indexOf(m[2].toLowerCase()) + 1;
+      m = cell.match(/^(\d{1,2})[\/\-](\d{1,2})\*?$/);
       return m ? -1 : 0;
     };
     let changed = false;
@@ -244,7 +287,9 @@
       changed = true;
       // A Dec-Jan statement: December dates belong to the earlier year.
       const y = multiYear && mo >= 11 ? late - 1 : late;
-      return mo === -1 ? cell.trim() + '/' + y : cell.trim().replace(/\.?\s+/, ' ') + ', ' + y;
+      const dm = cell.trim().match(/^(\d{1,2})[\s-]?([A-Za-z]{3})[a-z]*\.?$/);
+      if (dm) return dm[1] + ' ' + dm[2] + ' ' + y;
+      return mo === -1 ? cell.trim().replace(/\*$/, '') + '/' + y : cell.trim().replace(/\.?\s+/, ' ') + ', ' + y;
     }));
     return { rows: out, year: changed ? late : null };
   }
@@ -436,8 +481,8 @@
     }
     ocrProgress = null;
     if (words < 8) return { rows: [], unreadable: true };
-    const out = addMissingYears(rowsFromTextItems(pages), text);
-    return { rows: out.rows, yearAdded: out.year, unsure: [...new Set(unsure)].filter((d) => d.length >= 2), figures: moneyFigures(text), ocr: true };
+    const table = rowsFromTextItems(pages), out = addMissingYears(table, text);
+    return { rows: out.rows, signed: !!table.signed, card: isCardStatement(text), yearAdded: out.year, unsure: [...new Set(unsure)].filter((d) => d.length >= 2), figures: moneyFigures(text), ocr: true };
   }
 
   async function readImage(blob, onProgress) {
@@ -523,8 +568,8 @@
     await task.destroy();
     if (chars < 20) return { rows: [], scanned: true, pageCount: doc.numPages };
     const allText = pages.map((items) => items.map((i) => i.str).join(' ')).join(' ');
-    const out = addMissingYears(rowsFromTextItems(pages), allText);
-    return { rows: out.rows, yearAdded: out.year, scanned: false, pageCount: doc.numPages, pagesRead: maxPages, figures: moneyFigures(allText) };
+    const table = rowsFromTextItems(pages), out = addMissingYears(table, allText);
+    return { rows: out.rows, signed: !!table.signed, card: isCardStatement(allText), yearAdded: out.year, scanned: false, pageCount: doc.numPages, pagesRead: maxPages, figures: moneyFigures(allText) };
   }
 
   // ---- Word (.docx) --------------------------------------------------------

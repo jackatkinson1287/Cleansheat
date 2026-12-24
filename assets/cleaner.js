@@ -140,7 +140,8 @@
   }
 
   function headerKey(h) {
-    return cleanText(h, true).normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    const t = cleanText(h, true);
+    return (t.length > 1 && t.endsWith('#') ? t.slice(0, -1) + ' no' : t).normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); // "Style #" is "Style no"
   }
 
   function slugify(s) {
@@ -203,6 +204,7 @@
   function parseDate(raw, order) {
     let s = String(raw == null ? '' : raw).replace(WEEKDAY, ' ').trim();
     if (!s) return null;
+    s = s.replace(/(\d)\*$/, '$1'); // Amex marks the posting date with a star
     s = s.replace(/T\d{1,2}:\d{2}.*$/, '').replace(/\s+\d{1,2}:\d{2}(:\d{2})?(\.\d+)?\s*(am|pm)?\s*([A-Z]{2,4}|[+-]\d{2}:?\d{2}|Z)?$/i, '').trim();
     let m;
     if ((m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/))) return validDate(+m[1], +m[2], +m[3]);
@@ -283,19 +285,19 @@
   /* ---------- Column roles ---------- */
 
   const SHOPIFY_ROLES = [
-    ['Title', ['title', 'product title', 'product name', 'name', 'item name', 'item title', 'product']],
+    ['Title', ['title', 'product title', 'product name', 'name', 'item name', 'item title', 'product', 'style name', 'bezeichnung', 'artikelbezeichnung', 'artikelname', 'produktname', 'designation', 'nom', 'nom du produit', 'libelle', 'nombre', 'nombre del producto', 'producto', 'omschrijving', 'productnaam']],
     ['URL handle', ['url handle', 'handle', 'product handle', 'slug']],
     ['Description', ['description', 'body html', 'body', 'product description', 'long description', 'item description']],
     ['Vendor', ['vendor', 'brand', 'manufacturer', 'supplier', 'supplier name']],
     ['Type', ['type', 'product type']],
     ['Tags', ['tags', 'keywords']],
-    ['SKU', ['sku', 'variant sku', 'item sku', 'product code', 'item code', 'item number', 'item no', 'part number', 'style number', 'model number']],
-    ['Barcodes', ['barcodes', 'barcode', 'variant barcode', 'upc', 'ean', 'gtin', 'upc code']],
-    ['Price', ['price', 'variant price', 'retail price', 'selling price', 'sell price', 'sale price', 'unit price', 'retail', 'price usd', 'price cad', 'price eur', 'price gbp']],
-    ['Compare-at price', ['compare at price', 'variant compare at price', 'msrp', 'rrp', 'list price', 'original price']],
-    ['Cost per item', ['cost per item', 'cost', 'unit cost', 'wholesale price', 'wholesale cost', 'cost price', 'wholesale', 'wholesale usd', 'wholesale cad', 'wholesale eur', 'wholesale gbp', 'cost usd', 'cost cad', 'cost eur', 'cost gbp']],
-    ['Inventory quantity', ['inventory quantity', 'variant inventory qty', 'inventory qty', 'qty', 'quantity', 'stock', 'stock qty', 'inventory', 'on hand', 'qty on hand', 'available']],
-    ['Weight value (grams)', ['weight value grams', 'variant grams', 'grams', 'weight grams', 'weight g']],
+    ['SKU', ['sku', 'variant sku', 'item sku', 'product code', 'item code', 'item number', 'item no', 'part number', 'style number', 'model number', 'seller sku', 'product no', 'part no', 'style no', 'model no', 'catalog no', 'catalog number', 'article no', 'article number', 'mpn', 'artikelnummer', 'artikel nr', 'art nr', 'reference', 'ref', 'referencia']],
+    ['Barcodes', ['barcodes', 'barcode', 'variant barcode', 'upc', 'ean', 'gtin', 'upc code', 'upc ean', 'ean code', 'ean13', 'barcode number', 'code barre', 'code barres', 'codigo de barras']],
+    ['Price', ['price', 'variant price', 'retail price', 'selling price', 'sell price', 'sale price', 'unit price', 'retail', 'price usd', 'price cad', 'price eur', 'price gbp', 'retail usd', 'retail cad', 'retail eur', 'retail gbp', 'vk preis', 'verkaufspreis', 'preis', 'prix de vente', 'prix public', 'prix ttc', 'prix', 'precio de venta', 'pvp', 'precio', 'verkoopprijs', 'prijs']],
+    ['Compare-at price', ['compare at price', 'variant compare at price', 'msrp', 'rrp', 'regular price', 'list price', 'original price', 'msrp usd', 'msrp cad', 'msrp eur', 'msrp gbp', 'rrp gbp', 'suggested retail price', 'suggested retail', 'srp', 'uvp']],
+    ['Cost per item', ['cost per item', 'cost', 'unit cost', 'wholesale price', 'wholesale cost', 'cost price', 'wholesale', 'wholesale usd', 'wholesale cad', 'wholesale eur', 'wholesale gbp', 'cost usd', 'cost cad', 'cost eur', 'cost gbp', 'whlsl usd', 'whlsl cad', 'whlsl', 'net price', 'net cost', 'your cost', 'your price', 'dealer price', 'dealer cost', 'trade price', 'ek preis', 'einkaufspreis', 'prix ht', 'prix d achat', 'prix achat', 'precio de compra', 'coste', 'inkoopprijs']],
+    ['Inventory quantity', ['inventory quantity', 'variant inventory qty', 'inventory qty', 'qty', 'quantity', 'stock', 'stock qty', 'inventory', 'on hand', 'qty on hand', 'available', 'qty avail', 'qty available', 'available qty', 'quantity available', 'available quantity', 'stock quantity', 'stock level', 'inventory on hand', 'current quantity', 'bestand', 'lagerbestand', 'quantite', 'cantidad', 'voorraad']],
+    ['Weight value (grams)', ['weight value grams', 'variant grams', 'grams', 'weight grams', 'weight g', 'weight', 'item weight', 'product weight', 'weight kg', 'weight kgs', 'weight lb', 'weight lbs', 'weight oz', 'gewicht', 'gewicht kg', 'poids', 'poids kg', 'peso', 'peso kg']],
     ['Product image URL', ['product image url', 'image src', 'image url', 'image', 'image link', 'photo url']],
     ['Status', ['status']]
   ];
@@ -304,16 +306,22 @@
   // a Shopify file, so we keep its headers as-is rather than mixing old and new names.
   const SHOPIFY_LEGACY = ['handle', 'body html', 'variant sku', 'variant price', 'variant inventory qty', 'option1 name', 'option1 value', 'image src', 'variant grams', 'variant compare at price'];
 
+  const GRAMS = { g: 1, gr: 1, gram: 1, grams: 1, kg: 1000, kgs: 1000, kilogram: 1000, kilograms: 1000, lb: 453.59237, lbs: 453.59237, pound: 453.59237, pounds: 453.59237, oz: 28.349523, ounce: 28.349523, ounces: 28.349523 };
+  const NO_PRICE = /^(n\/?a|none|tbd|tba|tbc|poa|-+|—|\?|call( for (price|pricing|quote))?|price on (request|application)|on request|contact us|ask|auf anfrage|sur demande)\.?$/i;
+  // "$9.99 ea", "US $12.99", "4.50/each": the price without the words around it.
+  const barePrice = (v) => v.replace(/\s*(\/|per\b)?\s*(ea|each|unit|pc|pcs|piece|item|pair|set|case|box|dozen)\.?$/i, '').replace(/^(US|CA|AU|NZ)\s+(?=\$)/i, '');
+  const PER_PACK = /(\/|\bper\b)?\s*\b(case|box|dozen)\.?$/i;
+
   const QB_ROLES = [
     ['Date', ['date', 'transaction date', 'posting date', 'posted date', 'post date', 'posted', 'posting', 'trans date', 'txn date', 'value date', 'booking date', 'effective date',
-      'created utc', 'created', 'created date', 'date completed', 'completed date', 'date time', 'transaction date time',
+      'created utc', 'created', 'created date', 'date completed', 'completed date', 'date time', 'datetime', 'transaction date time', 'txn posted date', 'tran date',
       'datum', 'transactiedatum', 'boekdatum', 'buchungstag', 'buchungsdatum', 'valuta', 'valutadatum', 'wertstellung',
       'date operation', 'date de l operation', 'fecha', 'fecha operacion', 'data', 'data operazione']],
-    ['Description', ['description', 'transaction description', 'payee', 'merchant', 'name', 'details', 'transaction details', 'narrative', 'memo', 'reference', 'particulars',
-      'description 1', 'payee name', 'counterparty', 'counterparty name', 'merchant name', 'vendor', 'vendor name', 'supplier', 'supplier name', 'store', 'shop', 'customer', 'customer name', 'company', 'item', 'purpose', 'category',
+    ['Description', ['description', 'full description', 'transaction description', 'original description', 'narration', 'transaction remarks', 'remarks', 'payee', 'merchant', 'name', 'details', 'transaction details', 'narrative', 'memo', 'reference', 'particulars',
+      'description 1', 'payee name', 'counterparty', 'counterparty name', 'merchant name', 'vendor', 'vendor name', 'supplier', 'supplier name', 'store', 'shop', 'customer', 'customer name', 'company', 'item', 'note', 'purpose', 'category',
       'omschrijving', 'naam omschrijving', 'mededelingen', 'verwendungszweck', 'buchungstext', 'beschreibung', 'empfanger', 'auftraggeber empfanger',
       'libelle', 'libelle operation', 'concepto', 'descripcion', 'causale', 'descrizione']],
-    ['Amount', ['amount', 'transaction amount', 'amt', 'net amount', 'total', 'value', 'amount usd', 'amount cad', 'amount eur', 'amount gbp',
+    ['Amount', ['amount', 'transaction amount', 'amt', 'net amount', 'net total', 'total collected', 'amount total', 'total', 'value', 'net sales', 'amount usd', 'amount cad', 'amount eur', 'amount gbp',
       'cad', 'usd', 'eur', 'gbp', 'aud',
       'bedrag', 'bedrag eur', 'betrag', 'betrag eur', 'umsatz', 'montant', 'montant eur', 'importe', 'importo']],
     ['Debit', ['debit', 'debits', 'debit amount', 'withdrawal', 'withdrawals', 'withdrawal amount', 'money out', 'paid out', 'payments', 'charges', 'soll', 'debet', 'af', 'cargo', 'uscite']],
@@ -362,14 +370,34 @@
   const isBalanceLine = (text) => ONLY_BALANCE.test(text) && !/^new balance\s+\d{2,}$/i.test(text);
 
   // Files with one unsigned amount and a column saying Debit or Credit: which column says it.
-  const MONEY_OUT = /^(debits?|dr|db|d|withdrawals?|money out|paid out|out)\.?$/i;
-  const MONEY_IN = /^(credits?|cr|c|deposits?|money in|paid in|in)\.?$/i;
+  const MONEY_OUT = /^(debits?|dr|db|d|dbit|withdrawals?|money out|paid out|out|af|debet|soll|s)\.?$/i;
+  const MONEY_IN = /^(credits?|cr|c|crdt|deposits?|money in|paid in|in|bij|haben|h)\.?$/i;
   function directionColumn(keys, body) {
     return keys.findIndex((k, i) => {
-      if (!/\b(type|dr|cr|debit|credit|indicator|direction|sign|d c)\b/.test(k)) return false;
+      if (!/\b(type|dr|cr|debit|credit|indicator|direction|sign|d c|af bij|soll haben|s h)\b/.test(k)) return false;
       const vals = body.map((r) => cleanText(r[i] == null ? '' : r[i], true)).filter(Boolean);
       return vals.length > 0 && vals.every((v) => MONEY_OUT.test(v) || MONEY_IN.test(v)) && vals.some((v) => MONEY_OUT.test(v));
     });
+  }
+
+  // Rows with these statuses never moved any money.
+  const NEVER_HAPPENED = /^(failed|reverted|declined|denied|cancell?ed|void(ed)?|expired|rejected)$/i;
+  const NOT_SETTLED = /^(pending|processing|in progress|authori[sz]ed)$/i;
+
+  // Card companies (Amex, Discover, most printed card statements) list purchases as positive numbers
+  // and your payments as negative ones: the opposite of a bank account. Bookkeeping software would
+  // read every purchase as income. Two signs give a card away: "PAYMENT - THANK YOU" lines, or the
+  // columns only those card exports have.
+  const CARD_PAYMENT = /\bpayment\b.{0,24}\bthank you\b|\bthank you\b.{0,24}\bpayment\b|^autopay payment\b|^payment received\b|^directpay\b/i;
+  function cardSigns(keys, items, printedCard) {
+    const real = items.filter((x) => typeof x.amount === 'number' && !Number.isNaN(x.amount) && x.amount !== 0);
+    const pays = real.filter((x) => CARD_PAYMENT.test(x.text)), rest = real.filter((x) => !CARD_PAYMENT.test(x.text));
+    if (!rest.length) return false;
+    const mostlyUp = rest.filter((x) => x.amount > 0).length > rest.length / 2;
+    if (printedCard) return mostlyUp;
+    if (pays.length) return mostlyUp && pays.every((x) => x.amount < 0);
+    const has = (...ks) => ks.every((k) => keys.includes(k));
+    return mostlyUp && (has('card member') || (has('trans date', 'post date', 'category', 'amount') && !has('type')));
   }
 
   // A header-less bank export: find the date column, money columns and the description from the values.
@@ -603,6 +631,9 @@
     categories: false,      // QuickBooks: add a suggested Category column (Starbucks → Meals)
     corrections: null,      // QuickBooks/Xero: names and categories the person has corrected before (see memory.js)
     accountCodes: null,     // Xero precoded: { category: account code }, merged over the defaults
+    splitFees: false,       // QuickBooks/Xero: list the full sale and the payment fee as two lines (PayPal, Stripe, Shopify, Square files)
+    card: false,            // the file is a printed credit card statement (docs.js can tell from its wording)
+    swapSigns: false,       // QuickBooks/Xero: turn money in into money out and the other way round
     taxRate: '',            // Xero precoded: tax rate name for every coded line (optional)
     extras: false           // Shopify: fill in missing handles, SEO titles and descriptions, tidy tags, check image links
   };
@@ -711,6 +742,30 @@
       if (body.length < before) stats.notes.push('Removed ' + plural(before - body.length, 'repeated header row', 'repeated header rows') + ' from the middle of the file.');
     }
 
+    if (opt.preset === 'quickbooks') {
+      // Statements with several sections print a new heading for each, not always worded the same:
+      // "Date | Ref Number | Amount", then "Date | Description of Transaction | Amount".
+      const looksLike = (role, k) => QB_ROLES.find((x) => x[0] === role)[1].includes(k);
+      const first = assignQbRoles(keys).indexOf;
+      body = body.filter((r) => {
+        const ks = keys.map((_, i) => headerKey(r[i] == null ? '' : r[i]));
+        if (first.Date === undefined || !looksLike('Date', ks[first.Date]) || r.some((c) => /\d/.test(String(c))) || !['Amount', 'Debit', 'Credit'].some((x) => first[x] !== undefined && looksLike(x, ks[first[x]]))) return true;
+        if (first.Description === undefined) {
+          const i = assignQbRoles(ks).indexOf.Description;
+          if (i !== undefined && !Object.values(first).includes(i)) { keys[i] = ks[i]; rawHeaders[i] = cleanText(r[i], true); first.Description = i; }
+        }
+        return false;
+      });
+      const si = keys.findIndex((k) => /^(transaction )?(status|state)$/.test(k));
+      if (si !== -1) {
+        const status = (r) => cleanText(r[si] == null ? '' : r[si], true), before = body.length;
+        body = body.filter((r) => !NEVER_HAPPENED.test(status(r)));
+        const gone = before - body.length, waiting = body.filter((r) => NOT_SETTLED.test(status(r))).length;
+        if (gone) stats.notes.push('Left out ' + plural(gone, 'transaction', 'transactions') + ' marked failed, declined or cancelled, because no money moved.');
+        if (waiting) stats.warnings.push(plural(waiting, 'transaction is', 'transactions are') + ' still pending. ' + (waiting > 1 ? 'They' : 'It') + ' can change, and will be in your next download again, so check for doubles.');
+      }
+    }
+
     // "Smith, John" without quotes splits in two and pushes the amount along. Put it back when there is
     // exactly one text column where doing so makes the row's dates and amounts readable again.
     const isBank = opt.preset === 'quickbooks', roles = isBank ? assignQbRoles(keys) : opt.preset === 'shopify' ? assignRoles(keys, SHOPIFY_ROLES) : null;
@@ -752,6 +807,11 @@
 
     if (opt.preset === 'shopify') {
       const { roleOf, indexOf } = assignRoles(keys, SHOPIFY_ROLES);
+      // Square names its stock column after the shop: "Current Quantity Main St".
+      if (indexOf['Inventory quantity'] === undefined) {
+        const q = keys.map((k, i) => i).filter((i) => roleOf[i] === null && /^current quantity\b/.test(keys[i]));
+        if (q.length === 1) { roleOf[q[0]] = 'Inventory quantity'; indexOf['Inventory quantity'] = q[0]; }
+      }
       // Supplier sheets often have only a short "Description" for the product name: use it as the Title.
       if (indexOf.Title === undefined && indexOf['URL handle'] === undefined && indexOf.Description !== undefined) {
         const di = indexOf.Description;
@@ -768,6 +828,27 @@
       if (indexOf.Title === undefined && indexOf['URL handle'] === undefined) {
         stats.warnings.push('No product title column was found. Shopify needs a "Title" column to create products. Rename your product name column to "Title".');
       }
+      // Section headings ("KITCHEN") and notes ("Prices subject to change") sit alone in their row.
+      if (!keepHeaders && rawHeaders.length >= 3) {
+        const filled = (r) => r.filter((c) => cleanText(c, true) !== '').length;
+        const lone = body.filter((r) => filled(r) === 1);
+        if (body.filter((r) => filled(r) >= 3).length >= lone.length) {
+          if (lone.length) {
+            body = body.filter((r) => filled(r) !== 1);
+            stats.notes.push('Left out ' + plural(lone.length, 'heading or note line', 'heading and note lines') + ' that ' + (lone.length > 1 ? 'aren’t products' : 'isn’t a product') + ', like “' + cleanText(lone[0].find((c) => cleanText(c, true) !== ''), true).slice(0, 40) + '”.');
+          }
+        }
+      }
+      // A weight column says its unit in the heading ("Weight (lb)") or in each cell ("2 lb").
+      const wi = indexOf['Weight value (grams)'];
+      const headUnit = wi === undefined ? null : (keys[wi].match(/\b(kgs?|lbs?|oz|g|grams)$/) || [])[1] || null;
+      if (wi !== undefined && !headUnit && !/grams?/.test(keys[wi]) && !body.every((r) => { const v = cleanText(r[wi] == null ? '' : r[wi], true); return !v || /[a-z]/i.test(v); })) {
+        // No unit anywhere: a guess could be 450 times wrong, so leave the column as it came.
+        roleOf[wi] = null; delete indexOf['Weight value (grams)']; headers[wi] = rawHeaders[wi];
+        stats.headerChanges = stats.headerChanges.filter((c) => c.to !== 'Weight value (grams)');
+        stats.warnings.push('The “' + rawHeaders[wi] + '” column doesn’t say if it’s kilograms, pounds or ounces, so it was left as-is. Add the unit to its heading, like “Weight (lb)”, and Importoro converts it to the grams Shopify needs.');
+      }
+      let converted = 0, atLeast = 0, soldOut = 0, perPack = 0;
       let badPrices = 0, badQty = 0, blanked = 0;
       // Files that write prices as 4,50 also write a thousand as 1.200.
       const euro = body.some((r) => r.some((c) => /^[€$£]?\s*\d+,\d{2}\s*[€$£]?$/.test(String(c == null ? '' : c).trim())));
@@ -781,10 +862,22 @@
           v = v.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').replace(/&quot;/gi, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim();
         }
         if (role === 'URL handle' && v) v = slugify(v);
-        if ((role === 'Price' || role === 'Compare-at price' || role === 'Cost per item') && /^(n\/?a|none|tbd|tba|-+|—|\?)$/i.test(v)) { blanked++; v = ''; }
+        if ((role === 'Price' || role === 'Compare-at price' || role === 'Cost per item') && NO_PRICE.test(v)) { blanked++; v = ''; }
         if ((role === 'Price' || role === 'Compare-at price' || role === 'Cost per item') && v) {
-          const n = parseAmount(v);
+          let n = parseAmount(v);
+          if (Number.isNaN(n)) { n = parseAmount(barePrice(v)); if (!Number.isNaN(n) && PER_PACK.test(v)) perPack++; }
           if (Number.isNaN(n)) badPrices++; else v = formatMoney(n);
+        }
+        if (role === 'Inventory quantity' && v) {
+          let m;
+          if (/^(out of stock|sold out|unavailable|not available|discontinued|oos)$/i.test(v)) { v = '0'; soldOut++; }
+          else if ((m = v.match(/^>?\s*(\d[\d,]*)\s*(\+|in stock|available|left)$/i)) || (m = v.match(/^>\s*(\d[\d,]*)$/))) { v = m[1].replace(/,/g, ''); if (/[+>]/.test(String(raw))) atLeast++; }
+          else if ((m = v.match(/^(-?\d[\d,]*)\s*(pcs?|pieces?|units?|ea|each|st(ü|u)ck|stk)\.?$/i))) v = m[1].replace(/,/g, '');
+        }
+        if (role === 'Weight value (grams)' && v) {
+          const m = v.match(/^([\d.,]+)\s*([a-z]+)\.?$/i), unit = m ? m[2].toLowerCase() : headUnit;
+          const n = parseAmount(m ? m[1] : v);
+          if (unit && GRAMS[unit] && n !== null && !Number.isNaN(n)) { if (GRAMS[unit] !== 1) converted++; v = String(Math.round(n * GRAMS[unit])); }
         }
         if ((role === 'Inventory quantity' || role === 'Weight value (grams)') && v) {
           const n = parseAmount(euro && /^\d{1,3}(\.\d{3})+$/.test(v) ? v.replace(/\./g, '') : v);
@@ -793,14 +886,34 @@
         }
         return track(String(raw), v);
       }));
+      // The price shoppers pay is "Price". A list with only an MSRP, or a sale price on some rows, leaves it empty.
+      const pi = indexOf.Price, ci = indexOf['Compare-at price'];
+      if (!keepHeaders && ci !== undefined) {
+        if (pi === undefined) {
+          headers[ci] = 'Price';
+          stats.headerChanges = stats.headerChanges.filter((c) => c.to !== 'Compare-at price');
+          if (rawHeaders[ci] !== 'Price') stats.headerChanges.push({ from: rawHeaders[ci], to: 'Price' });
+          stats.notes.push('Used the “' + rawHeaders[ci] + '” column as your selling price, since there was no other price column.');
+        } else {
+          let moved = 0;
+          outRows.forEach((r) => { if (r[pi] === '' && r[ci] !== '') { r[pi] = r[ci]; r[ci] = ''; moved++; } });
+          if (moved) stats.notes.push('Used the “' + rawHeaders[ci] + '” price for ' + plural(moved, 'product that had', 'products that had') + ' no sale price.');
+        }
+      } else if (!keepHeaders && pi === undefined && indexOf['Cost per item'] !== undefined) {
+        stats.warnings.push('This list has your cost but no selling price. Add a “Price” column before you import it, or your products won’t have a price.');
+      }
+      if (converted) stats.notes.push('Converted ' + plural(converted, 'weight', 'weights') + ' to grams, the unit Shopify imports.');
+      if (soldOut) stats.notes.push('Wrote “out of stock” as 0 for ' + plural(soldOut, 'product', 'products') + '.');
+      if (atLeast) stats.notes.push('Read ' + plural(atLeast, 'quantity', 'quantities') + ' like “10+” as the number given, so you never sell more than your supplier promised.');
+      if (perPack) stats.warnings.push(plural(perPack, 'price is', 'prices are') + ' per case, box or dozen, not per item. Check ' + (perPack > 1 ? 'them' : 'it') + ' before you import.');
       if (badPrices) stats.warnings.push(plural(badPrices, 'price is', 'prices are') + ' not a number and ' + (badPrices > 1 ? 'were' : 'was') + ' left as-is. Shopify will reject ' + (badPrices > 1 ? 'them' : 'it') + '.');
-      if (blanked) stats.notes.push('Left ' + plural(blanked, 'price', 'prices') + ' like "n/a" blank, because Shopify only accepts numbers there.');
+      if (blanked) stats.notes.push('Left ' + plural(blanked, 'price', 'prices') + ' like “n/a” or “call for price” blank, because Shopify only accepts numbers there.');
       if (badQty) stats.warnings.push(plural(badQty, 'quantity or weight is', 'quantities or weights are') + ' not a whole number and ' + (badQty > 1 ? 'were' : 'was') + ' left as-is.');
       stats.lineEnding = '\n';
     } else if (opt.preset === 'quickbooks') {
       const { roleOf, indexOf } = assignQbRoles(keys);
       // Payment apps (PayPal, Stripe) list Gross, Fee and Net: Net is what reached the balance.
-      const netIdx = keys.findIndex((k) => k === 'net' || k === 'net amount');
+      const netIdx = keys.findIndex((k) => /^net( amount| total)?$/.test(k));
       if (netIdx !== -1 && keys.some((k) => /^fees?$/.test(k)) && indexOf.Amount !== netIdx) {
         if (indexOf.Amount !== undefined) roleOf[indexOf.Amount] = null;
         roleOf[netIdx] = 'Amount'; indexOf.Amount = netIdx;
@@ -833,8 +946,19 @@
         const curs = [...new Set(body.map((r) => cleanText(r[cu] == null ? '' : r[cu], true).toUpperCase()).filter(Boolean))];
         if (curs.length > 1) stats.warnings.push('This file mixes currencies (' + curs.slice(0, 4).join(', ') + '). A QuickBooks bank account holds one currency, so split the rows by currency and import each into its own account.');
       }
+      // Shopify Payments lists an order number instead of a description: "charge #1001".
+      const od = keys.findIndex((k, i) => roleOf[i] === null && /^(order|order number|order id|invoice|invoice number)$/.test(k));
+      // Other columns that describe the payment, for rows where the main one is blank.
+      const alt = keys.map((k, i) => i).filter((i) => i !== de && i !== de2 && roleOf[i] === null && /^(description|full description|name|payee|merchant|merchant name|counter ?party|payment reference|reference|memo|note|notes and tags|bank description|narrative|details)$/.test(keys[i]));
+      const describe = (r) => {
+        const cell = (i) => (i === undefined || i === -1 ? '' : cleanText(r[i] == null ? '' : r[i], true));
+        const main = cell(de), more = cell(de2);
+        if (main || more) return main && more ? main + ' ' + more : main || more;
+        for (const i of alt) if (/[^\W\d_]/u.test(cell(i))) return cell(i);
+        return (cell(ty) + ' ' + cell(od)).trim();
+      };
       if (di === undefined) stats.warnings.push('No date column was found. QuickBooks needs a "Date" column.');
-      if (de === undefined) stats.warnings.push('No description column was found. QuickBooks needs a "Description" column.');
+      if (de === undefined && !(ty !== -1 && od !== -1)) stats.warnings.push('No description column was found. QuickBooks needs a "Description" column.');
       if (am === undefined && db === undefined && cr === undefined) stats.warnings.push('No amount column was found. QuickBooks needs an "Amount" column, or "Credit" and "Debit".');
       const order = di === undefined ? opt.dateFormat : detectDateOrder(body.map((r) => r[di] || ''), opt.dateFormat);
       if (di !== undefined && order !== opt.dateFormat) {
@@ -856,8 +980,63 @@
       stats.headerChanges = stats.headerChanges.filter((c) => c.from !== c.to);
 
       const bi = keys.findIndex((k) => /\b(balance|bal|saldo|solde|kontostand)\b/.test(k));
+      // One row's signed amount: { amount: number | null, bad: unreadable cells, text: the first unreadable one }.
+      const readAmount = (r) => {
+        const cell = (i) => (i === undefined ? '' : cleanText(r[i] == null ? '' : r[i], true));
+        const res = { amount: null, bad: 0, text: '' };
+        const read = (i, sign) => {
+          const t = cell(i);
+          if (!t) return;
+          const n = parseAmount(t);
+          if (Number.isNaN(n)) { res.bad++; res.text = res.text || t; return; }
+          res.amount = (res.amount || 0) + sign * Math.abs(n) * (i === am ? Math.sign(n) || 1 : 1);
+        };
+        // A signed amount column wins; separate money out / money in columns fill in when it's blank.
+        if (am !== undefined && cell(am) !== '') read(am, dir !== -1 && MONEY_OUT.test(cell(dir)) ? -1 : 1);
+        else {
+          if (db !== undefined) read(db, -1);
+          if (cr !== undefined) read(cr, 1);
+        }
+        return res;
+      };
+      // PayPal, Stripe, Shopify and Square list the sale, the fee and what's left. Bookkeepers record the sale
+      // and the fee separately, so the difference between the two is known exactly for every row.
+      const grossIdx = netIdx === -1 ? -1 : [/^gross( amount)?$/, /^total collected$/, /^(transaction )?amount$/].reduce((f, re) => (f !== -1 ? f : keys.findIndex((k, i) => i !== netIdx && re.test(k))), -1);
+      const feeCol = keys.findIndex((k) => /^fees?$/.test(k));
+      const grossOf = (r, net) => {
+        if (grossIdx === -1 || am !== netIdx || feeCol === -1 || net === null) return null;
+        const g = parseAmount(cleanText(r[grossIdx] == null ? '' : r[grossIdx], true)), f = parseAmount(cleanText(r[feeCol] == null ? '' : r[feeCol], true));
+        // Only when sale and fee really add up to the net: a file with tax or tips in between is left alone.
+        if (g === null || Number.isNaN(g) || !f || Math.abs(Math.abs(g - net) - Math.abs(f)) > 0.005) return null;
+        return g;
+      };
+      const dated = body.filter((r) => di !== undefined && parseDate(cleanText(r[di] || '', true), order) && !isBalanceLine(describe(r)));
+      // Revolut keeps the fee in its own column, on top of the amount. The balance shows whether it was charged.
+      let feeIdx = am !== undefined && netIdx === -1 ? keys.findIndex((k, i) => roleOf[i] === null && /^(fee|fees|total fees)$/.test(k)) : -1;
+      const feeOf = (r) => { const n = parseAmount(cleanText(r[feeIdx] == null ? '' : r[feeIdx], true)); return n ? Math.abs(n) : 0; };
+      if (feeIdx !== -1) {
+        const charged = dated.filter((r) => feeOf(r)).length;
+        const amts = dated.map((r) => readAmount(r).amount), bals = dated.map((r) => (bi === -1 ? null : parseAmount(r[bi])));
+        const fit = (list) => { const c = checkBalances(list.map((n) => (n === null ? 0 : n)), bals, null); return c ? c.ok - c.bad.length : 0; };
+        const proven = bi !== -1 && fit(amts.map((n, i) => (n || 0) - feeOf(dated[i]))) > fit(amts);
+        if (charged && (proven || (keys.includes('started date') && keys.includes('completed date')))) {
+          stats.notes.push('Took the fee off ' + plural(charged, 'transaction', 'transactions') + ', because your bank lists fees in a separate column.');
+        } else feeIdx = -1;
+      }
+      const signs = dated.map((r) => ({ text: describe(r), amount: readAmount(r).amount }));
+      const isCard = am !== undefined && bi === -1 && dir === -1 && cardSigns(keys, signs, opt.card);
+      const flip = isCard !== !!opt.swapSigns;
+      stats.cardFlipped = isCard;
+      if (flip && isCard) stats.notes.push('This looks like a credit card file, where purchases are listed as positive numbers. Turned them around so purchases count as money out and payments as money in.');
+      else if (!isCard && !opt.swapSigns && am !== undefined && bi === -1 && dir === -1 && netIdx === -1 && signs.length >= 5 && signs.every((x) => x.amount > 0)) {
+        stats.notes.push('Every amount in this file is money in. If they are really purchases, tick “Swap money in and money out”.');
+      }
+      const fees = { count: 0, total: 0 };
+      // Files listed newest first need each pair the other way up, so the running balance still adds up.
+      const netCheck = opt.splitFees && bi !== -1 ? checkBalances(dated.map((r) => readAmount(r).amount || 0), dated.map((r) => parseAmount(r[bi])), null) : null;
+      let lastDate = '', carried = 0;
       let skipped = 0, opening = null, seenTxn = false;
-      outRows = body.map((r) => {
+      outRows = body.flatMap((r) => {
         const cell = (i) => (i === undefined ? '' : cleanText(r[i] == null ? '' : r[i], true));
         // Balance and total lines are not transactions: QuickBooks would import them as money moving.
         const dsc = cell(de);
@@ -873,40 +1052,29 @@
             const cb = parseAmount(bi !== -1 && cell(bi) ? cell(bi) : [am, cr, db].map(cell).find((t) => t) || '');
             if (!Number.isNaN(cb)) qbClosing = cb;
           }
-          skipped++; return null;
+          skipped++; return [];
         }
         if (r.some((c) => String(c || '').trim() !== '')) seenTxn = true;
         let date = cell(di);
+        // Printed statements show the date once and leave it blank for the day's other transactions.
+        if (!date && hasAmount && lastDate) { date = lastDate; carried++; }
         if (date) {
+          if (parseDate(date, order)) lastDate = date;
           const p = parseDate(date, order);
           if (p) { const f = formatDate(p, opt.dateFormat); if (f !== date) stats.datesFixed++; date = f; }
           else badDates++;
         }
-        let desc = cell(de);
-        if (de2 !== -1 && cell(de2)) desc = desc ? desc + ' ' + cell(de2) : cell(de2);
-        if (!desc && ty !== -1) desc = cell(ty);
-        let amount = null, rawAmountText = '';
-        const read = (i, sign) => {
-          const t = cell(i);
-          if (!t) return;
-          const n = parseAmount(t);
-          if (Number.isNaN(n)) { badAmounts++; rawAmountText = rawAmountText || t; return; }
-          amount = (amount || 0) + sign * Math.abs(n) * (i === am ? Math.sign(n) || 1 : 1);
-        };
-        // A signed amount column wins; separate money out / money in columns fill in when it's blank.
-        if (am !== undefined && cell(am) !== '') read(am, dir !== -1 && MONEY_OUT.test(cell(dir)) ? -1 : 1);
-        else {
-          if (db !== undefined) read(db, -1);
-          if (cr !== undefined) read(cr, 1);
-        }
-        let out;
-        if (fourCol) {
-          const credit = amount !== null && amount > 0 ? formatMoney(amount) : '';
-          const debit = amount !== null && amount < 0 ? formatMoney(-amount) : '';
-          out = [date, desc, credit || (amount === null ? rawAmountText : ''), debit];
-        } else {
-          out = [date, desc, amount === null ? rawAmountText : formatMoney(amount)];
-        }
+        const desc = describe(r);
+        const got = readAmount(r);
+        badAmounts += got.bad;
+        const rawAmountText = got.text;
+        let amount = got.amount;
+        if (amount !== null && feeIdx !== -1) amount -= feeOf(r);
+        if (amount !== null && flip) amount = amount === 0 ? 0 : -amount;
+        const line = (text, n) => (fourCol
+          ? [date, text, (n !== null && n > 0 ? formatMoney(n) : '') || (n === null ? rawAmountText : ''), n !== null && n < 0 ? formatMoney(-n) : '']
+          : [date, text, n === null ? rawAmountText : formatMoney(n)]);
+        const out = line(desc, amount);
         const original = [r[di], r[de], r[am], r[db], r[cr]].filter((x) => x !== undefined).map(String);
         if (out.slice(2).some((v) => v && !original.includes(v))) stats.amountsFixed++;
         const full = out.concat(extraIdx.map((i) => cleanText(r[i] == null ? '' : r[i], true)));
@@ -914,10 +1082,25 @@
         const bal = balText ? parseAmount(balText) : null;
         // Two identical coffees on the same day are real: compare whole source rows, balance included.
         rowMeta.set(full, { amt: amount === null ? NaN : amount, bal: bal === null || Number.isNaN(bal) ? null : bal, key: JSON.stringify(r) });
-        return full;
-      }).filter((r) => r !== null);
+        const gross = grossOf(r, got.amount);
+        if (gross === null) return [full];
+        const fee = Math.round((got.amount - gross) * 100) / 100;
+        fees.count++; fees.total -= fee;
+        if (!opt.splitFees) return [full];
+        const extra = full.slice(out.length), meta = rowMeta.get(full), s = flip ? -1 : 1;
+        const sale = line(desc, s * gross).concat(extra), charge = line(('Payment processing fee: ' + desc).trim(), s * fee).concat(extra);
+        rowMeta.set(sale, { amt: s * gross, bal: null, key: meta.key + '|sale' });
+        rowMeta.set(charge, { amt: s * fee, bal: meta.bal, key: meta.key + '|fee' });
+        return netCheck && netCheck.reverse ? [charge, sale] : [sale, charge];
+      });
+      if (fees.count) stats.fees = { count: fees.count, total: Math.round(fees.total * 100) / 100, split: !!opt.splitFees };
+      if (fees.count && opt.splitFees) {
+        stats.notes = stats.notes.filter((n) => !/column \(after fees\)/.test(n));
+        stats.notes.push('Listed the full amount and the fee as two lines for ' + plural(fees.count, 'payment', 'payments') + '. Together they still add up to what reached your account.');
+      }
       qbOpening = opening;
       if (skipped) stats.notes.push('Skipped ' + plural(skipped, 'balance or total line', 'balance and total lines') + ', because they aren’t transactions.');
+      if (carried) stats.notes.push('Filled in the date for ' + plural(carried, 'transaction', 'transactions') + ' your statement listed under the same day.');
       if (badDates) stats.warnings.push(plural(badDates, 'date', 'dates') + ' could not be read and ' + (badDates > 1 ? 'were' : 'was') + ' left as-is. QuickBooks needs one date format for every row.');
       if (badAmounts) stats.warnings.push(plural(badAmounts, 'amount is', 'amounts are') + ' not a number and ' + (badAmounts > 1 ? 'were' : 'was') + ' left as-is.');
       stats.lineEnding = '\r\n';

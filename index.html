@@ -160,6 +160,7 @@
               <label class="hidden" id="extrasWrap"><input type="checkbox" id="optExtras" checked /> Fill in handles, SEO titles and tags, and check image links</label>
               <label class="hidden" id="qbOnlyWrap"><input type="checkbox" id="optQbOnly" checked /> Keep only QuickBooks columns</label>
               <label class="hidden" id="catWrap"><input type="checkbox" id="optCategories" /> Add a Category column <span class="opt-eg">(Starbucks → Meals)</span></label>
+              <label class="hidden" id="swapWrap"><input type="checkbox" id="optSwap" /> Swap money in and money out <span class="opt-eg">(if purchases show as income)</span></label>
             </div>
 
             <span class="step-label">2 · Add your file</span>
@@ -235,6 +236,13 @@
                 </div>
                 <button type="button" class="link-btn" id="priceChoose">Choose the earlier list</button>
                 <input type="file" id="priceFile" accept=".csv,.tsv,.txt,.xlsx,.xlsm,.pdf,.docx,image/*" hidden />
+              </section>
+              <section class="year-box hidden" id="feeBox" aria-labelledby="feeTitle">
+                <div class="qbo-head"><strong id="feeTitle">Sales and fees</strong><span class="pro-tag">Pro</span></div>
+                <p class="year-headline" id="feeHeadline" role="status"></p>
+                <p class="qbo-sub">Your books should show the full sale and the fee, not just what was left. For a $100.00 sale with a $3.20 fee, you get a line for 100.00 and a line for -3.20.</p>
+                <label class="fee-toggle"><input type="checkbox" id="optFees" /> List sales and fees on separate lines</label>
+                <p class="qbo-msg" id="feeMsg" role="status"></p>
               </section>
               <div class="mapping" id="mapping"></div>
               <div class="preview" id="preview"></div>
@@ -421,6 +429,7 @@
           <ul>
             <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>Unlimited files every month</li>
             <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>QuickBooks .QBO bank feed files</li>
+            <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>PayPal, Stripe and Shopify sales and fees on separate lines</li>
             <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>Remembers your corrections: change “AMZN MKTP” to “Amazon” once and it’s done next month</li>
             <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>Client folders: each client’s names, categories and account codes kept separate</li>
             <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>Year check: finds missing months and balances that don’t match, with a client report</li>
