@@ -8,8 +8,8 @@
   },
   "vars": {
     "STRIPE_PRODUCT": "prod_VmXk04KBr6fUAu",
-    // Stripe's customer portal login page (https://billing.stripe.com/p/login/...). Empty hides "Manage plan".
-    "MANAGE_URL": ""
+    // Stripe's customer portal login page (https://billing.stripe.com/p/login/...). Customers cancel there. Empty hides "Manage plan".
+    "MANAGE_URL": "https://billing.stripe.com/p/login/5kQ4gA9CRbyug3AdODfnO00"
   },
   // Slows down guessing at the last 4 card digits when logging in.
   "ratelimits": [{ "name": "LOGIN_LIMIT", "namespace_id": "4101", "simple": { "limit": 5, "period": 60 } }],
