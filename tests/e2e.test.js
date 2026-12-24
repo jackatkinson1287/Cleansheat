@@ -748,6 +748,7 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
       assert.match(await p.textContent('#memoryMsg'), /“AMZN MKTP US\*2K4X9” will be “Amazon” from now on\. 1 similar row here changed too\./);
       assert.deepEqual(await col(2), ['Amazon', 'E-TRANSFER 1011', 'Amazon', 'Mystery LLC']);
       assert.equal((await col(3))[3], '-13.00');
+      assert.match(await p.textContent('#catSummary'), /Uncategorized113\.00/, 'category totals follow an edited amount');
       if (SHOTS) { await p.locator('#memoryBox summary').click(); await p.locator('#result').screenshot({ path: path.join(SHOTS, 'corrections.png') }); await p.locator('#memoryBox summary').click(); }
       await p.click('#memoryMsg button');
       assert.deepEqual((await col(2)).slice(0, 3), ['AMZN MKTP US*2K4X9', 'E-TRANSFER 1011', 'AMZN MKTP US*9ZZ2']);

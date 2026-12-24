@@ -716,7 +716,11 @@
   }
   function noticeCorrection(i, j) {
     const r = lastResult;
-    if (!r || !r.sources || !r.rows[i] || (j !== r.nameCol && j !== r.catCol)) return;
+    if (!r || !r.sources || !r.rows[i]) return;
+    if (/^(Amount|Credit|Debit)$/.test(r.headers[j])) { // keep "Spending by category" in step with the rows
+      r.items[i].amount = rowAmount(r.rows[i]); r.stats.categories = window.CleanSheetCategories.summarize(r.items); renderCategories();
+    }
+    if (j !== r.nameCol && j !== r.catCol) return;
     const source = r.sources[i], key = M.key(source), value = r.rows[i][j].trim();
     const isName = j === r.nameCol;
     if (!isName) { r.items[i].category = value || 'Uncategorized'; r.stats.categories = window.CleanSheetCategories.summarize(r.items); renderCategories(); }
