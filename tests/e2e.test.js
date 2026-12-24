@@ -836,6 +836,201 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
       await ctx10.close();
     });
 
+    await t.test('corrections: Pro remembers a name and a category, free is offered it, and they can be undone', async () => {
+      const c = await browser.newContext({ acceptDownloads: true, viewport: { width: 1360, height: 900 } }), p = await c.newPage();
+      const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+      const file = (month, a, b) => ({ name: 'bank-' + month + '.csv', mimeType: 'text/csv', buffer: Buffer.from('Date,Description,Amount\n' +
+        [['02', 'AMZN MKTP US*' + a, '-20.00'], ['05', 'E-TRANSFER 10' + month, '-300.00'], ['09', 'AMZN MKTP US*' + b, '-8.00'], ['11', 'Mystery LLC', '-12.00']].map((r) => month + '/' + r[0] + '/2026,' + r[1] + ',' + r[2]).join('\n')) });
+      const col = (n) => p.$$eval('#preview tbody tr', (t, k) => t.map((r) => r.cells[k].textContent), n);
+      const edit = async (row, cell, text) => { const td = p.locator('#preview tbody tr').nth(row).locator('td').nth(cell); await td.click(); await td.fill(text); await td.press('Enter'); };
+      const add = async (f) => { await p.setInputFiles('#fileInput', f); await p.waitForFunction((n) => document.getElementById('fileChip').textContent.includes(n), f.name); };
+      await p.goto(base);
+      await p.click('label[for=p-quickbooks]');
+      await p.check('#optCategories');
+      await add(file('11', '2K4X9', '9ZZ1'));
+
+      await edit(0, 2, 'Amazon');
+      assert.match(await p.textContent('#memoryMsg'), /Changed for this file\. Want Importoro to remember it next month\? Get Pro/);
+      assert.deepEqual((await col(2)).slice(0, 3), ['Amazon', 'E-TRANSFER 1011', 'AMZN MKTP US*9ZZ1']);
+      assert.ok(await p.isHidden('#memoryBox'));
+
+      await logIn(p); await proBadge(p);
+      await add(file('11', '2K4X9', '9ZZ2'));
+      await edit(3, 3, '-13.00'); // an ordinary fix must survive the rows being updated
+      await edit(0, 2, 'Amazon');
+      assert.match(await p.textContent('#memoryMsg'), /“AMZN MKTP US\*2K4X9” will be “Amazon” from now on\. 1 similar row here changed too\./);
+      assert.deepEqual(await col(2), ['Amazon', 'E-TRANSFER 1011', 'Amazon', 'Mystery LLC']);
+      assert.equal((await col(3))[3], '-13.00');
+      assert.match(await p.textContent('#catSummary'), /Uncategorized113\.00/, 'category totals follow an edited amount');
+      if (SHOTS) { await p.locator('#memoryBox summary').click(); await p.locator('#result').screenshot({ path: path.join(SHOTS, 'corrections.png') }); await p.locator('#memoryBox summary').click(); }
+      await p.click('#memoryMsg button');
+      assert.deepEqual((await col(2)).slice(0, 3), ['AMZN MKTP US*2K4X9', 'E-TRANSFER 1011', 'AMZN MKTP US*9ZZ2']);
+      await edit(2, 2, 'Amazon');
+      await edit(3, 4, 'Rent');
+      assert.ok((await p.textContent('#catSummary')).includes('Rent'));
+      await edit(1, 2, 'Dana');
+      assert.match(await p.textContent('#memoryMsg'), /too general to remember/);
+      assert.equal(await p.textContent('#memoryCount'), '2');
+
+      // Next month, after closing the tab.
+      await p.reload(); await proBadge(p);
+      await p.click('label[for=p-quickbooks]');
+      await p.check('#optCategories');
+      await add(file('12', '7H1Q3', 'B0B0'));
+      assert.deepEqual(await col(2), ['Amazon', 'E-TRANSFER 1012', 'Amazon', 'Mystery LLC']);
+      assert.equal((await col(4))[3], 'Rent');
+      assert.match(await p.textContent('#chips'), /3 corrections remembered/);
+      const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#downloadBtn')]);
+      assert.match(fs.readFileSync(await dl.path(), 'utf8'), /12\/02\/2026,Amazon,-20\.00/);
+      const [q] = await Promise.all([p.waitForEvent('download'), p.click('#qboBtn')]);
+      assert.match(fs.readFileSync(await q.path(), 'utf8'), /<NAME>Amazon\r\n<MEMO>AMZN MKTP US\*7H1Q3/);
+
+      // The list: change one, forget the other.
+      await p.locator('#memoryBox summary').click();
+      await p.fill('#memoryList li:first-child input', 'Amazon.com');
+      await p.locator('#memoryList li:first-child input').press('Enter');
+      await p.waitForFunction(() => document.querySelector('#preview tbody tr').cells[2].textContent === 'Amazon.com');
+      await p.locator('#memoryList li:last-child button').click();
+      assert.equal((await col(4))[3], 'Uncategorized');
+      assert.equal(await p.textContent('#memoryCount'), '1');
+
+      // Several files at once, and Xero's coded layout.
+      await p.setInputFiles('#fileInput', [file('11', 'Q1', 'Q2'), file('12', 'Q3', 'Q4')]);
+      await p.waitForFunction(() => document.getElementById('fileChip').textContent.includes('combined'));
+      assert.equal((await col(2)).filter((x) => x === 'Amazon.com').length, 4);
+      await p.selectOption('#qbLayout', 'xero-coded');
+      assert.equal((await col(3))[0], 'Amazon.com');
+      await edit(0, 3, 'Amazon');
+      assert.equal((await col(3)).filter((x) => x === 'Amazon').length, 4);
+      await p.click('label[for=p-shopify]');
+      assert.ok(await p.isHidden('#memoryBox'));
+      await p.setViewportSize({ width: 375, height: 800 });
+      await p.click('label[for=p-quickbooks]');
+      assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scrolling');
+      assert.deepEqual(errs, []);
+      await c.close();
+    });
+
+    await t.test('clients: settings stay separate, survive a backup, and a deleted client can come back', async () => {
+      const c = await browser.newContext({ acceptDownloads: true, viewport: { width: 1360, height: 900 } }), p = await c.newPage();
+      const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+      const bank = { name: 'bank.csv', mimeType: 'text/csv', buffer: Buffer.from('Date,Description,Amount\n12/02/2026,AMZN MKTP US*2K4X9,-20.00\n12/05/2026,Mystery LLC,-12.00') };
+      const names = () => p.$$eval('#preview tbody tr', (t) => t.map((r) => r.cells[2].textContent));
+      const rename = async (row, text) => { const td = p.locator('#preview tbody tr').nth(row).locator('td').nth(2); await td.click(); await td.fill(text); await td.press('Enter'); };
+      const addClient = async (n) => { await p.click('#clientNew'); await p.fill('#clientName', n); await p.press('#clientName', 'Enter'); };
+      await p.goto(base);
+      assert.ok(await p.isHidden('#clientBar'), 'only for bank files');
+      await p.click('label[for=p-quickbooks]');
+      await p.click('#clientNew');
+      assert.match(await p.textContent('#clientMsg'), /part of Pro/);
+      await logIn(p); await proBadge(p);
+      await p.setInputFiles('#fileInput', bank);
+      await p.waitForSelector('#preview table');
+      await rename(0, 'Amazon');
+
+      await addClient('Maple Bakery');
+      assert.deepEqual(await names(), ['Amazon', 'Mystery LLC'], 'a new client starts with a copy of the settings in use');
+      await rename(1, 'Maple Rent');
+      await p.fill('#qboAcct', '1111');
+      const [q] = await Promise.all([p.waitForEvent('download'), p.click('#qboBtn')]);
+      assert.equal(q.suggestedFilename(), 'Maple Bakery - bank_cleaned.qbo');
+      if (SHOTS) { await p.click('#clientMore summary'); await p.locator('.app-left').screenshot({ path: path.join(SHOTS, 'clients.png') }); await p.click('#clientMore summary'); }
+
+      await p.selectOption('#clientSelect', '');
+      assert.deepEqual(await names(), ['Amazon', 'Mystery LLC'], 'Maple’s correction isn’t used for anyone else');
+      assert.equal(await p.inputValue('#qboAcct'), '');
+      await addClient('Birch Co');
+      await rename(0, 'Birch stock');
+      await rename(1, 'x'); // changes in the preview are reset when the client changes, and it says so
+      await p.selectOption('#clientSelect', { label: 'Maple Bakery' });
+      assert.deepEqual(await names(), ['Amazon', 'Maple Rent']);
+      assert.equal(await p.inputValue('#qboAcct'), '1111');
+      assert.match(await p.textContent('#memoryMsg'), /cleaned again with Maple Bakery’s settings/);
+      assert.match(await p.textContent('#chips'), /Maple Bakery/);
+      assert.equal(await p.inputValue('#yearClient'), 'Maple Bakery');
+      await addClient('maple bakery');
+      assert.match(await p.textContent('#clientMsg'), /already have Maple Bakery/);
+
+      await p.reload(); await proBadge(p);
+      await p.click('label[for=p-quickbooks]');
+      assert.equal(await p.$eval('#clientSelect', (s) => s.selectedOptions[0].textContent), 'Maple Bakery');
+      await p.click('#clientMore summary');
+      const [b] = await Promise.all([p.waitForEvent('download'), p.click('#clientBackup')]);
+      const saved = fs.readFileSync(await b.path());
+      await p.click('#clientDelete');
+      assert.match(await p.textContent('#clientDelete'), /Delete Maple Bakery and its settings\?/);
+      await p.click('#clientDelete');
+      assert.equal(await p.locator('#clientSelect option').count(), 2);
+      await p.click('#clientMsg button');
+      await p.setInputFiles('#fileInput', bank);
+      await p.waitForSelector('#preview table');
+      assert.deepEqual(await names(), ['Amazon', 'Maple Rent']);
+      await p.fill('#clientRename', 'Maple & Co'); await p.press('#clientRename', 'Enter');
+      assert.match(await p.textContent('#clientSelect'), /Maple & Co/);
+
+      // On another computer.
+      const c2 = await browser.newContext(), p2 = await c2.newPage();
+      p2.on('pageerror', (e) => errs.push(e.message));
+      await p2.goto(base);
+      await p2.click('label[for=p-quickbooks]');
+      await logIn(p2); await proBadge(p2);
+      await p2.click('#clientMore summary');
+      await p2.setInputFiles('#clientFile', { name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{}') });
+      await p2.waitForFunction(() => /isn’t an Importoro/.test(document.getElementById('clientMsg').textContent));
+      await p2.setInputFiles('#clientFile', { name: 'b.json', mimeType: 'application/json', buffer: saved });
+      await p2.waitForFunction(() => /2 new clients/.test(document.getElementById('clientMsg').textContent));
+      await p2.selectOption('#clientSelect', { label: 'Birch Co' });
+      await p2.setInputFiles('#fileInput', bank);
+      await p2.waitForSelector('#preview table');
+      assert.equal(await p2.$eval('#preview tbody tr', (r) => r.cells[2].textContent), 'Birch stock');
+      await p2.setViewportSize({ width: 375, height: 800 });
+      assert.ok(await p2.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scrolling');
+      await c2.close();
+      assert.deepEqual(errs, []);
+      await c.close();
+    });
+
+    await t.test('price changes: the counts are free, Pro gets the list and a file with only what changed', async () => {
+      const c = await browser.newContext({ acceptDownloads: true, viewport: { width: 1360, height: 900 } }), p = await c.newPage();
+      const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+      const list = (name, rows) => ({ name, mimeType: 'text/csv', buffer: Buffer.from('Item SKU,Product Name,Retail Price\n' + rows.join('\n')) });
+      await p.goto(base);
+      await p.setInputFiles('#fileInput', list('december.csv', ['m-1,Mug,$12.00', 'p-1,Plate,$180.00', 'b-1,Bowl,$5.00', 's-1,Spoon,$3.00']));
+      await p.waitForSelector('#priceBox:not(.hidden)');
+      await p.setInputFiles('#priceFile', list('november.csv', ['m-1,Mug,$10.00', 'p-1,Plate,$18.00', 'b-1,Bowl,$5.00', 'f-1,Fork,$2.00']));
+      await p.waitForFunction(() => document.getElementById('priceHeadline').textContent);
+      assert.equal(await p.textContent('#priceHeadline'), '2 prices went up, 1 new product, 1 product gone');
+      assert.match(await p.textContent('#priceMsg'), /Compared with november\.csv\. 1 price changed by half or more.*Get Pro/);
+      assert.equal(await p.locator('#priceTable tr').count(), 0);
+      assert.ok(await p.isHidden('#priceUpdate'));
+
+      await logIn(p); await proBadge(p);
+      assert.deepEqual(await p.$$eval('#priceTable tbody tr', (t) => t.map((r) => [...r.cells].map((x) => x.textContent))),
+        [['Plate', '18.00', '180.00', '+900%'], ['Mug', '10.00', '12.00', '+20%'], ['Spoon', '', '3.00', 'New'], ['Fork', '2.00', '', 'Gone']]);
+      if (SHOTS) { await p.waitForTimeout(3600); await p.locator('#priceBox').screenshot({ path: path.join(SHOTS, 'prices.png') }); }
+      const td = p.locator('#preview tbody tr').nth(1).locator('td').nth(3); // fix the typo first
+      await td.click(); await td.fill('18.00'); await td.press('Enter');
+      const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#priceUpdate')]);
+      assert.equal(dl.suggestedFilename(), 'december_changes_only.csv');
+      const text = fs.readFileSync(await dl.path(), 'utf8');
+      assert.match(text, /Mug/); assert.match(text, /Spoon/); assert.doesNotMatch(text, /Plate|Bowl|Fork/);
+
+      // An earlier list as a PDF shows progress while it's read; the result and the edit come back.
+      await p.setInputFiles('#priceFile', path.join(FIX, 'supplier-pricelist.pdf'));
+      await p.waitForFunction(() => /same supplier|same kind|went|Nothing/.test(document.getElementById('priceBox').textContent) && !document.querySelector('#notices .loading'));
+      assert.equal(await td.textContent(), '18.00');
+      await p.setInputFiles('#priceFile', path.join(FIX, 'corrupt.pdf'));
+      await p.waitForFunction(() => /couldn’t open this PDF/.test(document.getElementById('priceMsg').textContent));
+      assert.equal(await td.textContent(), '18.00');
+      await p.click('label[for=p-quickbooks]');
+      assert.ok(await p.isHidden('#priceBox'));
+      await p.click('label[for=p-shopify]');
+      await p.setViewportSize({ width: 375, height: 800 });
+      assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scrolling');
+      assert.deepEqual(errs, []);
+      await c.close();
+    });
+
     await t.test('landing page button opens the tool set up for Xero, and account codes can be changed', async () => {
       const ctx11 = await browser.newContext();
       const p11 = await ctx11.newPage();
