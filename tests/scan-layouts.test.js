@@ -35,12 +35,11 @@ test('Photos and scans: every row matches the known answer', { skip: !chromium &
         const res = await page.evaluate(async ([b64, meta]) => {
           const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
           const pdf = meta.file.endsWith('.pdf') ? await CleanSheetDocs.readScannedPdf(bytes) : await CleanSheetDocs.readImage(new Blob([bytes]));
-          const r = CleanSheet.cleanCsv(CleanSheet.serializeCSV(pdf.rows), { preset: meta.preset, dateFormat: meta.dateFormat || 'MDY', qbLayout: '3', repairAmounts: true });
+          const r = CleanSheet.cleanCsv(CleanSheet.serializeCSV(pdf.rows), { preset: meta.preset, dateFormat: meta.dateFormat || 'MDY', qbLayout: '3', repairAmounts: true, card: pdf.card });
           return { rows: r.rows, warnings: r.stats.warnings, bc: r.stats.balanceCheck };
         }, [b64, meta]);
-        // Card statements keep the sign printed on the statement (charges positive).
-        let expect = meta.expect || meta.expectShopify;
-        if (meta.source.startsWith('d-')) expect = expect.map(([d, s, a]) => [d, s, (-parseFloat(a)).toFixed(2)]);
+        // The card statement prints charges as positive numbers; they come out as money out.
+        const expect = meta.expect || meta.expectShopify;
         const got = res.rows.map((r) => r.slice(0, meta.preset === 'shopify' ? 5 : 3));
         assert.equal(got.length, expect.length, 'row count');
         const dist = (a, b) => { const d = Array.from({ length: b.length + 1 }, (_, i) => i); for (let i = 1; i <= a.length; i++) { let p = d[0]; d[0] = i; for (let j = 1; j <= b.length; j++) { const q = d[j]; d[j] = Math.min(d[j] + 1, d[j - 1] + 1, p + (a[i - 1] === b[j - 1] ? 0 : 1)); p = q; } } return d[b.length]; };

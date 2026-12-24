@@ -918,6 +918,66 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
       await c.close();
     });
 
+    await t.test('sales and fees: free is offered it, Pro gets both lines, also for combined files', async () => {
+      const c = await browser.newContext({ acceptDownloads: true, viewport: { width: 1360, height: 900 } });
+      const p = await c.newPage();
+      const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+      await p.goto(base);
+      await p.click('label[for=p-quickbooks]');
+      const month = (m, a, f) => ({ name: 'paypal-' + m + '.csv', mimeType: 'text/csv', buffer: Buffer.from('Date,Name,Type,Status,Currency,Gross,Fee,Net,Transaction ID\n0' + m + '/05/2026,Joe Buyer,Website Payment,Completed,USD,' + a + ',-' + f + ',' + (a - f).toFixed(2) + ',A' + m + '\n0' + m + '/09/2026,Ann Buyer,Website Payment,Completed,USD,50.00,-2.00,48.00,B' + m + '\n') });
+      const amounts = () => p.$$eval('#preview tbody tr', (rs) => rs.map((r) => r.cells[3].textContent));
+      await p.setInputFiles('#fileInput', month(1, 100, 3.2));
+      await p.waitForSelector('#feeBox:not(.hidden)');
+      assert.match(await p.textContent('#feeHeadline'), /5\.20 in fees was taken out of 2 payments/);
+      assert.deepEqual(await amounts(), ['96.80', '48.00']);
+      await p.click('#optFees');
+      assert.match(await p.textContent('#feeMsg'), /part of Pro/);
+      assert.equal(await p.isChecked('#optFees'), false);
+      assert.deepEqual(await amounts(), ['96.80', '48.00']);
+
+      await logIn(p); await proBadge(p);
+      await p.click('#optFees');
+      await p.waitForFunction(() => document.querySelectorAll('#preview tbody tr').length === 4);
+      assert.deepEqual(await amounts(), ['100.00', '-3.20', '50.00', '-2.00']);
+      if (SHOTS) await p.locator('#tool').screenshot({ path: path.join(SHOTS, 'fees.png') });
+
+      await p.setInputFiles('#fileInput', [month(1, 100, 3.2), month(2, 200, 6.4)]);
+      await p.waitForFunction(() => /13\.60 in fees/.test(document.getElementById('feeHeadline').textContent));
+      if (!(await p.isChecked('#optFees'))) await p.click('#optFees');
+      await p.waitForFunction(() => document.querySelectorAll('#preview tbody tr').length === 8);
+      assert.deepEqual(await amounts(), ['100.00', '-3.20', '50.00', '-2.00', '200.00', '-6.40', '50.00', '-2.00']);
+
+      // A file with no fees doesn't show the box.
+      await p.setInputFiles('#fileInput', path.join(FIX, 'qb-chase-style.csv'));
+      await p.waitForFunction(() => document.getElementById('feeBox').classList.contains('hidden'));
+      assert.deepEqual(errs, []);
+      await c.close();
+    });
+
+    await t.test('card files: purchases are money out, .QBO is a credit card, and the signs can be swapped', async () => {
+      const c = await browser.newContext({ viewport: { width: 390, height: 844 } });
+      const p = await c.newPage();
+      await p.goto(base);
+      await p.click('label[for=p-quickbooks]');
+      const amounts = () => p.$$eval('#preview tbody tr', (rs) => rs.map((r) => r.cells[3].textContent));
+      const amex = 'Date,Description,Amount\n01/06/2026,DELTA AIR LINES,320.00\n01/08/2026,STAPLES,15.00\n01/11/2026,UBER,11.00\n01/15/2026,AUTOPAY PAYMENT - THANK YOU,-300.00\n';
+      await p.setInputFiles('#fileInput', { name: 'activity.csv', mimeType: 'text/csv', buffer: Buffer.from(amex) });
+      await p.waitForSelector('#result:not(.hidden)');
+      assert.deepEqual(await amounts(), ['-320.00', '-15.00', '-11.00', '300.00']);
+      assert.equal(await p.$eval('#qboType', (s) => s.selectedOptions[0].textContent), 'Credit card');
+      assert.ok(await p.isVisible('#swapWrap'));
+      await p.click('#optSwap');
+      await p.waitForFunction(() => document.querySelector('#preview tbody tr').cells[3].textContent === '320.00');
+      assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scrolling');
+      // The next file starts fresh, and an ordinary bank file is left as it is.
+      await p.setInputFiles('#fileInput', { name: 'bank.csv', mimeType: 'text/csv', buffer: Buffer.from('Date,Description,Amount\n01/06/2026,Rent,-900.00\n01/08/2026,Client,1500.00\n') });
+      await p.waitForFunction(() => document.querySelectorAll('#preview tbody tr').length === 2);
+      assert.equal(await p.isChecked('#optSwap'), false);
+      assert.deepEqual(await amounts(), ['-900.00', '1500.00']);
+      assert.notEqual(await p.$eval('#qboType', (s) => s.selectedOptions[0].textContent), 'Credit card');
+      await c.close();
+    });
+
     await t.test('landing page button opens the tool set up for Xero, and account codes can be changed', async () => {
       const ctx11 = await browser.newContext();
       const p11 = await ctx11.newPage();
