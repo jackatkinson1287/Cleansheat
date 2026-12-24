@@ -49,12 +49,25 @@
   let lastResult = null;
 
   // ---- Usage & Pro ------------------------------------------------------
-  function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } return null; }
+  // Settings that belong to a client (corrections, account codes…) are read from and saved to the chosen client.
+  const K = window.ImportoroClients;
+  let clientId = ''; try { clientId = sessionStorage.getItem('io_client') || ''; } catch (e) { /* storage blocked */ }
+  function clients() { try { return JSON.parse(plainStore('io_clients') || '{}') || {}; } catch (e) { return {}; } }
+  function client() { return clientId && proActive() ? clients()[clientId] || null : null; }
+  function saveClients(all) { const text = JSON.stringify(all); plainStore('io_clients', text); return plainStore('io_clients') === text; }
+  function store(k, v) {
+    if (!K.SCOPED.has(k) || !client()) return plainStore(k, v);
+    const all = clients(), data = all[clientId].data;
+    if (v === undefined) return Object.prototype.hasOwnProperty.call(data, k) ? data[k] : null;
+    data[k] = v; saveClients(all);
+    return null;
+  }
+  function plainStore(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } return null; }
   // Whether this browser is Pro is decided by Stripe, through /api/pro (see worker/index.mjs).
   // The time of the last "yes" is kept so Pro still works for a few days if that check can't be reached.
   const PRO_GRACE_MS = 3 * 86400000;
   try { localStorage.removeItem('cs_pro'); } catch (e) { /* storage blocked */ } // from the old access code
-  let proSeen = parseInt(store('io_pro_seen') || '0', 10) || 0;
+  let proSeen = parseInt(plainStore('io_pro_seen') || '0', 10) || 0;
   function proActive() { return Date.now() - proSeen < PRO_GRACE_MS; }
   function setPro(on) {
     proSeen = on ? Date.now() : 0;
@@ -90,6 +103,7 @@
     document.querySelectorAll('.go-pro').forEach((b) => b.classList.toggle('hidden', u.isPro && !(b.id === 'navLogin' && manageUrl)));
     if ($('navLogin')) $('navLogin').textContent = u.isPro && manageUrl ? 'Manage plan' : 'Log in';
     els.unlockWrap.classList.toggle('hidden', u.isPro);
+    renderClients();
     if (lastResult) { renderPaywall(); renderYear(); renderMemory(); }
   }
 
@@ -175,6 +189,7 @@
     els.qbOnlyWrap.classList.toggle('hidden', p !== 'quickbooks');
     $('extrasWrap').classList.toggle('hidden', p !== 'shopify');
     $('catWrap').classList.toggle('hidden', p !== 'quickbooks');
+    $('clientBar').classList.toggle('hidden', p !== 'quickbooks');
     $('taxWrap').classList.toggle('hidden', !(p === 'quickbooks' && $('qbLayout').value === 'xero-coded'));
   }
 
@@ -460,6 +475,7 @@
     $('zipBtn').classList.toggle('hidden', !(current.parts && current.parts.length > 1));
 
     els.chips.innerHTML = '';
+    if (client() && preset() === 'quickbooks') els.chips.appendChild(chip(client().name, true));
     els.chips.appendChild(chip(s.outputRows.toLocaleString() + ' rows ready', true));
     if (s.headerChanges.length) els.chips.appendChild(chip(s.headerChanges.length + ' column' + (s.headerChanges.length > 1 ? 's' : '') + ' mapped'));
     if (s.datesFixed) els.chips.appendChild(chip(s.datesFixed + ' date' + (s.datesFixed > 1 ? 's' : '') + ' standardized'));
@@ -747,6 +763,7 @@
     const rules = corrections(), keys = Object.keys(rules).sort();
     $('memoryBox').classList.toggle('hidden', !(lastResult && lastResult.sources && usage().isPro && keys.length));
     $('memoryCount').textContent = keys.length;
+    $('memoryFor').textContent = client() ? ' for ' + client().name : '';
     $('memoryList').replaceChildren(...keys.map((key) => {
       const rule = rules[key], li = document.createElement('li');
       const from = document.createElement('span'); from.className = 'memory-from'; from.textContent = rule.from;
@@ -786,7 +803,7 @@
     const fileKey = current.name + '|' + current.text.length;
     const again = store('cs_last') === fileKey;
     if (!u.isPro && u.remaining === 0 && !again) { renderPaywall(); return; }
-    const name = current.name.replace(/\.(csv|tsv|txt|xlsx|xlsm|pdf|docx|jpe?g|png|heic|heif|webp|gif|tiff?|bmp)$/i, '') + '_cleaned.csv';
+    const name = clientPrefix() + current.name.replace(/\.(csv|tsv|txt|xlsx|xlsm|pdf|docx|jpe?g|png|heic|heif|webp|gif|tiff?|bmp)$/i, '') + '_cleaned.csv';
     const csv = lastResult.edited ? C.serializeCSV([lastResult.headers].concat(lastResult.rows), lastResult.stats.lineEnding) : lastResult.csv;
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -798,6 +815,107 @@
     renderPlan();
     flash('Downloaded ' + name);
   }
+
+  // ---- Clients, part of Pro -------------------------------------------------
+  function clientPrefix() {
+    const c = preset() === 'quickbooks' && client();
+    return c ? (c.name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/^[. ]+/, '').replace(/\s+/g, ' ').trim() || 'client') + ' - ' : '';
+  }
+  function clientMessage(...parts) { $('clientMsg').replaceChildren(...parts); }
+  function renderClients() {
+    const pro = usage().isPro, all = pro ? clients() : {}, c = client(), items = K.list(all);
+    $('clientSelect').replaceChildren(new Option('No client', ''), ...items.map((x) => new Option(x.name, x.id)));
+    $('clientSelect').value = c ? clientId : '';
+    $('clientPick').classList.toggle('hidden', !items.length);
+    $('clientIntro').classList.toggle('hidden', !!items.length);
+    $('clientMore').classList.toggle('hidden', !pro);
+    $('clientEdit').classList.toggle('hidden', !c);
+    $('clientDelete').textContent = 'Delete client';
+    if (c && document.activeElement !== $('clientRename')) $('clientRename').value = c.name;
+  }
+  function chooseClient(id) {
+    clientId = id;
+    try { if (id) sessionStorage.setItem('io_client', id); else sessionStorage.removeItem('io_client'); } catch (e) { /* storage blocked */ }
+    renderClients(); loadQbo();
+    $('yearClient').value = client() ? client().name : '';
+    if (!current || preset() !== 'quickbooks') return;
+    const edited = lastResult && lastResult.edited;
+    applySetup(); run();
+    if (edited) memoryMessage('This file was cleaned again with ' + (client() ? client().name + '’s' : 'your general') + ' settings, so changes you made in the preview were reset.');
+  }
+  $('clientSelect').addEventListener('change', (e) => { clientMessage(); chooseClient(e.target.value); });
+  $('clientNew').addEventListener('click', () => {
+    clientMessage();
+    if (!usage().isPro) {
+      const a = document.createElement('a');
+      a.href = CHECKOUT_URL; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Get Pro for $10/month';
+      clientMessage('Separate settings for each client are part of Pro. ', a);
+      return;
+    }
+    $('clientForm').classList.toggle('hidden');
+    $('clientName').value = ''; $('clientName').focus();
+  });
+  $('clientForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const name = K.tidyName($('clientName').value), all = clients();
+    if (!name) { $('clientName').focus(); return; }
+    let id = K.idFor(all, name);
+    if (id) clientMessage('You already have ' + all[id].name + ', so it’s selected now.');
+    else {
+      // A new client starts with a copy of the settings in use, so nobody starts from nothing.
+      const data = {};
+      K.SCOPED.forEach((k) => { const v = store(k); if (v !== null) data[k] = v; });
+      id = Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, '0')).join('');
+      all[id] = { name, data };
+      if (!saveClients(all)) { clientMessage('Your browser is blocking storage, so Importoro can’t save this client.'); return; }
+      clientMessage(name + ' added. Corrections and account codes you change from now on are saved for ' + name + ' only.');
+    }
+    $('clientForm').classList.add('hidden');
+    chooseClient(id);
+  });
+  $('clientRename').addEventListener('change', () => {
+    const all = clients(), name = K.tidyName($('clientRename').value), taken = K.idFor(all, name);
+    if (!name || (taken && taken !== clientId) || !all[clientId]) {
+      if (taken) clientMessage('You already have a client called ' + name + '.');
+      $('clientRename').value = client() ? client().name : ''; return;
+    }
+    all[clientId].name = name; saveClients(all); renderClients();
+    $('yearClient').value = name;
+    clientMessage('Renamed to ' + name + '.');
+  });
+  // Two clicks to delete, and the last one can be undone.
+  $('clientDelete').addEventListener('click', () => {
+    const c = client(), id = clientId; if (!c) return;
+    if ($('clientDelete').textContent === 'Delete client') { $('clientDelete').textContent = 'Delete ' + c.name + ' and its settings?'; return; }
+    const all = clients(); delete all[id]; saveClients(all);
+    chooseClient('');
+    const undo = document.createElement('button');
+    undo.type = 'button'; undo.className = 'link-btn'; undo.textContent = 'Undo';
+    undo.addEventListener('click', () => { const now = clients(); now[id] = c; saveClients(now); chooseClient(id); clientMessage(c.name + ' is back.'); });
+    clientMessage(c.name + ' deleted. ', undo);
+  });
+  function generalSettings() { const g = {}; K.SCOPED.forEach((k) => { const v = plainStore(k); if (v !== null) g[k] = v; }); return g; }
+  $('clientBackup').addEventListener('click', () => {
+    const url = URL.createObjectURL(new Blob([K.backup(clients(), generalSettings())], { type: 'application/json' }));
+    const a = document.createElement('a');
+    a.href = url; a.download = 'importoro-settings-' + new Date().toISOString().slice(0, 10) + '.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    clientMessage('Backup saved to your downloads. It holds your settings, not your bank files.');
+  });
+  $('clientRestore').addEventListener('click', () => $('clientFile').click());
+  $('clientFile').addEventListener('change', async () => {
+    const f = $('clientFile').files[0]; $('clientFile').value = '';
+    if (!f) return;
+    try {
+      if (f.size > 5e6) throw new Error('This file is too big to be an Importoro settings backup.');
+      const m = K.merge(clients(), generalSettings(), K.readBackup(await f.text()));
+      if (!saveClients(m.clients)) throw new Error('Your browser is blocking storage or is full, so the backup couldn’t be added.');
+      Object.keys(m.general).forEach((k) => plainStore(k, m.general[k]));
+      chooseClient(clientId);
+      clientMessage('Backup added: ' + m.added + ' new client' + (m.added === 1 ? '' : 's') + '. Settings you already had here were kept.');
+    } catch (e) { clientMessage(e.message); }
+  });
 
   // ---- Saved setups ------------------------------------------------------
   // A setup remembers every choice made for one kind of file (a bank's export, a supplier's price list),
@@ -864,9 +982,12 @@
     $('qboBox').classList.toggle('hidden', !show);
     $('qboMsg').textContent = '';
   }
-  qbo.type.value = store('io_qbo_type') || 'CHECKING';
-  qbo.acct.value = store('io_qbo_acct') || '';
-  qbo.cur.value = store('io_qbo_cur') || (/-CA$/i.test(navigator.language || '') ? 'CAD' : 'USD');
+  function loadQbo() {
+    qbo.type.value = store('io_qbo_type') || 'CHECKING';
+    qbo.acct.value = store('io_qbo_acct') || '';
+    qbo.cur.value = store('io_qbo_cur') || (/-CA$/i.test(navigator.language || '') ? 'CAD' : 'USD');
+  }
+  loadQbo();
   qbo.acct.addEventListener('input', () => { qbo.acct.value = qbo.acct.value.replace(/\D/g, '').slice(0, 4); });
   function downloadQbo() {
     if (!lastResult || !current) return;
@@ -885,7 +1006,7 @@
         dateFormat: $('dateFormat').value, accountType: qbo.type.value, accountId: qbo.acct.value, currency: qbo.cur.value, balances: lastResult.balances, sources: lastResult.sources,
       });
     } catch (e) { qbo.msg.textContent = e.message; return; }
-    const name = current.name.replace(/\.[a-z0-9]{2,5}$/i, '') + '_cleaned.qbo';
+    const name = clientPrefix() + current.name.replace(/\.[a-z0-9]{2,5}$/i, '') + '_cleaned.qbo';
     const url = URL.createObjectURL(new Blob([out.text], { type: 'application/vnd.intu.qbo' }));
     const a = document.createElement('a');
     a.href = url; a.download = name;
@@ -977,7 +1098,7 @@
     }
     const combined = lastResult.edited ? C.serializeCSV([lastResult.headers].concat(lastResult.rows), lastResult.stats.lineEnding) : lastResult.csv;
     files.push({ name: 'all-' + current.parts.length + '-combined_cleaned.csv', text: combined });
-    const name = 'importoro-' + current.parts.length + '-files.zip';
+    const name = clientPrefix() + 'importoro-' + current.parts.length + '-files.zip';
     const url = URL.createObjectURL(new Blob([window.ImportoroZip.makeZip(files)], { type: 'application/zip' }));
     const a = document.createElement('a');
     a.href = url; a.download = name;
@@ -1098,6 +1219,7 @@
   els.unlockForm.addEventListener('submit', login);
   // Checkout opens in its own tab. When that tab unlocks Pro, unlock the one with the file in it too.
   window.addEventListener('storage', (e) => {
+    if (e.key === 'io_clients') renderClients();
     if (e.key !== 'io_pro_seen') return;
     proSeen = parseInt(e.newValue || '0', 10) || 0;
     renderPlan();
@@ -1136,6 +1258,7 @@
   }());
   renderPreset();
   renderPlan();
+  $('yearClient').value = client() ? client().name : '';
   if (params.get('session_id')) claimPurchase(params.get('session_id'));
   else refreshPro();
 })();

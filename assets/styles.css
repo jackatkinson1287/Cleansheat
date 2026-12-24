@@ -208,6 +208,18 @@ select option { background: #0f1424; }
 .welcome h2 { font-size: 24px; margin-bottom: 10px; }
 .welcome p { color: var(--ink-2); font-size: 15px; margin-bottom: 18px; }
 
+/* Clients */
+.client-bar { margin: 0 0 16px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; font-size: 13.5px; color: var(--ink-2); }
+.client-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.client-row label { display: flex; align-items: center; gap: 8px; flex: 1 1 180px; font-weight: 600; min-width: 0; }
+.client-row select, .client-row input { flex: 1; min-width: 0; height: 36px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line-2); background: #0b0f1d; color: var(--ink); font: 14px var(--font); }
+.client-row .pro-tag { margin-left: auto; }
+.client-bar details { margin-top: 8px; }
+.client-bar summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+.client-bar details > div { margin-top: 10px; }
+.client-bar details p { margin: 10px 0; font-size: 13px; color: var(--muted); }
+.client-bar details .link-btn { margin-right: 14px; font-size: 13px; }
+
 /* Saved corrections */
 .memory-msg { margin: 8px 0 0; overflow-wrap: anywhere; }
 .memory-list { margin: 10px 0 0; padding: 0; list-style: none; max-height: 320px; overflow: auto; }

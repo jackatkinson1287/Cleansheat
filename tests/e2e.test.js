@@ -797,6 +797,85 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
       await c.close();
     });
 
+    await t.test('clients: settings stay separate, survive a backup, and a deleted client can come back', async () => {
+      const c = await browser.newContext({ acceptDownloads: true, viewport: { width: 1360, height: 900 } }), p = await c.newPage();
+      const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+      const bank = { name: 'bank.csv', mimeType: 'text/csv', buffer: Buffer.from('Date,Description,Amount\n12/02/2026,AMZN MKTP US*2K4X9,-20.00\n12/05/2026,Mystery LLC,-12.00') };
+      const names = () => p.$$eval('#preview tbody tr', (t) => t.map((r) => r.cells[2].textContent));
+      const rename = async (row, text) => { const td = p.locator('#preview tbody tr').nth(row).locator('td').nth(2); await td.click(); await td.fill(text); await td.press('Enter'); };
+      const addClient = async (n) => { await p.click('#clientNew'); await p.fill('#clientName', n); await p.press('#clientName', 'Enter'); };
+      await p.goto(base);
+      assert.ok(await p.isHidden('#clientBar'), 'only for bank files');
+      await p.click('label[for=p-quickbooks]');
+      await p.click('#clientNew');
+      assert.match(await p.textContent('#clientMsg'), /part of Pro/);
+      await logIn(p); await proBadge(p);
+      await p.setInputFiles('#fileInput', bank);
+      await p.waitForSelector('#preview table');
+      await rename(0, 'Amazon');
+
+      await addClient('Maple Bakery');
+      assert.deepEqual(await names(), ['Amazon', 'Mystery LLC'], 'a new client starts with a copy of the settings in use');
+      await rename(1, 'Maple Rent');
+      await p.fill('#qboAcct', '1111');
+      const [q] = await Promise.all([p.waitForEvent('download'), p.click('#qboBtn')]);
+      assert.equal(q.suggestedFilename(), 'Maple Bakery - bank_cleaned.qbo');
+      if (SHOTS) { await p.click('#clientMore summary'); await p.locator('.app-left').screenshot({ path: path.join(SHOTS, 'clients.png') }); await p.click('#clientMore summary'); }
+
+      await p.selectOption('#clientSelect', '');
+      assert.deepEqual(await names(), ['Amazon', 'Mystery LLC'], 'Maple’s correction isn’t used for anyone else');
+      assert.equal(await p.inputValue('#qboAcct'), '');
+      await addClient('Birch Co');
+      await rename(0, 'Birch stock');
+      await rename(1, 'x'); // changes in the preview are reset when the client changes, and it says so
+      await p.selectOption('#clientSelect', { label: 'Maple Bakery' });
+      assert.deepEqual(await names(), ['Amazon', 'Maple Rent']);
+      assert.equal(await p.inputValue('#qboAcct'), '1111');
+      assert.match(await p.textContent('#memoryMsg'), /cleaned again with Maple Bakery’s settings/);
+      assert.match(await p.textContent('#chips'), /Maple Bakery/);
+      assert.equal(await p.inputValue('#yearClient'), 'Maple Bakery');
+      await addClient('maple bakery');
+      assert.match(await p.textContent('#clientMsg'), /already have Maple Bakery/);
+
+      await p.reload(); await proBadge(p);
+      await p.click('label[for=p-quickbooks]');
+      assert.equal(await p.$eval('#clientSelect', (s) => s.selectedOptions[0].textContent), 'Maple Bakery');
+      await p.click('#clientMore summary');
+      const [b] = await Promise.all([p.waitForEvent('download'), p.click('#clientBackup')]);
+      const saved = fs.readFileSync(await b.path());
+      await p.click('#clientDelete');
+      assert.match(await p.textContent('#clientDelete'), /Delete Maple Bakery and its settings\?/);
+      await p.click('#clientDelete');
+      assert.equal(await p.locator('#clientSelect option').count(), 2);
+      await p.click('#clientMsg button');
+      await p.setInputFiles('#fileInput', bank);
+      await p.waitForSelector('#preview table');
+      assert.deepEqual(await names(), ['Amazon', 'Maple Rent']);
+      await p.fill('#clientRename', 'Maple & Co'); await p.press('#clientRename', 'Enter');
+      assert.match(await p.textContent('#clientSelect'), /Maple & Co/);
+
+      // On another computer.
+      const c2 = await browser.newContext(), p2 = await c2.newPage();
+      p2.on('pageerror', (e) => errs.push(e.message));
+      await p2.goto(base);
+      await p2.click('label[for=p-quickbooks]');
+      await logIn(p2); await proBadge(p2);
+      await p2.click('#clientMore summary');
+      await p2.setInputFiles('#clientFile', { name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{}') });
+      await p2.waitForFunction(() => /isn’t an Importoro/.test(document.getElementById('clientMsg').textContent));
+      await p2.setInputFiles('#clientFile', { name: 'b.json', mimeType: 'application/json', buffer: saved });
+      await p2.waitForFunction(() => /2 new clients/.test(document.getElementById('clientMsg').textContent));
+      await p2.selectOption('#clientSelect', { label: 'Birch Co' });
+      await p2.setInputFiles('#fileInput', bank);
+      await p2.waitForSelector('#preview table');
+      assert.equal(await p2.$eval('#preview tbody tr', (r) => r.cells[2].textContent), 'Birch stock');
+      await p2.setViewportSize({ width: 375, height: 800 });
+      assert.ok(await p2.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scrolling');
+      await c2.close();
+      assert.deepEqual(errs, []);
+      await c.close();
+    });
+
     await t.test('landing page button opens the tool set up for Xero, and account codes can be changed', async () => {
       const ctx11 = await browser.newContext();
       const p11 = await ctx11.newPage();
