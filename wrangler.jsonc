@@ -1,9 +1,19 @@
 {
   "name": "cleansheet",
+  "main": "worker/index.mjs",
   "compatibility_date": "2026-12-09",
   "assets": {
-    "directory": "."
+    "directory": ".",
+    "run_worker_first": ["/api/*"]
   },
+  "vars": {
+    "STRIPE_PRODUCT": "prod_VmXk04KBr6fUAu",
+    // Stripe's customer portal login page (https://billing.stripe.com/p/login/...). Empty hides "Manage plan".
+    "MANAGE_URL": ""
+  },
+  // Slows down guessing at the last 4 card digits when logging in.
+  "ratelimits": [{ "name": "LOGIN_LIMIT", "namespace_id": "4101", "simple": { "limit": 5, "period": 60 } }],
   // Lets Cloudflare build a preview of each pull request (`wrangler preview`).
+  // Previews have no Stripe key, so they show Pro as unavailable rather than touching real customers.
   "previews": {}
 }
