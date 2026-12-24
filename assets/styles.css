@@ -208,6 +208,15 @@ select option { background: #0f1424; }
 .welcome h2 { font-size: 24px; margin-bottom: 10px; }
 .welcome p { color: var(--ink-2); font-size: 15px; margin-bottom: 18px; }
 
+/* Saved corrections */
+.memory-msg { margin: 8px 0 0; overflow-wrap: anywhere; }
+.memory-list { margin: 10px 0 0; padding: 0; list-style: none; max-height: 320px; overflow: auto; }
+.memory-list li { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.memory-from { flex: 1 1 100%; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.memory-list label { flex: 1 1 140px; display: grid; gap: 4px; font-size: 12px; color: var(--ink-2); }
+.memory-list input { width: 100%; padding: 8px 10px; border: 1px solid var(--line-2); border-radius: 9px; background: rgba(0,0,0,.35); font: 14px var(--font); color: var(--ink); }
+.memory-list .link-btn { padding: 8px 0; font-size: 13px; }
+
 /* Year check */
 .year-box { margin: 12px 0; padding: 14px 16px 16px; border: 1px solid var(--line-2); border-radius: 14px; background: rgba(255,255,255,.02); }
 .year-headline { font-size: 15px; font-weight: 600; margin: 8px 0 12px; color: var(--warn); }
@@ -421,7 +430,7 @@ details.changes .map-list { margin-top: 6px; }
 
 /* Spending by category */
 .opt-eg { color: var(--muted, #94a3b8); font-size: .9em; }
-.cat-summary { margin-top: 14px; border: 1px solid rgba(148,163,184,.18); border-radius: 12px; padding: 12px 14px; background: rgba(15,23,42,.45); }
+.cat-summary { margin-top: 14px; border: 1px solid rgba(148,163,184,.18); border-radius: 12px; padding: 12px 14px; background: rgba(15,23,42,.45); overflow-x: auto; }
 .cat-summary > summary { cursor: pointer; font-weight: 600; list-style-position: inside; }
 .cat-sub { font-weight: 400; color: var(--muted, #94a3b8); font-size: .88em; }
 .cat-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: .9rem; font-variant-numeric: tabular-nums; }

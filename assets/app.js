@@ -90,7 +90,7 @@
     document.querySelectorAll('.go-pro').forEach((b) => b.classList.toggle('hidden', u.isPro && !(b.id === 'navLogin' && manageUrl)));
     if ($('navLogin')) $('navLogin').textContent = u.isPro && manageUrl ? 'Manage plan' : 'Log in';
     els.unlockWrap.classList.toggle('hidden', u.isPro);
-    if (lastResult) { renderPaywall(); renderYear(); }
+    if (lastResult) { renderPaywall(); renderYear(); renderMemory(); }
   }
 
   // Straight after checkout, Stripe sends the buyer back with ?session_id=…
@@ -162,6 +162,7 @@
       trim: $('optTrim').checked, dedupe: $('optDedupe').checked, dropEmpty: $('optEmpty').checked,
       dateFormat: $('dateFormat').value, qbLayout: $('qbLayout').value, qbOnly: $('optQbOnly').checked,
       categories: $('optCategories').checked, extras: $('optExtras').checked,
+      corrections: usage().isPro ? corrections() : null,
       accountCodes: savedCodes(), taxRate: $('taxRate').value
     };
   }
@@ -197,7 +198,7 @@
     batchLabel = '';
     if (!parts.length) { showError('We couldn’t read any of the ' + files.length + ' files. Add them one at a time to see what’s wrong with each.'); return; }
     // Clean each file the same way (keeping balances so overlapping statements can be spotted), then line the columns up.
-    const opt = Object.assign(options(), { qbOnly: false, dedupe: false, repairAmounts: false, categories: false });
+    const opt = Object.assign(options(), { qbOnly: false, dedupe: false, repairAmounts: false, categories: false, corrections: null });
     // Combine plain rows; the account codes are added when the combined file is cleaned.
     if (opt.qbLayout === 'xero-coded') opt.qbLayout = 'xero';
     const cleaned = parts.map((p) => ({ p, r: C.cleanCsv(p.text, opt) })).filter((x) => x.r.rows.length);
@@ -355,6 +356,7 @@
     $('qboBox').classList.add('hidden');
     $('setupBar').classList.add('hidden');
     $('yearBox').classList.add('hidden');
+    $('memoryBox').classList.add('hidden'); $('memoryMsg').replaceChildren();
     $('zipBtn').classList.add('hidden');
     els.paywall.classList.add('hidden');
     els.notices.innerHTML = '';
@@ -463,6 +465,7 @@
     if (s.datesFixed) els.chips.appendChild(chip(s.datesFixed + ' date' + (s.datesFixed > 1 ? 's' : '') + ' standardized'));
     if (s.amountsFixed) els.chips.appendChild(chip(s.amountsFixed + ' amount' + (s.amountsFixed > 1 ? 's' : '') + ' fixed'));
     if (s.cellsFixed) els.chips.appendChild(chip(s.cellsFixed + ' cell' + (s.cellsFixed > 1 ? 's' : '') + ' cleaned'));
+    if (s.remembered) els.chips.appendChild(chip(s.remembered + ' correction' + (s.remembered > 1 ? 's' : '') + ' remembered'));
     if (s.duplicatesRemoved) els.chips.appendChild(chip(s.duplicatesRemoved + ' duplicate' + (s.duplicatesRemoved > 1 ? 's' : '') + ' removed'));
     if (s.blankRemoved) els.chips.appendChild(chip(s.blankRemoved + ' blank row' + (s.blankRemoved > 1 ? 's' : '') + ' removed'));
 
@@ -480,7 +483,9 @@
     showAll = false;
     renderCheck();
     renderTable();
+    $('memoryMsg').replaceChildren();
     renderCategories();
+    renderMemory();
     startYear();
     renderPaywall();
   }
@@ -620,7 +625,7 @@
         const td = gap.insertCell(); td.colSpan = r.headers.length + 1; td.textContent = '⋯';
       }
       last = i;
-      const tr = tbody.insertRow();
+      const tr = tbody.insertRow(); tr.dataset.row = i;
       if (bad.has(i)) tr.className = 'bad';
       else if (repaired.has(i)) tr.className = 'fixed';
       const num = tr.insertCell(); num.textContent = i + 1; num.className = 'rownum';
@@ -631,7 +636,9 @@
         if (digits.length >= 2 && unsure.has(digits) && !(r.stats.balanceCheck && !bad.has(i))) td.classList.add('unsure');
         try { td.contentEditable = 'plaintext-only'; } catch (e) { td.contentEditable = 'true'; }
         td.spellcheck = false;
-        td.addEventListener('focus', () => { td.title = ''; });
+        let before = v;
+        td.addEventListener('focus', () => { td.title = ''; before = r.rows[i][j]; });
+        td.addEventListener('blur', () => { if (r.rows[i][j] !== before) { before = r.rows[i][j]; noticeCorrection(i, j); } });
         td.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); td.blur(); } });
         td.addEventListener('input', () => {
           r.rows[i][j] = td.textContent.trim();
@@ -667,6 +674,102 @@
     const first = table.querySelector('tr.bad, tr.fixed');
     if (first) els.preview.scrollTop = Math.max(0, first.offsetTop - 60);
   }
+
+  // ---- Remembered corrections, part of Pro ---------------------------------
+  // Correct a name or a category once and it's applied to every row like it, now and in later files.
+  const M = window.ImportoroMemory;
+  function corrections() { try { return JSON.parse(store('io_corrections') || '{}') || {}; } catch (e) { return {}; } }
+  function saveCorrections(rules) {
+    const text = JSON.stringify(rules);
+    store('io_corrections', text);
+    return store('io_corrections') === text; // false when the browser blocks storage
+  }
+  // Rewrites the rows that share this description, leaving everything else (and other edits) alone.
+  function reapply(key) {
+    const r = lastResult, rules = corrections(), Cat = window.CleanSheetCategories;
+    if (!r || !r.sources) return 0;
+    const codes = r.codeCol === -1 ? null : Object.assign({}, Cat.XERO_CODES, savedCodes());
+    let rows = 0;
+    r.sources.forEach((source, i) => {
+      if (M.key(source) !== key) return;
+      rows++;
+      const x = M.resolve(source, r.items[i].amount, rules, Cat), row = r.rows[i];
+      row[r.nameCol] = C.defuse(x.name);
+      r.items[i].category = x.category;
+      if (r.catCol !== -1) row[r.catCol] = C.defuse(x.category);
+      if (codes) {
+        row[r.codeCol] = String(codes[x.category] || '').trim();
+        row[r.codeCol + 1] = row[r.codeCol] ? $('taxRate').value.trim() : '';
+      }
+      const tr = els.preview.querySelector('tr[data-row="' + i + '"]');
+      if (tr) row.forEach((v, j) => { const td = tr.cells[j + 1]; if (td.textContent !== v) td.textContent = v; });
+    });
+    r.edited = true;
+    r.stats.categories = Cat.summarize(r.items);
+    renderCategories();
+    renderMemory();
+    return rows;
+  }
+  function memoryMessage(text, action) {
+    $('memoryMsg').replaceChildren(text);
+    if (action) $('memoryMsg').append(' ', action);
+  }
+  function noticeCorrection(i, j) {
+    const r = lastResult;
+    if (!r || !r.sources || !r.rows[i] || (j !== r.nameCol && j !== r.catCol)) return;
+    const source = r.sources[i], key = M.key(source), value = r.rows[i][j].trim();
+    const isName = j === r.nameCol;
+    if (!isName) { r.items[i].category = value || 'Uncategorized'; r.stats.categories = window.CleanSheetCategories.summarize(r.items); renderCategories(); }
+    if (!value || !key) return;
+    if (!usage().isPro) {
+      const a = document.createElement('a');
+      a.href = CHECKOUT_URL; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Get Pro for $10/month';
+      memoryMessage('Changed for this file. Want Importoro to remember it next month?', a);
+      return;
+    }
+    if (!M.specific(source)) {
+      memoryMessage('Changed this row only. “' + source + '” is too general to remember, because different payments can have the same description.');
+      return;
+    }
+    const old = corrections();
+    // Typing the bank's own wording back in means "stop changing this".
+    const saved = saveCorrections(M.learn(old, source, isName ? 'name' : M.side(r.items[i].amount), isName && value === C.defuse(source) ? '' : value));
+    if (!saved) { memoryMessage('Changed this row only. Your browser is blocking storage, so Importoro can’t remember it.'); return; }
+    const others = reapply(key) - 1;
+    const undo = document.createElement('button');
+    undo.type = 'button'; undo.className = 'link-btn'; undo.textContent = 'Undo';
+    undo.addEventListener('click', () => { saveCorrections(old); reapply(key); memoryMessage('Undone.'); });
+    memoryMessage((isName && value === C.defuse(source) ? 'Got it. “' + source + '” will keep its own name from now on.'
+      : 'Got it. “' + source + '” will be “' + value + '” from now on.') +
+      (others > 0 ? ' ' + others + ' similar row' + (others > 1 ? 's' : '') + ' here changed too.' : ''), undo);
+  }
+  function renderMemory() {
+    const rules = corrections(), keys = Object.keys(rules).sort();
+    $('memoryBox').classList.toggle('hidden', !(lastResult && lastResult.sources && usage().isPro && keys.length));
+    $('memoryCount').textContent = keys.length;
+    $('memoryList').replaceChildren(...keys.map((key) => {
+      const rule = rules[key], li = document.createElement('li');
+      const from = document.createElement('span'); from.className = 'memory-from'; from.textContent = rule.from;
+      li.append(from);
+      const both = rule.in && rule.out;
+      [['name', 'Name'], ['out', both ? 'Category, money out' : 'Category'], ['in', both ? 'Category, money in' : 'Category']].forEach(([field, label]) => {
+        if (!rule[field]) return;
+        const l = document.createElement('label'), inp = document.createElement('input');
+        inp.value = rule[field]; inp.maxLength = 120; inp.autocomplete = 'off';
+        inp.setAttribute('aria-label', label + ' for ' + rule.from);
+        if (field !== 'name') inp.setAttribute('list', 'memoryCategories');
+        inp.addEventListener('change', () => { saveCorrections(M.learn(corrections(), rule.from, field, inp.value.trim())); reapply(key); });
+        l.append(label, inp); li.append(l);
+      });
+      const del = document.createElement('button');
+      del.type = 'button'; del.className = 'link-btn'; del.textContent = 'Forget';
+      del.setAttribute('aria-label', 'Forget the correction for ' + rule.from);
+      del.addEventListener('click', () => { const all = corrections(); delete all[key]; saveCorrections(all); reapply(key); $('memoryMsg').replaceChildren(); });
+      li.append(del);
+      return li;
+    }));
+  }
+  $('memoryCategories').replaceChildren(...window.CleanSheetCategories.CATEGORIES.map((c) => new Option(c, c)));
 
   function renderPaywall() {
     const u = usage();
@@ -779,7 +882,7 @@
     let out;
     try {
       out = window.ImportoroQBO.toQBO(lastResult.headers, lastResult.rows, {
-        dateFormat: $('dateFormat').value, accountType: qbo.type.value, accountId: qbo.acct.value, currency: qbo.cur.value, balances: lastResult.balances,
+        dateFormat: $('dateFormat').value, accountType: qbo.type.value, accountId: qbo.acct.value, currency: qbo.cur.value, balances: lastResult.balances, sources: lastResult.sources,
       });
     } catch (e) { qbo.msg.textContent = e.message; return; }
     const name = current.name.replace(/\.[a-z0-9]{2,5}$/i, '') + '_cleaned.qbo';

@@ -723,6 +723,80 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
       await ctx10.close();
     });
 
+    await t.test('corrections: Pro remembers a name and a category, free is offered it, and they can be undone', async () => {
+      const c = await browser.newContext({ acceptDownloads: true, viewport: { width: 1360, height: 900 } }), p = await c.newPage();
+      const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+      const file = (month, a, b) => ({ name: 'bank-' + month + '.csv', mimeType: 'text/csv', buffer: Buffer.from('Date,Description,Amount\n' +
+        [['02', 'AMZN MKTP US*' + a, '-20.00'], ['05', 'E-TRANSFER 10' + month, '-300.00'], ['09', 'AMZN MKTP US*' + b, '-8.00'], ['11', 'Mystery LLC', '-12.00']].map((r) => month + '/' + r[0] + '/2026,' + r[1] + ',' + r[2]).join('\n')) });
+      const col = (n) => p.$$eval('#preview tbody tr', (t, k) => t.map((r) => r.cells[k].textContent), n);
+      const edit = async (row, cell, text) => { const td = p.locator('#preview tbody tr').nth(row).locator('td').nth(cell); await td.click(); await td.fill(text); await td.press('Enter'); };
+      const add = async (f) => { await p.setInputFiles('#fileInput', f); await p.waitForFunction((n) => document.getElementById('fileChip').textContent.includes(n), f.name); };
+      await p.goto(base);
+      await p.click('label[for=p-quickbooks]');
+      await p.check('#optCategories');
+      await add(file('11', '2K4X9', '9ZZ1'));
+
+      await edit(0, 2, 'Amazon');
+      assert.match(await p.textContent('#memoryMsg'), /Changed for this file\. Want Importoro to remember it next month\? Get Pro/);
+      assert.deepEqual((await col(2)).slice(0, 3), ['Amazon', 'E-TRANSFER 1011', 'AMZN MKTP US*9ZZ1']);
+      assert.ok(await p.isHidden('#memoryBox'));
+
+      await logIn(p); await proBadge(p);
+      await add(file('11', '2K4X9', '9ZZ2'));
+      await edit(3, 3, '-13.00'); // an ordinary fix must survive the rows being updated
+      await edit(0, 2, 'Amazon');
+      assert.match(await p.textContent('#memoryMsg'), /“AMZN MKTP US\*2K4X9” will be “Amazon” from now on\. 1 similar row here changed too\./);
+      assert.deepEqual(await col(2), ['Amazon', 'E-TRANSFER 1011', 'Amazon', 'Mystery LLC']);
+      assert.equal((await col(3))[3], '-13.00');
+      if (SHOTS) { await p.locator('#memoryBox summary').click(); await p.locator('#result').screenshot({ path: path.join(SHOTS, 'corrections.png') }); await p.locator('#memoryBox summary').click(); }
+      await p.click('#memoryMsg button');
+      assert.deepEqual((await col(2)).slice(0, 3), ['AMZN MKTP US*2K4X9', 'E-TRANSFER 1011', 'AMZN MKTP US*9ZZ2']);
+      await edit(2, 2, 'Amazon');
+      await edit(3, 4, 'Rent');
+      assert.ok((await p.textContent('#catSummary')).includes('Rent'));
+      await edit(1, 2, 'Dana');
+      assert.match(await p.textContent('#memoryMsg'), /too general to remember/);
+      assert.equal(await p.textContent('#memoryCount'), '2');
+
+      // Next month, after closing the tab.
+      await p.reload(); await proBadge(p);
+      await p.click('label[for=p-quickbooks]');
+      await p.check('#optCategories');
+      await add(file('12', '7H1Q3', 'B0B0'));
+      assert.deepEqual(await col(2), ['Amazon', 'E-TRANSFER 1012', 'Amazon', 'Mystery LLC']);
+      assert.equal((await col(4))[3], 'Rent');
+      assert.match(await p.textContent('#chips'), /3 corrections remembered/);
+      const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#downloadBtn')]);
+      assert.match(fs.readFileSync(await dl.path(), 'utf8'), /12\/02\/2026,Amazon,-20\.00/);
+      const [q] = await Promise.all([p.waitForEvent('download'), p.click('#qboBtn')]);
+      assert.match(fs.readFileSync(await q.path(), 'utf8'), /<NAME>Amazon\r\n<MEMO>AMZN MKTP US\*7H1Q3/);
+
+      // The list: change one, forget the other.
+      await p.locator('#memoryBox summary').click();
+      await p.fill('#memoryList li:first-child input', 'Amazon.com');
+      await p.locator('#memoryList li:first-child input').press('Enter');
+      await p.waitForFunction(() => document.querySelector('#preview tbody tr').cells[2].textContent === 'Amazon.com');
+      await p.locator('#memoryList li:last-child button').click();
+      assert.equal((await col(4))[3], 'Uncategorized');
+      assert.equal(await p.textContent('#memoryCount'), '1');
+
+      // Several files at once, and Xero's coded layout.
+      await p.setInputFiles('#fileInput', [file('11', 'Q1', 'Q2'), file('12', 'Q3', 'Q4')]);
+      await p.waitForFunction(() => document.getElementById('fileChip').textContent.includes('combined'));
+      assert.equal((await col(2)).filter((x) => x === 'Amazon.com').length, 4);
+      await p.selectOption('#qbLayout', 'xero-coded');
+      assert.equal((await col(3))[0], 'Amazon.com');
+      await edit(0, 3, 'Amazon');
+      assert.equal((await col(3)).filter((x) => x === 'Amazon').length, 4);
+      await p.click('label[for=p-shopify]');
+      assert.ok(await p.isHidden('#memoryBox'));
+      await p.setViewportSize({ width: 375, height: 800 });
+      await p.click('label[for=p-quickbooks]');
+      assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scrolling');
+      assert.deepEqual(errs, []);
+      await c.close();
+    });
+
     await t.test('landing page button opens the tool set up for Xero, and account codes can be changed', async () => {
       const ctx11 = await browser.newContext();
       const p11 = await ctx11.newPage();

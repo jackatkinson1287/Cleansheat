@@ -569,6 +569,10 @@
     }
   }
 
+  function defuse(v) {
+    return typeof v === 'string' && /^[=+@\t\r]|^-[^\d.$€£(\s]/.test(v) && Number.isNaN(parseAmount(v)) ? "'" + v : v;
+  }
+
   /* ---------- Main ---------- */
 
   const DEFAULTS = {
@@ -580,6 +584,7 @@
     qbLayout: '3',          // '3' = Date, Description, Amount; '4' = Date, Description, Credit, Debit; 'xero' = Date, Payee, Amount
     qbOnly: true,           // QuickBooks: keep only the columns QuickBooks reads
     categories: false,      // QuickBooks: add a suggested Category column (Starbucks → Meals)
+    corrections: null,      // QuickBooks/Xero: names and categories the person has corrected before (see memory.js)
     accountCodes: null,     // Xero precoded: { category: account code }, merged over the defaults
     taxRate: '',            // Xero precoded: tax rate name for every coded line (optional)
     extras: false           // Shopify: fill in missing handles, SEO titles and descriptions, tidy tags, check image links
@@ -924,16 +929,26 @@
       if (!check) balances = null;
     }
 
+    // The bank's own descriptions are kept, so a corrected name can be traced back and undone.
+    let sources = null, items = null, nameCol = -1, catCol = -1, codeCol = -1;
     // Suggested bookkeeping categories (Starbucks → Meals). Always summarised; added as a column on request.
     if (opt.preset === 'quickbooks' && finalRows.length && rowMeta.has(finalRows[0])) {
       const Cat = (typeof self !== 'undefined' && self.CleanSheetCategories) ||
         (typeof require === 'function' ? require('./categories.js') : null);
-      if (Cat) {
-        const dIdx = 1;
-        const items = finalRows.map((r) => {
+      const Mem = (typeof self !== 'undefined' && self.ImportoroMemory) ||
+        (typeof require === 'function' ? require('./memory.js') : null);
+      if (Cat && Mem) {
+        nameCol = 1;
+        sources = finalRows.map((r) => r[nameCol]);
+        let used = 0;
+        items = finalRows.map((r, i) => {
           const amt = rowMeta.get(r) ? rowMeta.get(r).amt : NaN;
-          return { category: Cat.categorize(r[dIdx], amt).category, amount: amt };
+          const x = Mem.resolve(sources[i], amt, opt.corrections, Cat);
+          if (x.used) used++;
+          r[nameCol] = x.name;
+          return { category: x.category, amount: amt };
         });
+        if (used) { stats.remembered = used; stats.notes.push('Used your saved corrections on ' + plural(used, 'transaction', 'transactions') + '.'); }
         stats.categories = Cat.summarize(items);
         if (opt.qbLayout === 'xero-coded') {
           // Xero's precoded statement: lines with a valid account code reconcile on import;
@@ -942,6 +957,7 @@
           const extra = headers.slice(3);
           headers.length = 0;
           headers.push('Date', 'Amount', 'Payee', 'Description', 'Reference', 'Account Code', 'Tax Rate', ...extra);
+          nameCol = 2; codeCol = 5;
           let coded = 0;
           finalRows.forEach((r, i) => {
             const code = String(codes[items[i].category] || '').trim();
@@ -958,7 +974,7 @@
           // Xero's own warning: precoding lines that pay invoices or bills creates duplicates.
           stats.warnings.push('Only import a precoded statement for transactions that don’t pay an invoice or bill already in Xero.');
         } else if (opt.categories) {
-          headers.push('Category');
+          catCol = headers.push('Category') - 1;
           finalRows.forEach((r, i) => r.push(items[i].category));
           const sorted = items.length - items.filter((x) => x.category === Cat.UNCATEGORIZED || x.category === Cat.OTHER_INCOME).length;
           stats.notes.push('Added a Category column: ' + sorted + ' of ' + plural(items.length, 'transaction', 'transactions') +
@@ -972,18 +988,18 @@
     let defused = 0;
     for (const r of finalRows) {
       for (let i = 0; i < r.length; i++) {
-        const v = r[i];
-        if (typeof v === 'string' && /^[=+@\t\r]|^-[^\d.$€£(\s]/.test(v) && Number.isNaN(parseAmount(v))) { r[i] = "'" + v; defused++; }
+        const v = defuse(r[i]);
+        if (v !== r[i]) { r[i] = v; defused++; }
       }
     }
     if (defused) stats.notes.push('Put an apostrophe in front of ' + plural(defused, 'cell', 'cells') + ' that started like a spreadsheet formula, so ' + (defused > 1 ? 'they open' : 'it opens') + ' as plain text and can’t run.');
     stats.outputRows = finalRows.length;
     const all = [headers].concat(finalRows);
-    return { headers, rows: finalRows, csv: serializeCSV(all, stats.lineEnding), stats, balances, opening, closing: qbClosing, amounts };
+    return { headers, rows: finalRows, csv: serializeCSV(all, stats.lineEnding), stats, balances, opening, closing: qbClosing, amounts, sources, items, nameCol, catCol, codeCol };
   }
 
   return {
     decodeBytes, fixMojibake, detectDelimiter, parseCSV, serializeCSV, cleanText, slugify,
-    parseAmount, parseDate, detectDateOrder, formatDate, cleanCsv, checkBalances, repairWithBalances, formatMoney, DEFAULTS
+    parseAmount, parseDate, detectDateOrder, formatDate, cleanCsv, checkBalances, repairWithBalances, formatMoney, defuse, DEFAULTS
   };
 });
