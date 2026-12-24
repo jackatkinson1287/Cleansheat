@@ -1,7 +1,7 @@
 /* Importoro's only server code: it answers "is this browser Pro?".
-   Files never come here. Stripe is the single source of truth, so nothing about customers is stored:
-   every check asks Stripe whether the subscription is still running, which also covers renewals,
-   failed payments and cancellations without a webhook.
+   Files never come here. Stripe is the single source of truth for who is Pro: every check asks Stripe
+   whether the subscription is still running, which also covers renewals, failed payments and
+   cancellations without a webhook. Customer accounts are in accounts.mjs.
 
    POST /api/claim  { sessionId }     straight after checkout: unlocks the browser that paid
    POST /api/login  { email, proof }  another browser: email + last 4 card digits (or a receipt's invoice number)
@@ -10,6 +10,8 @@
    Secret:  STRIPE_KEY      a restricted Stripe key with read-only access (see README)
    Vars:    STRIPE_PRODUCT  the Pro product
             MANAGE_URL      Stripe's customer portal login page, once it is switched on */
+
+import { accountRoute, accountsOn, linkCustomer, signedInUser } from './accounts.mjs';
 
 const COOKIE = '__Host-importoro_pro';
 // Readable by the page, holds nothing: tells it that asking /api/pro is worthwhile, even after a browser clears local storage.
@@ -84,7 +86,43 @@ function proofMatches(sub, proof) {
 }
 
 // ---- Routes --------------------------------------------------------------------
-async function claim(env, body) {
+const running = async (env, customer) => (await proSubscriptions(env, customer)).some((s) => RUNNING.has(s.status));
+const yes = async (env, customer) => json({ pro: true, manageUrl: env.MANAGE_URL || null, accounts: accountsOn(env) }, 200, await proCookies(env, customer));
+
+async function customersByEmail(env, email) {
+  // Stripe matches the email exactly, so try it as typed and in lower case.
+  const ids = new Set();
+  for (const e of new Set([email, email.toLowerCase()])) {
+    const list = await stripe(env, 'customers', [['email', e], ['limit', '10']]);
+    list.data.forEach((c) => ids.add(c.id));
+  }
+  return ids;
+}
+
+// Is a signed-in person Pro? Looks at the customer linked to the account, then at anyone in Stripe with the same (confirmed) email.
+async function proForUser(env, user) {
+  if (user.customer && await running(env, user.customer)) return { pro: true, customer: user.customer, cookies: await proCookies(env, user.customer) };
+  for (const customer of await customersByEmail(env, user.email)) {
+    if (customer === user.customer || !(await running(env, customer))) continue;
+    await linkCustomer(env, user, customer);
+    return { pro: true, customer, cookies: await proCookies(env, customer) };
+  }
+  return { pro: false, cookies: [] };
+}
+// Paying, or proving a purchase, while signed in ties that subscription to the account.
+async function linkIfSignedIn(request, env, customer) {
+  const user = await signedInUser(request, env);
+  if (user && user.customer !== customer) await linkCustomer(env, user, customer);
+}
+
+// Attempts are limited per visitor and per email address. True means "too many".
+async function limited(request, env, keys) {
+  if (!env.LOGIN_LIMIT) return false;
+  const results = await Promise.all([...keys, 'ip:' + (request.headers.get('CF-Connecting-IP') || 'unknown')].map((key) => env.LOGIN_LIMIT.limit({ key })));
+  return results.some((r) => !r.success);
+}
+
+async function claim(request, env, body) {
   const id = String(body.sessionId || '');
   if (!/^cs_\w{10,200}$/.test(id)) return json({ pro: false, reason: 'invalid' }, 400);
   let s;
@@ -96,29 +134,24 @@ async function claim(env, body) {
   if (s.status !== 'complete' || s.payment_status === 'unpaid' || !sub || !isPro(env, sub)) return json({ pro: false, reason: 'unpaid' }, 402);
   if (!RUNNING.has(sub.status)) return json({ pro: false, reason: 'ended' }, 403);
   if (Date.now() / 1000 - sub.created > CLAIM_WINDOW_SECONDS) return json({ pro: false, reason: 'expired' }, 410);
-  return json({ pro: true, manageUrl: env.MANAGE_URL || null }, 200, await proCookies(env, s.customer));
+  await linkIfSignedIn(request, env, s.customer);
+  return yes(env, s.customer);
 }
 
 async function login(request, env, body) {
   const email = String(body.email || '').trim().slice(0, 200);
   const proof = String(body.proof || '').trim().slice(0, 40);
   if (!/^\S+@\S+\.\S+$/.test(email) || !proof) return json({ pro: false, reason: 'invalid' }, 400);
-  // Four digits can be guessed, so attempts are limited per email address and per visitor.
-  if (env.LOGIN_LIMIT) {
-    const keys = ['email:' + email.toLowerCase(), 'ip:' + (request.headers.get('CF-Connecting-IP') || 'unknown')];
-    const results = await Promise.all(keys.map((key) => env.LOGIN_LIMIT.limit({ key })));
-    if (results.some((r) => !r.success)) return json({ pro: false, reason: 'slow-down' }, 429);
-  }
-  // Stripe matches the email exactly, so try it as typed and in lower case.
-  const customers = new Set();
-  for (const e of new Set([email, email.toLowerCase()])) {
-    const list = await stripe(env, 'customers', [['email', e], ['limit', '10']]);
-    list.data.forEach((c) => customers.add(c.id));
-  }
+  // Four digits can be guessed, so attempts are limited.
+  if (await limited(request, env, ['email:' + email.toLowerCase()])) return json({ pro: false, reason: 'slow-down' }, 429);
+  const customers = await customersByEmail(env, email);
   let ended = false;
   for (const customer of customers) {
     const matching = (await proSubscriptions(env, customer)).filter((s) => proofMatches(s, proof));
-    if (matching.some((s) => RUNNING.has(s.status))) return json({ pro: true, manageUrl: env.MANAGE_URL || null }, 200, await proCookies(env, customer));
+    if (matching.some((s) => RUNNING.has(s.status))) {
+      await linkIfSignedIn(request, env, customer);
+      return yes(env, customer);
+    }
     if (matching.length) ended = true;
   }
   return json({ pro: false, reason: ended ? 'ended' : 'no-match' }, 403);
@@ -126,28 +159,34 @@ async function login(request, env, body) {
 
 async function status(request, env) {
   const customer = await customerFromCookie(request, env);
-  if (!customer) return json({ pro: false });
-  const running = (await proSubscriptions(env, customer)).some((s) => RUNNING.has(s.status));
-  return running ? json({ pro: true, manageUrl: env.MANAGE_URL || null }, 200, await proCookies(env, customer)) : json({ pro: false, reason: 'ended' }, 200, clearCookies);
+  if (customer && await running(env, customer)) return yes(env, customer);
+  const user = await signedInUser(request, env);
+  const p = user && await proForUser(env, user);
+  if (p && p.pro) return yes(env, p.customer);
+  return customer ? json({ pro: false, reason: 'ended' }, 200, clearCookies) : json({ pro: false });
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (!url.pathname.startsWith('/api/')) return new Response('Not found', { status: 404 });
     try {
       if (!env.STRIPE_KEY) return json({ error: 'not-configured' }, 503);
       if (url.pathname === '/api/pro' && request.method === 'GET') return await status(request, env);
-      if (request.method === 'POST' && (url.pathname === '/api/claim' || url.pathname === '/api/login')) {
+      const account = /^\/api\/account(?:\/([a-z-]+))?$/.exec(url.pathname);
+      const share = { json, clearCookies, limited: (keys) => limited(request, env, keys), cookieCustomer: () => customerFromCookie(request, env), forUser: (user) => proForUser(env, user) };
+      if (account && request.method === 'GET') return await accountRoute(request, env, ctx, account[1] || '', null, share);
+      if (request.method === 'POST' && (account || url.pathname === '/api/claim' || url.pathname === '/api/login')) {
         const origin = request.headers.get('Origin');
         if (origin && origin !== url.origin) return json({ error: 'forbidden' }, 403);
         const body = await request.json().catch(() => null);
         if (!body || typeof body !== 'object') return json({ pro: false, reason: 'invalid' }, 400);
-        return url.pathname === '/api/claim' ? await claim(env, body) : await login(request, env, body);
+        if (account) return await accountRoute(request, env, ctx, account[1] || '', body, share);
+        return url.pathname === '/api/claim' ? await claim(request, env, body) : await login(request, env, body);
       }
       return json({ error: 'not-found' }, 404);
     } catch (e) {
-      console.error('Pro check failed:', e.message);
+      console.error('Request failed:', e.message);
       return json({ error: 'unavailable' }, 502);
     }
   },

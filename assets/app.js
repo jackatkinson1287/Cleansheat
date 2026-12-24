@@ -66,14 +66,15 @@
     const data = await res.json();
     if (typeof data.pro !== 'boolean') throw new Error('unavailable');
     if (data.pro) setManageUrl(data.manageUrl);
+    if (data.accounts) accountsOn = true;
     return data;
   }
-  let manageUrl = '';
+  let manageUrl = '', accountsOn = false;
   function setManageUrl(url) { manageUrl = /^https:\/\/billing\.stripe\.com\//.test(url || '') ? url : ''; }
   // Only browsers that have been Pro ask the server; everyone else makes no request at all.
   async function refreshPro() {
     let hint = false;
-    try { hint = document.cookie.includes('importoro_pro_hint=1'); } catch (e) { /* cookies blocked */ }
+    try { hint = /importoro_(pro|account)_hint=1/.test(document.cookie); } catch (e) { /* cookies blocked */ }
     if (!proSeen && !hint) return;
     try { setPro((await api('pro')).pro); } catch (e) { /* offline or Stripe is down: the grace period covers it */ }
   }
@@ -87,8 +88,8 @@
     const u = usage();
     els.badge.textContent = u.isPro ? 'Pro · Unlimited' : 'Free: ' + u.remaining + ' file' + (u.remaining === 1 ? '' : 's') + ' left this month';
     els.badge.className = u.isPro ? 'badge pro' : 'badge';
-    document.querySelectorAll('.go-pro').forEach((b) => b.classList.toggle('hidden', u.isPro && !(b.id === 'navLogin' && manageUrl)));
-    if ($('navLogin')) $('navLogin').textContent = u.isPro && manageUrl ? 'Manage plan' : 'Log in';
+    document.querySelectorAll('.go-pro').forEach((b) => b.classList.toggle('hidden', u.isPro && !(b.id === 'navLogin' && (manageUrl || accountsOn || account.email()))));
+    if ($('navLogin')) $('navLogin').textContent = account.email() ? 'Account' : u.isPro && accountsOn ? 'Create account' : u.isPro && manageUrl ? 'Manage plan' : 'Log in';
     els.unlockWrap.classList.toggle('hidden', u.isPro);
     if (lastResult) renderPaywall();
   }
@@ -105,7 +106,11 @@
         if (r.pro) {
           history.replaceState(null, '', location.pathname);
           setPro(true);
-          const d = $('welcome');
+          const d = $('welcome'), offer = accountsOn && !account.email();
+          $('welcomeLogin').classList.toggle('hidden', accountsOn);
+          $('welcomeSignup').classList.toggle('hidden', !offer);
+          $('welcomeSignupBtn').classList.toggle('hidden', !offer);
+          $('welcomeOk').className = 'btn btn-lg btn-block ' + (offer ? 'btn-secondary' : 'btn-primary');
           if (typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open', '');
           return;
         }
@@ -142,6 +147,18 @@
       else loginMessage(LOGIN_ERRORS[r.reason] || LOGIN_ERRORS['no-match']);
     } catch (err) { loginMessage('We couldn’t reach Stripe to check your subscription. Try again in a minute.'); }
     btn.disabled = false;
+  }
+
+  // Accounts may be switched off, and then "Log in" opens the form for the email and card you paid with.
+  const account = window.ImportoroAccount.create({
+    flash, setPro, renderPlan, setManageUrl,
+    isPro: () => proActive(), manageUrl: () => manageUrl, cardLogin: openLogin,
+  });
+  async function openAccount(view) { if (!(await account.open(view))) openLogin(); }
+  const KINDS = { shopify: 'Shopify', quickbooks: 'QuickBooks', general: 'General' };
+  function remember(rows, kind) {
+    if (Object.values(SAMPLES).some((s) => s.text === current.text)) return;
+    account.record({ name: current.name, rows, kind: kind || (preset() === 'quickbooks' && /^xero/.test($('qbLayout').value) ? 'Xero' : KINDS[preset()]) });
   }
 
   function flash(msg) {
@@ -691,6 +708,7 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     if (!u.isPro && !again) { store('cs_count', String(u.count + 1)); store('cs_last', fileKey); }
     renderPlan();
+    remember(lastResult.rows.length);
     flash('Downloaded ' + name);
   }
 
@@ -789,6 +807,7 @@
     qbo.msg.textContent = out.count.toLocaleString() + ' transactions saved to ' + name + '.' +
       (out.skipped ? ' ' + out.skipped + ' row' + (out.skipped > 1 ? 's' : '') + ' without a readable date or amount ' + (out.skipped > 1 ? 'were' : 'was') + ' left out.' : '') +
       ' In QuickBooks, go to Transactions, then Bank transactions, then Upload transactions.';
+    remember(out.count, 'QuickBooks .QBO');
     flash('Downloaded ' + name);
   }
   qbo.btn.addEventListener('click', downloadQbo);
@@ -817,6 +836,7 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     if (!u.isPro && !again) { store('cs_count', String(u.count + 1)); store('cs_last', fileKey); }
     renderPlan();
+    remember(lastResult.rows.length);
     flash('Downloaded ' + name + ': ' + (files.length - 1) + ' cleaned files and the combined one');
   }
   $('zipBtn').addEventListener('click', downloadZip);
@@ -921,11 +941,14 @@
     $('tool').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }));
 
-  els.unlockToggle.addEventListener('click', () => { els.unlockForm.classList.toggle('hidden'); els.loginEmail.focus(); });
+  els.unlockToggle.addEventListener('click', () => { if (els.unlockForm.classList.contains('hidden')) openAccount(); else els.unlockForm.classList.add('hidden'); });
+  if ($('footAccount')) $('footAccount').addEventListener('click', (e) => { e.preventDefault(); openAccount(); });
+  $('welcomeSignupBtn').addEventListener('click', () => setTimeout(() => openAccount('signup')));
   const navLogin = $('navLogin');
   if (navLogin) navLogin.addEventListener('click', () => {
-    if (usage().isPro && manageUrl) window.open(manageUrl, '_blank', 'noopener');
-    else openLogin();
+    if (account.email() || (usage().isPro && accountsOn)) openAccount('signup');
+    else if (usage().isPro && manageUrl) window.open(manageUrl, '_blank', 'noopener');
+    else openAccount();
   });
   els.unlockForm.addEventListener('submit', login);
   // Checkout opens in its own tab. When that tab unlocks Pro, unlock the one with the file in it too.
@@ -970,4 +993,5 @@
   renderPlan();
   if (params.get('session_id')) claimPurchase(params.get('session_id'));
   else refreshPro();
+  account.restore();
 })();

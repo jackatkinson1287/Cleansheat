@@ -20,17 +20,19 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/ja
 // The real Worker answers /api/*, talking to a pretend Stripe (see stripe-mock.js).
 const { mockStripe, PRODUCT } = require('./stripe-mock.js');
 const stripe = mockStripe();
+let accountEnv = {}; // accounts are off until a test switches them on
 async function answerApi(req, res) {
   const { default: worker } = await import('../worker/index.mjs');
   const chunks = [];
   for await (const c of req) chunks.push(c);
   const r = await worker.fetch(new Request('http://' + req.headers.host + req.url, { method: req.method, headers: req.headers, body: req.method === 'POST' ? Buffer.concat(chunks) : undefined }),
-    { STRIPE_KEY: 'rk_test', STRIPE_PRODUCT: PRODUCT, MANAGE_URL: 'https://billing.stripe.com/p/login/test', STRIPE_FETCH: stripe.fetch });
+    { STRIPE_KEY: 'rk_test', STRIPE_PRODUCT: PRODUCT, MANAGE_URL: 'https://billing.stripe.com/p/login/test', STRIPE_FETCH: stripe.fetch, ...accountEnv }, { waitUntil() {} });
   res.writeHead(r.status, { 'Content-Type': 'application/json', 'Set-Cookie': r.headers.getSetCookie() });
   res.end(await r.text());
 }
 async function logIn(page, email = 'pat@example.com', proof = '4242') {
   if (await page.isHidden('#unlockForm')) await page.click('#unlockToggle');
+  await page.waitForSelector('#unlockForm:not(.hidden)');
   await page.fill('#loginEmail', email);
   await page.fill('#loginProof', proof);
   await page.click('#unlockForm button');
@@ -267,6 +269,117 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
       await p.reload();
       await p.waitForFunction(() => document.getElementById('planBadge').textContent.startsWith('Free'));
       await c.close();
+    });
+
+    await t.test('accounts: pay, sign up with an emailed code, history, log in elsewhere, sign out, delete', async () => {
+      const { mockAccounts } = require('./accounts-mock.js');
+      const acc = mockAccounts();
+      accountEnv = acc.env;
+      const shot = async (p, name) => { if (SHOTS) await p.screenshot({ path: path.join(SHOTS, name + '.png') }); };
+      const c = await browser.newContext({ acceptDownloads: true }), p = await c.newPage();
+      const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+      const sent = []; p.on('request', (r) => { if (r.method() === 'POST') sent.push(r.url().split('/api/')[1] + ' ' + r.postData()); });
+      await p.goto(base + '?session_id=' + stripe.newCheckout('cus_acct'));
+      await p.waitForSelector('#welcomeSignupBtn:not(.hidden)');
+      await shot(p, 'account-welcome');
+      await p.click('#welcomeSignupBtn');
+      await p.waitForSelector('#accountForm:not(.hidden)');
+      assert.equal(await p.textContent('#accountTitle'), 'Create your account');
+      await p.fill('#acEmail', 'Sam@Example.com');
+      await p.fill('#acPassword', 'short');
+      await p.click('#accountSubmit');
+      await p.waitForFunction(() => document.getElementById('accountMsg').textContent.includes('8 characters'));
+      await p.fill('#acPassword', 'correct horse');
+      await shot(p, 'account-signup');
+      await p.click('#accountSubmit');
+      await p.waitForSelector('#acCodeRow:not(.hidden)');
+      await shot(p, 'account-code');
+
+      // A phone may reload the page while its owner is reading the email.
+      await p.reload();
+      await p.click('#navLogin');
+      await p.waitForSelector('#acCodeRow:not(.hidden)');
+      await p.fill('#acCode', acc.code('sam@example.com'));
+      await p.click('#accountSubmit');
+      await p.waitForSelector('#accountHome:not(.hidden)');
+      await p.waitForFunction(() => document.getElementById('accountHistory').textContent.includes('Nothing yet'));
+      assert.equal(await p.textContent('#accountEmail'), 'sam@example.com');
+      assert.match(await p.textContent('#accountPlan'), /^Pro/);
+      await p.click('#accountClose');
+      assert.equal(await p.textContent('#navLogin'), 'Account');
+
+      await p.click('label[for=p-quickbooks]');
+      await p.click('#sampleBtn');
+      await p.waitForSelector('#result:not(.hidden)');
+      await Promise.all([p.waitForEvent('download'), p.click('#downloadBtn')]);
+      await p.setInputFiles('#fileInput', path.join(FIX, 'qb-chase-style.csv'));
+      await p.waitForFunction(() => document.getElementById('fileChip').textContent.includes('chase'));
+      await Promise.all([p.waitForEvent('download'), p.waitForResponse(/account\/history/), p.click('#downloadBtn')]);
+      await p.click('#navLogin');
+      await p.waitForFunction(() => document.querySelectorAll('#accountHistory div').length === 1, null, { timeout: 5000 });
+      assert.match(await p.textContent('#accountHistory'), /qb-chase-style\.csv.*QuickBooks\d+ rows/);
+      await shot(p, 'account-home');
+      const saved = sent.filter((s) => s.startsWith('account/history'));
+      assert.equal(saved.length, 1, 'samples are not recorded');
+      assert.deepEqual(Object.keys(JSON.parse(saved[0].slice(saved[0].indexOf('{')))).sort(), ['kind', 'name', 'rows'], 'nothing from inside the file is sent');
+
+      // Another device, on a phone-sized screen.
+      const c2 = await browser.newContext({ viewport: { width: 390, height: 844 } }), p2 = await c2.newPage();
+      await p2.goto(base);
+      await p2.click('#unlockToggle');
+      await p2.waitForSelector('#accountForm:not(.hidden)');
+      await p2.fill('#acEmail', 'sam@example.com');
+      await p2.fill('#acPassword', 'wrong horse');
+      await p2.keyboard.press('Enter');
+      await p2.waitForFunction(() => document.getElementById('accountMsg').textContent.includes('don’t match'));
+      await shot(p2, 'account-login-phone');
+      await p2.fill('#acPassword', 'correct horse');
+      await p2.keyboard.press('Enter');
+      await proBadge(p2);
+      await p2.reload();
+      await proBadge(p2);
+      await p2.click('#footAccount');
+      await p2.waitForFunction(() => document.getElementById('accountHistory').textContent.includes('chase'));
+      await shot(p2, 'account-home-phone');
+      await p2.click('#accountHomeLinks button:has-text("Sign out")');
+      await p2.waitForFunction(() => document.getElementById('planBadge').textContent.startsWith('Free'));
+      await p2.reload();
+      assert.match(await p2.textContent('#planBadge'), /^Free/);
+
+      // Forgot password, and the way in for people who paid with another email.
+      await p2.click('#unlockToggle');
+      await p2.click('#accountLinks button:has-text("Forgot")');
+      await p2.fill('#acEmail', 'sam@example.com');
+      await p2.click('#accountSubmit');
+      await p2.waitForSelector('#acCodeRow:not(.hidden)');
+      await p2.waitForTimeout(100);
+      await p2.fill('#acCode', acc.code('sam@example.com'));
+      await p2.fill('#acPassword', 'another horse');
+      await p2.click('#accountSubmit');
+      await p2.waitForSelector('#accountHome:not(.hidden)');
+      await c2.close();
+
+      // The reset signed the first browser out; log back in there and delete the account.
+      await p.reload();
+      await p.waitForFunction(() => document.getElementById('navLogin').textContent === 'Create account');
+      await p.click('#navLogin');
+      await p.click('#accountLinks button:has-text("already have")');
+      await p.fill('#acEmail', 'sam@example.com');
+      await p.fill('#acPassword', 'another horse');
+      await p.click('#accountSubmit');
+      await p.waitForFunction(() => document.getElementById('navLogin').textContent === 'Account');
+      await p.click('#navLogin');
+      await p.click('#accountHomeLinks button:has-text("Delete account")');
+      await p.fill('#acPassword', 'another horse');
+      await p.click('#accountSubmit');
+      await p.waitForFunction(() => document.getElementById('planBadge').textContent.startsWith('Free'));
+      assert.equal(acc.db.prepare('SELECT COUNT(*) n FROM users').get().n, 0);
+      await p.click('#navLogin');
+      await p.click('#accountLinks button:has-text("different email")');
+      await p.waitForSelector('#unlockForm:not(.hidden)');
+      assert.deepEqual(errs, []);
+      await c.close();
+      accountEnv = {};
     });
 
     await t.test('an old checkout link and the old access code do not unlock Pro', async () => {
@@ -548,7 +661,7 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
 
       // Login form toggles.
       await p4.click('#unlockToggle');
-      assert.ok(await p4.isVisible('#unlockForm'));
+      await p4.waitForSelector('#unlockForm:not(.hidden)');
 
       // Checkout buttons open Stripe in a new tab (not followed, so no real checkout).
       const targets = await p4.$$eval('.js-checkout', (as) => as.map((a) => [a.href, a.target]));
