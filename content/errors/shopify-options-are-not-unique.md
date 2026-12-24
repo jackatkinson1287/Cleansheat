@@ -23,9 +23,9 @@ A product has two variants with exactly the same option values, such as two rows
 2. Remove or rename the repeated variant.
 3. Re-import.
 
-## Fix it in seconds with CleanSheet
+## Fix it in seconds with Importoro
 
-CleanSheet groups sizes and colours into proper variants and flags any duplicate variant before you import, so Shopify doesn't reject the file. Your file never leaves your browser, and there's no sign-up. Your first 3 files each month are free.
+Importoro groups sizes and colours into proper variants and flags any duplicate variant before you import, so Shopify doesn't reject the file. Your file never leaves your browser, and there's no sign-up. Your first 3 files each month are free.
 
 [Clean my file free](https://cleansheet.cleansheet.workers.dev/?preset=shopify&utm_source=seo&utm_medium=fix-page&utm_campaign=shopify-options-are-not-unique#tool)
 

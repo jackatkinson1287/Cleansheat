@@ -15,7 +15,7 @@ Catching up a Bank of America credit card in QuickBooks usually means downloadin
 ## Faster: combine the months first
 
 1. Download each month's activity from Bank of America as CSV, or the PDF statements for older months.
-2. Drop them all into CleanSheet (up to 24 files) with QuickBooks selected.
+2. Drop them all into Importoro (up to 24 files) with QuickBooks selected.
 3. You get one Date, Description, Amount file in date order, with any transactions that appear in two downloads removed.
 4. Upload it under Banking > Upload transactions. Keep each upload under QuickBooks' limit of 350 KB and 1,000 rows.
 

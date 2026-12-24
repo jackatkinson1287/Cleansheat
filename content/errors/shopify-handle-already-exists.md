@@ -23,9 +23,9 @@ Every product in a Shopify CSV needs its own handle (the URL name). When two dif
 2. Delete true duplicate rows.
 3. For different products that share a handle, add something unique, like a colour or size.
 
-## Fix it in seconds with CleanSheet
+## Fix it in seconds with Importoro
 
-CleanSheet removes exact duplicate rows and gives every distinct product its own handle. Sizes and colours of the same item are grouped into one product with variants instead of clashing. Your file never leaves your browser, and there's no sign-up. Your first 3 files each month are free.
+Importoro removes exact duplicate rows and gives every distinct product its own handle. Sizes and colours of the same item are grouped into one product with variants instead of clashing. Your file never leaves your browser, and there's no sign-up. Your first 3 files each month are free.
 
 [Clean my file free](https://cleansheet.cleansheet.workers.dev/?preset=shopify&utm_source=seo&utm_medium=fix-page&utm_campaign=shopify-handle-already-exists#tool)
 

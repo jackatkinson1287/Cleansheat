@@ -107,28 +107,28 @@ function layout({ title, description, url, bodyHtml, crumbs, jsonld }) {
   <meta property="og:description" content="${esc(description)}" />
   <meta property="og:type" content="article" />
   <meta property="og:url" content="${SITE}${url}" />
-  <meta property="og:site_name" content="CleanSheet" />
+  <meta property="og:site_name" content="Importoro" />
   <meta property="og:image" content="${SITE}/assets/og.png" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="theme-color" content="#05070f" />
+  <meta name="theme-color" content="#070a14" />
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%237c6cff'/%3E%3Cpath d='M9 16.5l4.5 4.5L23 11.5' stroke='white' stroke-width='3.2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
   <link rel="preload" href="/assets/fonts/inter-var.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="/assets/styles.css" />
   <script type="application/ld+json">${JSON.stringify(jsonld).replace(/</g, '\\u003c')}</script>
 </head>
 <body class="lp-body">
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-    <defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c9cff"/><stop offset=".5" stop-color="#a78bfa"/><stop offset="1" stop-color="#22d3ee"/></linearGradient></defs>
-    <symbol id="logo" viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="url(#g1)"/><path d="M9 16.5l4.5 4.5L23 11.5" stroke="#fff" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe6a0"/><stop offset=".45" stop-color="#f5b544"/><stop offset="1" stop-color="#c98a24"/></linearGradient></defs>
+    <linearGradient id="lg-t" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1a2142"/><stop offset="1" stop-color="#080b18"/></linearGradient><linearGradient id="lg-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3cc"/><stop offset=".32" stop-color="#f7c25a"/><stop offset=".68" stop-color="#d4901f"/><stop offset="1" stop-color="#8f5c12"/></linearGradient><symbol id="logo" viewBox="0 0 96 96"><rect width="96" height="96" rx="24" fill="url(#lg-t)"/><rect x="1" y="1" width="94" height="94" rx="23" fill="none" stroke="#f5b544" stroke-opacity=".28" stroke-width="1.5"/><circle cx="48" cy="50" r="22" fill="none" stroke="url(#lg-g)" stroke-width="9"/><path d="M33.5 37.5a22 22 0 0 1 21-9.3" fill="none" stroke="#fff8e0" stroke-opacity=".75" stroke-width="2" stroke-linecap="round"/><path d="M38 43l10 10 10-10" fill="none" stroke="url(#lg-g)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-arrow" viewBox="0 0 20 20"><path d="M4 10h11M10.5 5.5L15 10l-4.5 4.5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   </svg>
   <a class="skip" href="#main">Skip to content</a>
   <nav class="nav lp-nav" aria-label="Main">
     <div class="wrap nav-inner">
-      <a class="logo" href="/" aria-label="CleanSheet home"><svg width="28" height="28"><use href="#logo"/></svg><b>Clean<span>Sheet</span></b></a>
+      <a class="logo" href="/" aria-label="Importoro home"><svg width="28" height="28"><use href="#logo"/></svg><b>Import<span>oro</span></b></a>
       <div class="nav-links"><a href="/#features">Features</a><a href="/#pricing">Pricing</a><a href="/guides/">Guides</a></div>
-      <a class="btn btn-white btn-sm" href="/#tool">Clean a file free</a>
+      <a class="btn btn-primary btn-sm" href="/#tool">Start free</a>
     </div>
   </nav>
   <main id="main" class="lp">
@@ -141,8 +141,8 @@ ${bodyHtml}
   </main>
   <footer class="lp-foot">
     <div class="wrap">
-      <a class="logo" href="/"><svg width="22" height="22"><use href="#logo"/></svg><b>Clean<span>Sheet</span></b></a>
-      <p>Import-ready CSVs for Shopify, QuickBooks and Xero, cleaned privately in your browser. CleanSheet is an independent tool and is not affiliated with Shopify, Intuit or Xero.</p>
+      <a class="logo" href="/"><svg width="22" height="22"><use href="#logo"/></svg><b>Import<span>oro</span></b></a>
+      <p>Import-ready CSVs for Shopify, QuickBooks and Xero, cleaned privately in your browser. Importoro is an independent tool and is not affiliated with Shopify, Intuit or Xero.</p>
       <p><a href="/guides/">All guides</a> · <a href="/#pricing">Pricing</a> · <a href="/#privacy">Privacy &amp; terms</a></p>
     </div>
   </footer>
@@ -198,12 +198,12 @@ function build() {
     const bodyHtml = '<h1>' + inline(p.h1) + '</h1>\n' + (p.meta.meta_description ? '<p class="lp-lede">' + inline(p.meta.meta_description) + '</p>\n' : '') +
       cta(href, ctaLabel, sub) + '\n' + markdown(body) + '\n' + cta(href, ctaLabel, sub) +
       (related.length || other.length ? '\n<section class="lp-related"><h2>More guides</h2><ul>' + [...new Set(other.concat(related))].slice(0, 8).map((q) => '<li><a href="' + q.url + '">' + esc(q.h1) + '</a></li>').join('') + '</ul></section>' : '');
-    const crumbs = [{ name: 'CleanSheet', url: '/' }, { name: 'Guides', url: '/guides/' }, { name: p.h1, url: p.url }];
+    const crumbs = [{ name: 'Importoro', url: '/' }, { name: 'Guides', url: '/guides/' }, { name: p.h1, url: p.url }];
     const jsonld = { '@context': 'https://schema.org', '@graph': [
       { '@type': 'BreadcrumbList', itemListElement: crumbs.map((c, k) => ({ '@type': 'ListItem', position: k + 1, name: c.name, item: SITE + c.url })) },
       { '@type': 'WebPage', name: p.meta.title || p.h1, description: p.meta.meta_description || '', url: SITE + p.url }
     ] };
-    const html = layout({ title: (p.meta.title || p.h1).replace(/\s*\|\s*CleanSheet$/, '') + ' | CleanSheet', description: p.meta.meta_description || '', url: p.url, bodyHtml, crumbs, jsonld });
+    const html = layout({ title: (p.meta.title || p.h1).replace(/\s*\|\s*Importoro$/, '') + ' | Importoro', description: p.meta.meta_description || '', url: p.url, bodyHtml, crumbs, jsonld });
     const out = path.join(ROOT, p.url, 'index.html');
     fs.mkdirSync(path.dirname(out), { recursive: true });
     fs.writeFileSync(out, html);
@@ -218,10 +218,10 @@ function build() {
     }).join('\n');
   fs.mkdirSync(path.join(ROOT, 'guides'), { recursive: true });
   fs.writeFileSync(path.join(ROOT, 'guides', 'index.html'), layout({
-    title: 'Guides: bank statements and product CSVs for QuickBooks, Xero and Shopify | CleanSheet',
+    title: 'Guides: bank statements and product CSVs for QuickBooks, Xero and Shopify | Importoro',
     description: 'How to fix QuickBooks, Xero and Shopify import errors, convert bank statements and categorize transactions.',
-    url: '/guides/', bodyHtml: hubBody, crumbs: [{ name: 'CleanSheet', url: '/' }, { name: 'Guides', url: '/guides/' }],
-    jsonld: { '@context': 'https://schema.org', '@type': 'CollectionPage', name: 'CleanSheet guides', url: SITE + '/guides/' }
+    url: '/guides/', bodyHtml: hubBody, crumbs: [{ name: 'Importoro', url: '/' }, { name: 'Guides', url: '/guides/' }],
+    jsonld: { '@context': 'https://schema.org', '@type': 'CollectionPage', name: 'Importoro guides', url: SITE + '/guides/' }
   }));
   written.push('/guides/');
 

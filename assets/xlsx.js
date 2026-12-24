@@ -1,4 +1,4 @@
-/* CleanSheet: a small, dependency-free reader for Excel .xlsx files.
+/* Importoro: a small, dependency-free reader for Excel .xlsx files.
    Reads the fullest worksheet into rows of text, entirely in the browser. */
 (function (root, factory) {
   const api = factory();

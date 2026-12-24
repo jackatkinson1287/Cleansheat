@@ -1,4 +1,4 @@
-/* CleanSheet: turns each message from the cleaner or the file readers into four plain parts:
+/* Importoro: turns each message from the cleaner or the file readers into four plain parts:
    what happened, the problem it causes, what we changed, and how to fix it. */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -104,6 +104,11 @@
       problem: 'Shopify needs whole numbers for stock and weight.',
       did: 'Left ' + s(m[1], 'that value', 'those values') + ' exactly as ' + s(m[1], 'it was', 'they were') + '.',
       fix: 'Find it in the preview and click it to type a whole number like 12.' })],
+    [/^(\d+) image links? (?:isn’t|aren’t) a web address Shopify can download \(rows? ([^)]*)\)/, (m) => ({ title: 'Image links Shopify can’t use',
+      happened: count(m[1], 'image link', 'image links') + ' (row' + (m[1] === '1' ? ' ' : 's ') + m[2] + ') ' + (m[1] === '1' ? 'is' : 'are') + ' not a full web address, such as a file on your computer or a link with no https://.',
+      problem: 'Shopify downloads every image from its link while it imports. A link it can’t reach leaves that product without a picture.',
+      did: 'Kept the link as it was.',
+      fix: 'Upload the image somewhere public (your Shopify Files page works), then paste its https:// link into that row.' })],
     [/^(\d+) SKUs? appears? on more than one row \(([^)]*)\)/, (m) => ({ title: 'Repeated SKUs',
       happened: count(m[1], 'SKU appears', 'SKUs appear') + ' on more than one row (' + m[2] + ').',
       problem: 'Shopify will treat each row as a separate item, which can create duplicate products.',
@@ -126,11 +131,14 @@
     [/^We couldn’t find a table in this scanned PDF/, () => ({ title: 'No table found in this scan',
       happened: 'We read the scanned pages but couldn’t make out rows and columns.', problem: 'There’s nothing to turn into a spreadsheet.',
       fix: 'If the scan is faint or blurry, scan it again at 300 dpi. Or download the statement as CSV, Excel or a regular PDF instead.' })],
+    [/^We couldn’t find a table in this file/, () => ({ title: 'No table found in this file',
+      happened: 'The file has text in it, but no rows and columns.', problem: 'Importoro turns tables, like bank exports and price lists, into clean imports.',
+      fix: 'Check it’s the right file. Export it from your bank, Shopify or spreadsheet as CSV or Excel, or paste the rows into the paste box.' })],
     [/^We couldn’t find a table in this PDF/, () => ({ title: 'No table found in this PDF',
-      happened: 'This PDF has no rows and columns we could read.', problem: 'CleanSheet turns tables, like bank statements and price lists, into spreadsheets.',
+      happened: 'This PDF has no rows and columns we could read.', problem: 'Importoro turns tables, like bank statements and price lists, into spreadsheets.',
       fix: 'Check it’s the right file. If your bank or supplier offers a CSV or Excel download, use that instead.' })],
     [/^We couldn’t find a table in this Word/, () => ({ title: 'No table found in this document',
-      happened: 'This Word document has no table in it.', problem: 'CleanSheet reads the rows and columns of a table.',
+      happened: 'This Word document has no table in it.', problem: 'Importoro reads the rows and columns of a table.',
       fix: 'Put the data in a table (Insert → Table), or paste the rows into the “paste your data” box instead.' })],
     [/^We couldn’t open this Word document/, () => ({ title: 'This Word file won’t open',
       happened: 'The document couldn’t be opened. It may be damaged or in an older format.', problem: 'We can’t read anything inside it.',
@@ -168,6 +176,9 @@
     [/^Your browser can’t open this picture format/, () => ({ title: 'Photo format not supported',
       happened: 'Your browser can’t open this kind of picture (often HEIC photos on older devices).', problem: 'We can’t read the text in it.',
       fix: 'On iPhone, share the photo as JPEG or take a screenshot of it, then add that here.' })],
+    [/^We couldn’t open this picture/, () => ({ title: 'This picture won’t open',
+      happened: 'The picture couldn’t be opened. It may be damaged or only partly downloaded.', problem: 'We can’t read the text in it.',
+      fix: 'Save or download the picture again, or take a screenshot of it, then add that here.' })],
     [/^We couldn’t find a table in this photo/, () => ({ title: 'No table found in this photo',
       happened: 'We read the photo but couldn’t make out rows and columns.', problem: 'There’s nothing to turn into a spreadsheet.',
       fix: 'Take the photo straight on, in good light, with the whole table in the frame and the text sharp, then try again.' })],

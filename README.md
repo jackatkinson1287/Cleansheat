@@ -1,4 +1,4 @@
-# CleanSheet
+# Importoro
 
 Browser-only CSV cleaner for Shopify product imports and QuickBooks Online bank uploads.
 Served as static files by the `cleansheet` Cloudflare Worker. Files are never uploaded: all cleaning runs in the visitor's browser.

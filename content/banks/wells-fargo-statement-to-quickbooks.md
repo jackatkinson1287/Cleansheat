@@ -23,9 +23,9 @@ Wells Fargo's comma-delimited download is one of the hardest bank files to impor
 
 Insert a top row, name the first column Date, second Amount, fifth Description, delete columns 3 and 4, and save as CSV.
 
-## Or let CleanSheet do it
+## Or let Importoro do it
 
-Drop the file (or several months at once, up to 24) into CleanSheet with QuickBooks selected. It recognises the layout, drops the filler columns, adds the headers and hands back one Date, Description, Amount file in date order with overlaps removed. Then upload it under Banking > Upload transactions.
+Drop the file (or several months at once, up to 24) into Importoro with QuickBooks selected. It recognises the layout, drops the filler columns, adds the headers and hands back one Date, Description, Amount file in date order with overlaps removed. Then upload it under Banking > Upload transactions.
 
 Older months only available as PDF statements work too. Files never leave your browser. First 3 files each month are free.
 

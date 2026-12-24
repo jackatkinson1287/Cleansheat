@@ -1,5 +1,5 @@
 /*
- * CleanSheet cleaning engine.
+ * Importoro cleaning engine.
  * Pure functions, no DOM: runs in the browser (window.CleanSheet) and in Node (require) for tests.
  * Nothing here sends data anywhere.
  */
@@ -470,6 +470,105 @@
     return fixes;
   }
 
+  /* ---------- Shopify extras ----------
+     The fields Shopify fills in badly or not at all: a URL handle for every product, a search-engine
+     title and description, tidy tags, and image links Shopify can actually download. */
+  function shopifyExtras(headers, rows, stats) {
+    if (!rows.length) return;
+    const keys = headers.map(headerKey);
+    // Only the old template's own names (Handle, Body (HTML), Variant …, Image Src) mean the old spelling.
+    const legacy = keys.some((k) => SHOPIFY_LEGACY.includes(k) && !/^option/.test(k));
+    const col = (names) => keys.findIndex((k) => names.includes(k));
+    const ti = col(['title', 'product title', 'product name', 'name']);
+    if (ti === -1) return;
+    const strip = (s) => String(s || '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').replace(/\s+/g, ' ').trim();
+    const cut = (s, n) => { if (s.length <= n) return s; const t = s.slice(0, n - 1); const sp = t.lastIndexOf(' '); return (sp > n * 0.6 ? t.slice(0, sp) : t).replace(/[\s,.;:–-]+$/, '') + '…'; };
+    const add = (name) => { headers.push(name); rows.forEach((r) => r.push('')); return headers.length - 1; };
+
+    // 1. URL handles: fill the blanks. A row with no title belongs to the product above it (a variant).
+    let hi = col(['url handle', 'handle', 'product handle', 'slug']);
+    let filled = 0;
+    if (hi !== -1) {
+      const used = new Set(rows.map((r) => r[hi]).filter(Boolean));
+      let last = '', lastTitle = '';
+      rows.forEach((r) => {
+        const t = String(r[ti] || '').trim();
+        if (r[hi]) { last = r[hi]; lastTitle = t; return; }
+        if (!t || t === lastTitle) { if (last) { r[hi] = last; filled++; } return; }
+        let h = slugify(t) || 'product', n = 2;
+        while (used.has(h)) h = slugify(t) + '-' + n++;
+        used.add(h); r[hi] = h; last = h; lastTitle = t; filled++;
+      });
+      if (filled) stats.notes.push('Filled in ' + plural(filled, 'missing URL handle', 'missing URL handles') + ' from the product titles, so each product gets its own web address.');
+    }
+    // The first row of each product carries the product-level fields; variant rows leave them blank.
+    const firstOfProduct = rows.map((r, i) => {
+      if (hi !== -1) return i === 0 || r[hi] !== rows[i - 1][hi];
+      return !!String(r[ti] || '').trim();
+    });
+
+    // 2. Search-engine title (up to 70 characters) and description (up to 320) where there are none.
+    const di = col(['description', 'body html', 'body', 'product description']);
+    let st = col(['seo title']), sd = col(['seo description']);
+    let seoT = 0, seoD = 0;
+    if (st === -1) st = add(legacy ? 'SEO Title' : 'SEO title');
+    if (sd === -1 && di !== -1) sd = add(legacy ? 'SEO Description' : 'SEO description');
+    rows.forEach((r, i) => {
+      if (!firstOfProduct[i]) return;
+      const t = strip(r[ti]);
+      if (!r[st] && t) { r[st] = cut(t, 70); seoT++; }
+      if (sd !== -1 && !r[sd] && di !== -1) { const d = strip(r[di]); if (d) { r[sd] = cut(d, 320); seoD++; } }
+    });
+    if (!seoT && headers[st] && rows.every((r) => !r[st])) { headers.splice(st, 1); rows.forEach((r) => r.splice(st, 1)); if (sd > st) sd--; }
+    if (sd !== -1 && !seoD && rows.every((r) => !r[sd])) { headers.splice(sd, 1); rows.forEach((r) => r.splice(sd, 1)); }
+    if (seoT || seoD) stats.notes.push('Added search-engine ' + (seoT && seoD ? 'titles and descriptions' : seoT ? 'titles' : 'descriptions') + ' for ' + plural(Math.max(seoT, seoD), 'product', 'products') + ', from the title' + (seoD ? ' and description' : '') + ', within Google’s length limits.');
+
+    // 3. Tags: one comma-separated list, no repeats; where there are none, the vendor and product type.
+    const k2 = headers.map(headerKey);
+    let tg = k2.findIndex((k) => k === 'tags' || k === 'keywords');
+    const vi = k2.findIndex((k) => ['vendor', 'brand', 'manufacturer'].includes(k));
+    const pi = k2.findIndex((k) => ['type', 'product type'].includes(k));
+    let tidied = 0, made = 0;
+    if (tg === -1 && (vi !== -1 || pi !== -1)) tg = add('Tags');
+    if (tg !== -1) rows.forEach((r, i) => {
+      if (!firstOfProduct[i]) return;
+      const before = String(r[tg] || '');
+      let list = before.split(/[,;|]/).map((s) => s.trim()).filter(Boolean);
+      if (!list.length) { list = [vi !== -1 ? r[vi] : '', pi !== -1 ? r[pi] : ''].map((s) => strip(s)).filter(Boolean); if (list.length) made++; }
+      const seen = new Set(); list = list.filter((s) => { const k = s.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; });
+      const after = list.join(', ');
+      if (before && after !== before) tidied++;
+      r[tg] = after;
+    });
+    if (tg !== -1 && rows.every((r) => !r[tg])) { headers.splice(tg, 1); rows.forEach((r) => r.splice(tg, 1)); }
+    if (made) stats.notes.push('Tagged ' + plural(made, 'product', 'products') + ' with ' + (vi !== -1 && pi !== -1 ? 'its vendor and product type' : vi !== -1 ? 'its vendor' : 'its product type') + ', so they’re easy to filter and group into collections.');
+    if (tidied) stats.notes.push('Tidied the tags on ' + plural(tidied, 'product', 'products') + ': one comma-separated list, with repeats removed.');
+
+    // 4. Image links: Shopify downloads each one, so it has to be a public web address of an image.
+    const k3 = headers.map(headerKey);
+    const ii = k3.findIndex((k) => ['product image url', 'image src', 'image url', 'image', 'image link', 'photo url'].includes(k));
+    if (ii !== -1) {
+      let fixed = 0; const bad = [];
+      rows.forEach((r, i) => {
+        let u = String(r[ii] || '').trim();
+        if (!u) return;
+        const orig = u;
+        if (/^www\./i.test(u)) u = 'https://' + u;
+        if (/^https?:\/\//i.test(u)) {
+          u = u.replace(/ /g, '%20');
+          // Share pages, not images: Dropbox and Google Drive links can be turned into direct ones.
+          if (/^https?:\/\/(www\.)?dropbox\.com\//i.test(u)) u = u.replace(/([?&])dl=0\b/, '$1raw=1').replace(/^([^?]*)$/, '$1?raw=1');
+          const gd = /^https?:\/\/drive\.google\.com\/file\/d\/([\w-]+)/i.exec(u);
+          if (gd) u = 'https://drive.google.com/uc?export=view&id=' + gd[1];
+        }
+        if (u !== orig) { r[ii] = u; fixed++; }
+        if (!/^https?:\/\/[^\s/]+\.[^\s/]+\/\S+$/i.test(u)) bad.push(i + 2);
+      });
+      if (fixed) stats.notes.push('Repaired ' + plural(fixed, 'image link', 'image links') + ' (missing https://, spaces, or Dropbox and Google Drive share links) so Shopify can download them.');
+      if (bad.length) stats.warnings.push(plural(bad.length, 'image link isn’t', 'image links aren’t') + ' a web address Shopify can download (row' + (bad.length > 1 ? 's ' : ' ') + bad.slice(0, 5).join(', ') + (bad.length > 5 ? ', …' : '') + ').');
+    }
+  }
+
   /* ---------- Main ---------- */
 
   const DEFAULTS = {
@@ -482,7 +581,8 @@
     qbOnly: true,           // QuickBooks: keep only the columns QuickBooks reads
     categories: false,      // QuickBooks: add a suggested Category column (Starbucks → Meals)
     accountCodes: null,     // Xero precoded: { category: account code }, merged over the defaults
-    taxRate: ''             // Xero precoded: tax rate name for every coded line (optional)
+    taxRate: '',            // Xero precoded: tax rate name for every coded line (optional)
+    extras: false           // Shopify: fill in missing handles, SEO titles and descriptions, tidy tags, check image links
   };
 
 
@@ -782,6 +882,7 @@
     }
 
     if (opt.preset === 'shopify') shopifyVariants(headers, finalRows, stats);
+    if (opt.preset === 'shopify' && opt.extras) shopifyExtras(headers, finalRows, stats);
 
     if (opt.preset === 'shopify') {
       const si = headers.findIndex((h, i) => assignRoles([headerKey(h)], SHOPIFY_ROLES).roleOf[0] === 'SKU');

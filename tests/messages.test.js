@@ -24,9 +24,10 @@ test('every warning the cleaner can produce is explained (no raw fallback)', () 
     ['Foo,Bar\n1,2\n', 'quickbooks'],
     ['Date,Description,Amount,Currency\n01/03/2026,a,-1,USD\n01/04/2026,b,2,EUR\n', 'quickbooks'],
     ['SKU,Price,Qty\nA,abc,1.5\nA,2,3\n', 'shopify'],
+    ['Title,Image\nMug,C:\\photos\\mug.jpg\n', 'shopify', { extras: true }],
   ];
   const seen = new Set();
-  for (const [t, preset] of inputs) for (const w of C.cleanCsv(t, { preset }).stats.warnings) seen.add(w);
+  for (const [t, preset, more] of inputs) for (const w of C.cleanCsv(t, Object.assign({ preset }, more)).stats.warnings) seen.add(w);
   assert.ok(seen.size >= 9, 'expected a spread of warnings, got ' + seen.size);
   for (const w of seen) {
     const x = M.explain(w);
