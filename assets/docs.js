@@ -88,21 +88,51 @@
     const tableLines = layout.filter((l) => l.cells.length >= Math.max(2, mode - 1));
 
     // Column boundaries are the vertical strips that no cell crosses.
-    const spans = [];
-    tableLines.forEach((l) => l.cells.forEach((c) => spans.push([c.x, c.x + c.w])));
-    spans.sort((a, b) => a[0] - b[0]);
-    const cols = [];
-    spans.forEach(([a, b]) => {
-      const last = cols[cols.length - 1];
-      if (last && a <= last[1] + 3) last[1] = Math.max(last[1], b);
-      else cols.push([a, b]);
-    });
+    const strips = (from) => {
+      const spans = [], found = [];
+      from.forEach((l) => l.cells.forEach((c) => spans.push([c.x, c.x + c.w])));
+      spans.sort((a, b) => a[0] - b[0]);
+      spans.forEach(([a, b]) => {
+        const last = found[found.length - 1];
+        if (last && a <= last[1] + 3) last[1] = Math.max(last[1], b);
+        else found.push([a, b]);
+      });
+      return found;
+    };
+    let cols = strips(tableLines);
     const colOf = (c) => {
       const mid = c.x + c.w / 2;
       let best = 0, bestD = Infinity;
       cols.forEach(([a, b], i) => { const d = mid < a ? a - mid : mid > b ? mid - b : 0; if (d < bestD) { bestD = d; best = i; } });
       return best;
     };
+    // An address block or a summary box can run two columns of the real table together. When that happened,
+    // find the columns again from the table's own header and the rows under it.
+    const isHeading = (l) => l.cells.length >= 3 && l.cells.every((c) => !/\d/.test(c.str)) && l.cells.some((c) => /\bdate\b/i.test(c.str)) &&
+      l.cells.some((c) => /\b(amount|debits?|credits?|withdrawals?|deposits?|paid (in|out)|balance)\b/i.test(c.str));
+    lines.map((l, i) => (isHeading(l) ? i : -1)).filter((i) => i !== -1).slice(0, 5).some((headAt) => {
+      const head = lines[headAt], isMoney = (c) => AMOUNT_CELL.test(c.str.replace(/\s*(CR|DR)$/i, ''));
+      const ruined = () => new Set(head.cells.map(colOf)).size < head.cells.length ||
+        lines.filter((l) => l.cells.some((c) => isMoney(c) && l.cells.some((d) => d !== c && !isMoney(d) && colOf(d) === colOf(c)))).length >= 3;
+      if (ruined()) {
+        const over = (c, h) => c.x < h.x + h.w && c.x + c.w > h.x;
+        const under = lines.slice(headAt + 1).filter((l) => l.cells.length >= 2 && l.cells.some(isMoney) &&
+          l.cells.every((c) => head.cells.filter((h) => over(c, h)).length < 2) &&
+          (STARTS_WITH_DATE.test(l.cells[0].str) || head.cells.some((h) => Math.abs(h.x - l.cells[0].x) <= 4)));
+        const before = cols;
+        if (under.length >= 3) {
+          cols = strips([head].concat(under));
+          // "SINGAPORE" and "SG" in strips of their own, with no heading: part of the description before them.
+          for (let i = cols.length - 1; i > 0; i--) {
+            const mine = under.flatMap((l) => l.cells).filter((c) => colOf(c) === i);
+            if (!head.cells.some((h) => colOf(h) === i) && !mine.some(isMoney)) cols.splice(i - 1, 2, [cols[i - 1][0], cols[i][1]]);
+          }
+          if (ruined()) cols = before;
+          return cols !== before;
+        }
+      }
+      return false;
+    });
 
     // How far apart table rows usually are, to tell a wrapped line from a new row.
     const gaps = [];
@@ -118,7 +148,7 @@
       return pitch > lineH * 1.3 ? (lineH + pitch) / 2 : pitch * 1.15;
     };
     const MONEY = /\d[\d,]*\.\d{2}\b/;
-    const isFooter = (l) => l.cells.some((c) => /^page\s+\d+(\s*(of|\/)\s*\d+)?($|\s)/i.test(c.str)) && l.cells.length <= 2;
+    const isFooter = (l) => l.cells.some((c) => /^page\s+\d+(\s*(of|\/)\s*\d+)?($|\s)/i.test(c.str)) && l.cells.length <= 2 || (/\bpage \d+ of \d+$/i.test(l.cells[l.cells.length - 1].str) && !l.cells.some((c) => AMOUNT_CELL.test(c.str)));
     const fontOf = (l) => (l.items[0] && l.items[0].font) || '';
 
     const rows = [];
@@ -143,9 +173,13 @@
       const i = colOf(c);
       row[i] = row[i] ? (front ? c.str + ' ' + row[i] : row[i] + ' ' + c.str) : c.str;
     });
+    let aside = false;       // inside a table that repeats what the transactions already said
     lines.forEach((l) => {
       if (isFooter(l)) return;
       const text = l.cells.map((c) => c.str).join(' ');
+      if (l.cells.length === 1 && /^(daily (ending |ledger |closing )?balances?( summary)?|balance summary|summary (by|of) checks?( number)?)$/i.test(text)) { aside = true; return; }
+      if (aside && (l.cells.length === 1 ? sectionWay(text) || /\b(transactions?|activity|history|details?)\b/i.test(text) : !/\d/.test(text) && /\bdate\b/i.test(text) && /\bdescription|details\b/i.test(text))) aside = false;
+      if (aside) return;
       if (l.cells.length === 1) { way = sectionWay(text) || way; singles.push({ line: l, after: prev ? prev.row : null }); return; }
       const close = prev && prev.page === l.page && l.y > prev.y && l.y - prev.y < wrapLimit(prev.line.h);
       const prevText = prev ? prev.row.join(' ') : '';
