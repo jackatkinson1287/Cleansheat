@@ -1383,7 +1383,7 @@
   $('recFile').addEventListener('change', async () => {
     const files = [...$('recFile').files], file = current; $('recFile').value = '';
     if (!files.length || !isBankResult(lastResult) || reading || !usage().isPro) return;
-    const room = MAX_RECEIPTS - file.receipts.length, bad = [];
+    const room = MAX_RECEIPTS - file.receipts.length, bad = []; let twice = 0;
     reading = true; $('recAdd').disabled = true;
     try {
       for (const [i, f] of files.slice(0, Math.max(0, room)).entries()) {
@@ -1392,7 +1392,9 @@
         try {
           const bytes = new Uint8Array(await f.arrayBuffer()), kind = window.CleanSheetDocs.kind(bytes, f.name);
           if (kind !== 'image' && kind !== 'pdf') throw new Error('not a receipt');
-          const text = await window.CleanSheetDocs.readText(bytes.slice(), kind, (p) => { if (current === file) $('recMsg').textContent = status + ' ' + Math.round(p * 100) + '%'; });
+          if (file.receipts.some((x) => x.bytes.length === bytes.length && x.bytes.every((b, j) => b === bytes[j]))) { twice++; continue; }
+          const text = await window.CleanSheetDocs.readText(bytes.slice(), kind, (p) => { if (current === file) $('recMsg').textContent = status + ' ' + Math.round(p * 100) + '%'; },
+            (t) => { const x = R.read(t, $('dateFormat').value); return x.sure && x.days.length > 0; });
           file.receipts.push({ name: f.name, bytes, text, read: R.read(text, $('dateFormat').value) });
         } catch (e) { bad.push(f.name); }
         if (current !== file) return; // a different statement was added
@@ -1401,6 +1403,7 @@
     } finally { reading = false; $('recAdd').disabled = false; }
     if (!lastResult) return;
     renderReceipts((bad.length ? 'Couldn’t read ' + bad.join(', ') + '. Use a JPEG or PNG photo, or a PDF. ' : '') + (files.length > room ? 'Only ' + MAX_RECEIPTS + ' receipts fit at a time, so ' + (files.length - Math.max(0, room)) + ' were left out. ' : '')
+      + (twice ? plural(twice, 'receipt was', 'receipts were') + ' already here, so we didn’t add ' + (twice === 1 ? 'it' : 'them') + ' again. ' : '')
       + (file.receipts.length ? 'Check each match before you rely on it. You can pick a different payment.' : ''));
   });
   const missingRows = (st) => [['Date', 'Description', 'Amount', 'Category']].concat(st.missing.map((p) => [p.date, p.name, (-p.cents / 100).toFixed(2), p.category]));
