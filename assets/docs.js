@@ -358,10 +358,10 @@
   }
 
   // Draw a picture onto a canvas big enough for small print to be readable.
-  function toCanvas(source, w, h) {
+  function toCanvas(source, w, h, across) {
     // About 2,400–2,800 pixels across reads well: small screenshots are enlarged, and big phone
     // photos are reduced so a phone doesn't run out of memory.
-    const scale = w < 2400 ? Math.min(3, 2400 / Math.max(w, 1)) : Math.max(0.25, 2800 / w);
+    const scale = across ? Math.min(3, across / Math.max(w, 1)) : w < 2400 ? Math.min(3, 2400 / Math.max(w, 1)) : Math.max(0.25, 2800 / w);
     const c = document.createElement('canvas');
     c.width = Math.round(w * scale); c.height = Math.round(h * scale);
     const g = c.getContext('2d');
@@ -557,22 +557,28 @@
     return out;
   }
 
-  /* The words on a receipt, line by line, from a photo or a PDF. Nothing is turned into a table. */
-  async function readText(bytes, type, onProgress) {
-    const read = async (canvas) => {
+  /* The words on a receipt, line by line, from a photo or a PDF. Nothing is turned into a table.
+     clear(text) says whether a photo was read well enough. If not, it's read a second way, and both
+     readings are answered with a form feed between them. */
+  async function readText(bytes, type, onProgress, clear) {
+    const read = async (canvas, mode, even) => {
       const worker = await getOcr();
       ocrProgress = (p) => onProgress && onProgress(p);
-      const c = flatten(canvas);
+      const c = even === false ? canvas : flatten(canvas);
       // Whole lines, so "TOTAL" and its figure stay together. Statements need the sparse mode back afterwards.
-      await worker.setParameters({ tessedit_pageseg_mode: '6' });
+      await worker.setParameters({ tessedit_pageseg_mode: mode || '6' });
       try { return (await worker.recognize(c, { rotateAuto: true }, { text: true })).data.text || ''; }
       finally { await worker.setParameters({ tessedit_pageseg_mode: '11' }); ocrProgress = null; c.width = c.height = 0; }
     };
     if (type !== 'pdf') {
       const bmp = await createImageBitmap(new Blob([bytes]), { imageOrientation: 'from-image' });
-      const canvas = toCanvas(bmp, bmp.width, bmp.height);
-      bmp.close();
-      return read(canvas);
+      try {
+        // Receipt print is large, so a smaller picture reads as well and much faster. Faint or uneven
+        // ones do better at full size, as they are, in the mode that allows for columns.
+        const first = await read(toCanvas(bmp, bmp.width, bmp.height, 1400));
+        if (!clear || clear(first)) return first;
+        return first + '\f' + await read(toCanvas(bmp, bmp.width, bmp.height), '4', false);
+      } finally { bmp.close(); }
     }
     const pdfjs = await loadPdfjs();
     const task = pdfjs.getDocument({ data: new Uint8Array(bytes), isEvalSupported: false, disableFontFace: true });

@@ -7,6 +7,10 @@
   'use strict';
   const HEAD = ['Ref', 'Date', 'Bank description', 'Money in', 'Money out', 'What was this for?'];
 
+  // What people type when they can't answer. The question stays open.
+  const NO_ANSWER = /^\W*(i )?(don.?t know|do not know|dunno|idk|no idea|not sure|unsure|unknown|n\W?a|none|tbd|will check|let me check)?\W*$/i;
+  const SAME = /^\W*(same( as)?( the)?( above| before| last( one)?)?|ditto|as above)\W*$|^["”]$/i;
+
   // A short name for a question that stays the same whenever the same file is opened again.
   function hash(text) {
     let h = 5381;
@@ -41,11 +45,13 @@
     const at = table.findIndex((r) => r.some((c) => /^\W*ref\W*$/i.test(c)) && r.some((c) => /what was this for/i.test(c)));
     if (at === -1) return { error: 'This doesn’t look like the question list. Choose the file your client filled in, with the Ref and “What was this for?” columns still in it.' };
     const ref = table[at].findIndex((c) => /^\W*ref\W*$/i.test(c)), ans = table[at].findIndex((c) => /what was this for/i.test(c));
-    const answers = {}; let blank = 0;
+    const answers = {}; let blank = 0, above = '';
     table.slice(at + 1).forEach((r) => {
       const m = /Q-[0-9A-Z]{7}(-\d+)?/i.exec(r[ref] || '');
       if (!m) return;
-      const text = String(r[ans] || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+      let text = String(r[ans] || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+      if (SAME.test(text)) text = above; else if (NO_ANSWER.test(text)) text = '';
+      above = text;
       if (text) answers[m[0].toUpperCase()] = text; else blank++;
     });
     return { answers, blank };
@@ -53,7 +59,7 @@
   // What a row says once it's been answered.
   function resolve(source, amount, answer) {
     const exact = Cat.CATEGORIES.find((c) => c.toLowerCase() === answer.toLowerCase());
-    return { name: source + ': ' + answer, category: exact || Cat.categorize(answer, amount).category };
+    return { name: source + ': ' + answer, category: exact || (amount < 0 && /^(for )?(personal|my own|private)\b/i.test(answer) ? 'Owner draw' : '') || Cat.categorize(answer, amount).category };
   }
   return { HEAD, refs, asks, list, sheet, read, resolve };
 }));

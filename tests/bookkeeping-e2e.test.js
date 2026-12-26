@@ -128,6 +128,9 @@ test('bookkeeping features work in a real browser', { skip: !chromium && 'Playwr
       const picked = await p.$$eval('#recTable select', (s) => s.map((x) => x.selectedOptions[0].textContent));
       assert.match(picked[0], /OFFICE DEPOT/); assert.match(picked[1], /Starbucks/); assert.equal(picked[2], 'No payment found');
       await shot(p, '#recBox', 'receipts');
+      await p.setInputFiles('#recFile', [{ name: 'again.pdf', mimeType: 'application/pdf', buffer: coffee }]);
+      await p.waitForFunction(() => /1 receipt was already here/.test(document.getElementById('recMsg').textContent));
+      assert.equal(await p.locator('#recTable select').count(), 3);
       const zip = (await save(p, '#recZip')).data.toString('latin1');
       for (const name of ['2026-11-06 OFFICE DEPOT #123 19.99.png', '2026-11-09 Starbucks 7.35.pdf', 'No payment found/IMG_2.png', 'Payments without a receipt.csv']) assert.ok(zip.includes(name), name);
       // Choosing by hand sticks, also after the file is cleaned again.
