@@ -282,6 +282,13 @@ select option { background: #0f1424; }
 .year-client input { width: 100%; padding: 10px 11px; border: 1px solid var(--line-2); border-radius: 10px; background: rgba(0,0,0,.35); font: 14px var(--font); color: var(--ink); }
 .year-tip { margin: 10px 0 0; }
 
+.year-client select { width: 100%; height: 38px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line-2); background: #0b0f1d; color: var(--ink); font: 14px var(--font); }
+.book-table .off td { color: var(--muted); }
+.book-table .link-btn { margin: 0; }
+.book-table select { max-width: 230px; height: 34px; padding: 0 8px; border-radius: 8px; border: 1px solid var(--line-2); background: #0b0f1d; color: var(--ink); font: 13px var(--font); }
+#recSaves .link-btn { display: block; }
+@media (max-width: 560px) { .book-table td:nth-child(2), .book-table th:nth-child(2) { display: none; } .book-table select { max-width: 150px; } .book-table td:first-child { min-width: 0; } }
+
 /* Unlock */
 .unlock-form { display: flex; gap: 8px; margin-top: 10px; }
 .unlock-form input { flex: 1; }
