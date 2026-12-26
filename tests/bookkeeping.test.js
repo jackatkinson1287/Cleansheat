@@ -108,3 +108,56 @@ test('fees and transfers need no receipt, and receipts get useful names', () => 
   assert.deepEqual([pay('11/02/2026', -5, 'x', 'Bank fees'), pay('11/02/2026', -5, 'x', 'Meals'), pay('11/02/2026', 5, 'x', 'Meals'), Object.assign(pay('11/02/2026', -5, 'x', 'Meals'), { own: true })].map(R.needs), [false, true, false, false]);
   assert.equal(R.fileName(pay('11/06/2026', -19.99, 'OFFICE DEPOT #123 / NY'), 'IMG_01.JPG'), '2026-11-06 OFFICE DEPOT #123 NY 19.99.jpg');
 });
+
+test('transfers are found in the words real banks and cards use', () => {
+  const found = (out, inn, card) => pairs(
+    part('checking.csv', [['11/01/2026', 'Payroll', 3000], ['11/10/2026', out, -250], ['11/28/2026', 'Water bill', -31]]),
+    part(card ? 'visa.csv' : 'other.csv', [['11/02/2026', 'Coffee', -10], ['11/11/2026', inn, 250], ['11/29/2026', 'Tea', -1]])).map((p) => p[3])[0];
+  for (const [o, i] of [['WWW TRF DDA - 1234', 'WWW TRF DDA - 5678'], ['PC TO 12345678', 'PC FROM 87654321'], ['FT TO 20-44-1', 'FT FROM 20-33-1'], ['Online Banking transfer - 1234', 'Online Banking transfer - 1234'],
+    ['Transfer to Bank', 'PAYPAL TRANSFER'], ['Withdrawal to bank account', 'STRIPE TRANSFER ST-X1']]) assert.equal(found(o, i), 'Transfer', o);
+  for (const [o, i] of [['CAPITAL ONE MOBILE PMT', 'CAPITAL ONE MOBILE PYMT'], ['BARCLAYCARD US CREDITCARD', 'Payment Received'], ['MB-CREDIT CARD/LOC PAY.', 'PAYMENT FROM - *****01*1234']]) assert.equal(found(o, i, true), 'Credit card payment', o);
+  for (const [o, i, card] of [['Zelle to Maria', 'Transfer from client'], ['ATM withdrawal', 'PAYPAL TRANSFER'], ['VISA PURCHASE STAPLES', 'Payment received', true], ['Staples', 'Transfer from checking']]) assert.equal(found(o, i, card), undefined, o);
+});
+test('account numbers in file names keep two accounts at one bank apart', () => {
+  const m = (acct, month, from) => part('Chase' + acct + '_Activity_2026' + month + '28.CSV', [[month + '/0' + from + '/2026', acct + ' a' + month, 10], [month + '/2' + from + '/2026', acct + ' b' + month, -5]]);
+  const files = [m('4821', '01', 2), m('7733', '01', 3), m('4821', '02', 4), m('7733', '02', 1)];
+  assert.deepEqual(T.find(files, 'MDY').accounts.map((a) => a.files.slice().sort()), [[0, 2], [1, 3]]);
+  const numbered = ['4821', '4822', '4823'].map((n, i) => part('statement ' + n + '.csv', [['0' + (i + 1) + '/02/2026', 'a' + i, 10], ['0' + (i + 1) + '/20/2026', 'b' + i, -5]]));
+  assert.equal(T.find(numbered, 'MDY').accounts.length, 1, 'statement numbers are not account numbers');
+});
+test('receipts with a tip, other wording and loyalty totals', () => {
+  const day = (d) => Date.UTC(2026, 10, d) / 864e5, pay = (cents, text, d) => ({ day: day(d), cents: -cents, text });
+  const slip = { read: R.read('BISTRO LUNA\n11/04/2026\nSubtotal 50.00\nTotal 54.00\nTip ______\nTotal ______', 'MDY') };
+  assert.deepEqual(R.match([slip], [pay(6480, 'BISTRO LUNA 22', 5)]), [0]);
+  assert.deepEqual(R.match([slip], [pay(6480, 'BISTRO LUNA 22', 5), pay(5400, 'BISTRO LUNA 22', 5)]), [1], 'the exact amount wins');
+  assert.deepEqual(R.match([slip], [pay(6480, 'STAPLES', 5)]), [null], 'another shop');
+  assert.deepEqual(R.match([slip], [pay(9900, 'BISTRO LUNA 22', 5)]), [null], 'too much for a tip');
+  assert.equal(R.read('STORE\nBalance to pay 22.00\nLoyalty total 900.00', 'DMY').total, 2200);
+  assert.equal(R.read('REWE\n04.11.2026\nSUMME EUR 12,34\nGeg. BAR EUR 20,00', 'DMY').total, 1234);
+});
+test('answers that say nothing stay open, and "same as above" copies', () => {
+  const t = [Q.HEAD, ['Q-0000001', '', '', '', '', 'Dell laptop'], ['Q-0000002', '', '', '', '', 'same as above'], ['Q-0000003', '', '', '', '', 'idk'], ['Q-0000004', '', '', '', '', '?'], ['Q-0000005', '', '', '', '', "I don't know"], ['Q-0000006', '', '', '', '', 'Nonesuch Records']];
+  assert.deepEqual(Q.read(t), { answers: { 'Q-0000001': 'Dell laptop', 'Q-0000002': 'Dell laptop', 'Q-0000006': 'Nonesuch Records' }, blank: 3 });
+  assert.equal(Q.resolve('CHECK 9', -50, 'Personal').category, 'Owner draw');
+});
+test('the total is found from cash and change, rounding, and the last figure', () => {
+  const total = (...l) => R.read(l.join('\n'), 'DMY').total;
+  assert.equal(total('TL :RM 33.80', 'CASH 50.00', 'CASH CHANGE 16.20'), 3380);
+  assert.equal(total('9 SUB TOTAL 56.00', 'GST 6% 3.36', '59.35', 'NET TOTAL', 'CASH 100.00', 'CHANGE 40.65'), 5935);
+  assert.equal(total('TOTAL SALES 3.99', 'ROUNDING ADJUSTMENT .01', 'ROUNDING 4.00', 'CASH 10.00', 'CHANGE 6.00'), 400);
+  assert.equal(total('DUE 9.90', 'PAY 50.00', 'CHANGE 40.10', '(TOTAL INCLUDED GST @ 6% : 0.56)'), 990);
+  assert.equal(total('TOTAL 0% SUPPLIES: 31.39', 'TOTAL PAYABLE: 26.58'), 2658);
+  assert.equal(total('TOTAL. 16 204.20', 'VISA 204.20'), 20420, '16 items, not sixteen thousand');
+  assert.equal(total('TOTAL TTC 1 234,50 EUR'), 123450);
+});
+test('misread dates are mended, and a second reading fills the gaps', () => {
+  const days = (t) => R.read(t, 'DMY').days, on = (y, m, d) => Date.UTC(y, m - 1, d) / 864e5;
+  assert.deepEqual(days('Date: 29/01/7018'), [on(2018, 1, 29)]);
+  assert.equal(days('@1/O9/2017')[0], on(2017, 9, 1));
+  assert.deepEqual(days('SOB/IS/ZOO 555-12-3456'), []);
+  const r = R.read('SHOP\n8.8O\fSHOP\n04/11/2026\nTotal 8.80', 'DMY');
+  assert.deepEqual([r.total, r.sure, r.days[0]], [880, true, on(2026, 11, 4)]);
+  const pay = [{ day: on(2026, 11, 5), cents: -880, text: 'SHOP 12' }];
+  assert.deepEqual(R.match([{ read: R.read('SHOP\n04/11/2016\nTotal 8.80', 'DMY') }], pay), [0], 'a day ten years off was misread');
+  assert.deepEqual(R.match([{ read: R.read('SHOP\n04/08/2026\nTotal 8.80', 'DMY') }], pay), [null], 'three months off is another purchase');
+});

@@ -19,7 +19,8 @@
       const s = by.get(m);
       if (x.own) { if (cents > 0) s.moved += cents; return; }
       if (!cents) return;
-      const side = cents > 0 ? 'in' : 'out', c = x.category || Cat.UNCATEGORIZED;
+      // What's left under Transfer went to or came from someone else, or an account that isn't here.
+      const side = cents > 0 ? 'in' : 'out', c = x.category === 'Transfer' ? 'Other transfers' : x.category || Cat.UNCATEGORIZED;
       s.count++; s[cents > 0 ? 'moneyIn' : 'moneyOut'] += Math.abs(cents);
       const e = s[side].get(c) || { category: c, cents: 0, count: 0 };
       e.cents += Math.abs(cents); e.count++; s[side].set(c, e);
