@@ -152,5 +152,5 @@ ${r.problems.length ? '<h2>To check</h2><ul>' + r.problems.map((p) => { const e 
 ${r.statements.map((s) => `<tr><td>${esc(s.name)}</td><td>${dayName(s.start)} to ${dayName(s.end)}</td><td class="n">${s.count}</td><td class="n">${bal(s.opening)}</td><td class="n">${money(s.moneyIn)}</td><td class="n">${money(s.moneyOut)}</td><td class="n">${bal(s.closing)}</td><td>${s.adds === null ? 'No balances' : s.adds ? 'Yes' : 'No'}</td></tr>`).join('')}</table>
 <footer>${unproven > 0 ? `${unproven} of ${r.statements.length - 1} joins between statements couldn’t be proven, because a balance wasn’t printed. ` : ''}Dates are the first and last transaction in each file. Prepared with Importoro on ${esc(today)}. Checked on this computer; the statements were not uploaded.</footer></body></html>`;
   }
-  return { check, explain, report, headline, monthName, monthOf, dayOf, STATUS };
+  return { summarise, dayName, money, check, explain, report, headline, monthName, monthOf, dayOf, STATUS };
 }));

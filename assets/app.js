@@ -104,7 +104,7 @@
     if ($('navLogin')) $('navLogin').textContent = u.isPro && manageUrl ? 'Manage plan' : 'Log in';
     els.unlockWrap.classList.toggle('hidden', u.isPro);
     renderClients();
-    if (lastResult) { renderPaywall(); renderYear(); renderMemory(); renderPrices(); }
+    if (lastResult) { renderPaywall(); renderYear(); renderMemory(); renderPrices(); redecorate(); }
   }
 
   // Straight after checkout, Stripe sends the buyer back with ?session_id=…
@@ -369,7 +369,7 @@
   let collector = null;
   function setFile(name, text, size, note, source) {
     if (collector) { collector({ name, text, size, note, source }); return; }
-    current = { name, text, note, figures: source && source.figures, ocr: !!(source && source.ocr), card: !!(source && source.card), unsure: (source && source.unsure) || [], parts: (source && source.parts) || null, failed: (source && source.failed) || [] };
+    current = { name, text, note, figures: source && source.figures, ocr: !!(source && source.ocr), card: !!(source && source.card), unsure: (source && source.unsure) || [], parts: (source && source.parts) || null, failed: (source && source.failed) || [], moves: null, refused: new Set(), answers: {}, receipts: [] };
     older = null;
     $('optSwap').checked = $('optFees').checked = false;
     applySetup();
@@ -397,7 +397,7 @@
     $('yearBox').classList.add('hidden');
     $('memoryBox').classList.add('hidden'); $('memoryMsg').replaceChildren();
     $('priceBox').classList.add('hidden');
-    $('feeBox').classList.add('hidden');
+    ['feeBox', 'moveBox', 'sumBox', 'askBox', 'recBox'].forEach((id) => $(id).classList.add('hidden'));
     $('zipBtn').classList.add('hidden');
     els.paywall.classList.add('hidden');
     els.notices.innerHTML = '';
@@ -532,12 +532,14 @@
     els.mapping.innerHTML = '';
 
     showAll = false;
+    startYear(); // finds transfers too, which the preview and categories show
+    decorate(r);
     renderCheck();
     renderTable();
     $('memoryMsg').replaceChildren();
     renderCategories();
     renderMemory();
-    startYear();
+    renderBooks();
     renderPrices();
     renderPaywall();
   }
@@ -599,6 +601,8 @@
       ? 'The Category column is in your download. QuickBooks and Xero ignore it on a bank upload, so it’s for your own review, a spreadsheet or your bookkeeper.'
       : 'Want these in your file? Tick “Add a Category column” above. Categories are suggestions from the description, so check them before you rely on them.';
     d.appendChild(note);
+    const moved = lastResult.items.filter((x) => x.own).length;
+    if (moved) { const p = document.createElement('p'); p.className = 'cat-note'; p.textContent = moved.toLocaleString() + ' rows that move money between your own accounts are left out.'; d.appendChild(p); }
     box.appendChild(d);
   }
 
@@ -747,7 +751,7 @@
       rows++;
       const x = M.resolve(source, r.items[i].amount, rules, Cat), row = r.rows[i];
       row[r.nameCol] = C.defuse(x.name);
-      r.items[i].category = x.category;
+      r.items[i].category = x.category; r.items[i].own = r.items[i].answer = r.items[i].edited = '';
       if (r.catCol !== -1) row[r.catCol] = C.defuse(x.category);
       if (codes) {
         row[r.codeCol] = String(codes[x.category] || '').trim();
@@ -757,8 +761,7 @@
       if (tr) row.forEach((v, j) => { const td = tr.cells[j + 1]; if (td.textContent !== v) td.textContent = v; });
     });
     r.edited = true;
-    r.stats.categories = Cat.summarize(r.items);
-    renderCategories();
+    redecorate();
     renderMemory();
     return rows;
   }
@@ -770,12 +773,14 @@
     const r = lastResult;
     if (!r || !r.sources || !r.rows[i]) return;
     if (/^(Amount|Credit|Debit)$/.test(r.headers[j])) { // keep "Spending by category" in step with the rows
-      r.items[i].amount = rowAmount(r.rows[i]); r.stats.categories = window.CleanSheetCategories.summarize(r.items); renderCategories();
+      r.items[i].amount = rowAmount(r.rows[i]); r.stats.categories = tally(r); renderCategories(); renderBooks();
     }
+    if (j === 0) renderBooks();
     if (j !== r.nameCol && j !== r.catCol) return;
     const source = r.sources[i], key = M.key(source), value = r.rows[i][j].trim();
     const isName = j === r.nameCol;
-    if (!isName) { r.items[i].category = value || 'Uncategorized'; r.stats.categories = window.CleanSheetCategories.summarize(r.items); renderCategories(); }
+    if (!isName) { r.items[i].category = value || 'Uncategorized'; r.stats.categories = tally(r); renderCategories(); }
+    r.items[i].edited = !!value; renderBooks();
     if (!value || !key) return;
     if (!usage().isPro) {
       const a = document.createElement('a');
@@ -877,7 +882,7 @@
     clientId = id;
     try { if (id) sessionStorage.setItem('io_client', id); else sessionStorage.removeItem('io_client'); } catch (e) { /* storage blocked */ }
     renderClients(); loadQbo();
-    $('yearClient').value = client() ? client().name : '';
+    $('yearClient').value = $('sumClient').value = client() ? client().name : '';
     if (!current || preset() !== 'quickbooks') return;
     const edited = lastResult && lastResult.edited;
     applySetup(); run();
@@ -920,7 +925,7 @@
       $('clientRename').value = client() ? client().name : ''; return;
     }
     all[clientId].name = name; saveClients(all); renderClients();
-    $('yearClient').value = name;
+    $('yearClient').value = $('sumClient').value = name;
     clientMessage('Renamed to ' + name + '.');
   });
   // Two clicks to delete, and the last one can be undone.
@@ -1084,25 +1089,38 @@
   // ---- Year check ---------------------------------------------------------
   // Several statements at once: is any month missing, and does each one start where the last one ended?
   const Y = window.ImportoroYearCheck;
-  const year = { parts: null, order: 'MDY', from: null, to: null, report: null };
+  const year = { parts: null, accounts: [], account: 0, order: 'MDY', from: null, to: null, report: null };
   function startYear() {
-    year.parts = null; year.report = null;
+    year.parts = null; year.report = null; year.accounts = []; current.moves = null;
     if (preset() === 'quickbooks' && current.parts && current.parts.length > 1) {
       year.order = $('dateFormat').value;
       const parts = current.parts.map((p) => {
         try { return { name: p.name, result: C.cleanCsv(p.text, { preset: 'quickbooks', qbLayout: '3', dateFormat: year.order, dedupe: false, repairAmounts: p.ocr, card: isCard(p) }) }; } catch (e) { return null; }
       }).filter(Boolean);
-      const found = Y.check(parts, year.order);
-      if (found.from !== null) {
-        year.parts = parts; year.from = found.from; year.to = found.to;
-        // Statements at either end can be missing too, so the period can be stretched by a year each way.
-        const fill = (id, a, b, value) => $(id).replaceChildren(...Array.from({ length: b - a + 1 }, (_, i) => new Option(Y.monthName(a + i), a + i, false, a + i === value)));
-        fill('yearFrom', found.from - 12, found.to, found.from);
-        fill('yearTo', found.from, found.to + 12, found.to);
-      }
+      current.moves = T.find(parts, year.order);
+      // A gap is only a gap within one account, so each account is checked on its own.
+      year.accounts = current.moves.accounts.map((a) => ({ label: a.label, parts: a.files.map((i) => parts[i]) }));
+      if (year.accounts.length < 2) year.accounts = [{ label: '', parts }];
+      $('yearAccount').replaceChildren(...year.accounts.map((a, i) => {
+        const n = Y.check(a.parts, year.order).problems.length;
+        return new Option(a.label + (n ? ' (' + n + ' to check)' : ''), i);
+      }));
+      $('yearAccountWrap').classList.toggle('hidden', year.accounts.length < 2);
+      openAccount(0);
     }
     renderYear();
   }
+  function openAccount(i) {
+    const parts = year.accounts[i].parts, found = Y.check(parts, year.order);
+    if (found.from !== null) {
+      year.parts = parts; year.from = found.from; year.to = found.to;
+      // Statements at either end can be missing too, so the period can be stretched by a year each way.
+      const fill = (id, a, b, value) => $(id).replaceChildren(...Array.from({ length: b - a + 1 }, (_, i) => new Option(Y.monthName(a + i), a + i, false, a + i === value)));
+      fill('yearFrom', found.from - 12, found.to, found.from);
+      fill('yearTo', found.from, found.to + 12, found.to);
+    }
+  }
+  $('yearAccount').addEventListener('change', (e) => { openAccount(+e.target.value); renderYear(); });
   function renderYear() {
     $('yearBox').classList.toggle('hidden', !year.parts);
     if (!year.parts) return;
@@ -1132,16 +1150,267 @@
   }
   $('yearFrom').addEventListener('change', (e) => { year.from = +e.target.value; if (year.to < year.from) { year.to = year.from; $('yearTo').value = year.to; } renderYear(); });
   $('yearTo').addEventListener('change', (e) => { year.to = +e.target.value; if (year.from > year.to) { year.from = year.to; $('yearFrom').value = year.from; } renderYear(); });
-  // The browser's print window also saves PDFs, so the report needs no upload and no extra software.
   $('yearReport').addEventListener('click', () => {
-    if (!year.report || !usage().isPro) return;
-    const old = $('yearFrame'); if (old) old.remove();
+    if (year.report && usage().isPro) printPage(Y.report(year.report, $('yearClient').value.trim(), today()), 'Statement check report');
+  });
+
+  // ---- Bookkeeping: transfers, monthly summary, client questions, receipts ----
+  // Everything here works on bank and card files, and what it finds is worked out again whenever the file is cleaned again.
+  const T = window.ImportoroTransfers, S = window.ImportoroSummary, Q = window.ImportoroQuestions, R = window.ImportoroReceipts;
+  const Cats = window.CleanSheetCategories;
+  const isBankResult = (r) => !!(r && r.sources && r.items && r.headers.indexOf('Date') === 0);
+  const plural = (n, one, many) => n.toLocaleString() + ' ' + (n === 1 ? one : many);
+  function proLink() {
+    const a = document.createElement('a');
+    a.href = CHECKOUT_URL; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Get Pro for $10/month';
+    return a;
+  }
+  function saveFile(name, data, type) {
+    const url = URL.createObjectURL(new Blob([data], { type }));
+    const a = document.createElement('a');
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    flash('Downloaded ' + name);
+  }
+  const saveCsv = (suffix, rows) => saveFile(clientPrefix() + current.name.replace(/\.[a-z0-9]{2,5}$/i, '') + suffix, C.serializeCSV(rows.map((r) => r.map((c) => C.defuse(String(c)))), '\r\n'), 'text/csv;charset=utf-8');
+  // The browser's print window also saves PDFs, so a report needs no upload and no extra software.
+  function printPage(html, title) {
+    const old = $('printFrame'); if (old) old.remove();
     const f = document.createElement('iframe');
-    f.id = 'yearFrame'; f.title = 'Statement check report';
+    f.id = 'printFrame'; f.title = title;
     f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
     f.onload = () => { f.contentWindow.focus(); f.contentWindow.print(); };
-    f.srcdoc = Y.report(year.report, $('yearClient').value.trim(), new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }));
+    f.srcdoc = html;
     document.body.appendChild(f);
+  }
+  const today = () => new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
+
+  function rowsNow(r) {
+    const rules = usage().isPro ? corrections() : {};
+    return r.rows.map((row, i) => {
+      const x = r.items[i], rule = M.find(rules, r.sources[i]);
+      return { date: row[0], amount: x.amount, source: r.sources[i], name: row[r.nameCol], category: x.category, own: !!x.own, known: !!(x.answer || x.edited || (rule && (rule.name || rule[M.side(x.amount)]))) };
+    });
+  }
+  // Money moved between the person's own accounts is neither spending nor income.
+  function tally(r) { return Cats.summarize(r.items.filter((x) => !x.own)); }
+  function setCategory(r, i, category) {
+    r.items[i].category = category;
+    if (r.catCol !== -1) r.rows[i][r.catCol] = C.defuse(category);
+    if (r.codeCol !== -1) {
+      const code = String(Object.assign({}, Cats.XERO_CODES, savedCodes())[category] || '').trim();
+      r.rows[i][r.codeCol] = code; r.rows[i][r.codeCol + 1] = code ? $('taxRate').value.trim() : '';
+    }
+  }
+  function showRow(i) {
+    const tr = els.preview.querySelector('tr[data-row="' + i + '"]');
+    if (tr) lastResult.rows[i].forEach((v, j) => { const td = tr.cells[j + 1]; if (td && td.textContent !== v) td.textContent = v; });
+  }
+  const transfersKept = () => (current.moves ? current.moves.pairs.filter((p) => !current.refused.has(p.id)) : []);
+  // Marks transfers and fills in the client's answers, on the combined file or on one statement of it.
+  function decorate(r) {
+    if (!isBankResult(r)) return;
+    const pro = usage().isPro, marks = pro ? T.marks(transfersKept()) : new Map(), left = new Map([...marks].map(([k, v]) => [k, v.slice()]));
+    const answers = pro ? current.answers : {}, any = Object.keys(answers).length > 0;
+    const sign = $('optSwap').checked ? -1 : 1, changed = [];
+    const ids = any || r.items.some((x) => x.answer) ? Q.refs(rowsNow(r)) : [];
+    r.items.forEach((x, i) => {
+      const kinds = left.size ? left.get(T.key(r.rows[i][0], Math.round(x.amount * 100) * sign, r.sources[i])) : null;
+      const kind = kinds && kinds.length ? kinds.shift() : '';
+      if (kind !== (x.own || '')) {
+        if (kind) { if (!x.own) x.before = x.category; setCategory(r, i, kind); } else setCategory(r, i, x.before);
+        x.own = kind; changed.push(i);
+      }
+      const answer = answers[ids[i]] || '';
+      if (answer && answer !== x.answer) {
+        const y = Q.resolve(r.sources[i], x.amount, answer);
+        r.rows[i][r.nameCol] = C.defuse(y.name); setCategory(r, i, y.category);
+        x.answer = answer; changed.push(i);
+      }
+    });
+    r.stats.categories = tally(r);
+    if (!changed.length) return;
+    r.csv = C.serializeCSV([r.headers].concat(r.rows), r.stats.lineEnding);
+    if (r === lastResult) changed.forEach(showRow);
+  }
+  function renderBooks() {
+    renderTransfers(); renderSummary(); renderQuestions(); renderReceipts();
+  }
+  // Used after a change that touches the marks or answers, without cleaning the file again.
+  function redecorate() {
+    if (!lastResult) return;
+    decorate(lastResult); renderCategories(); renderBooks();
+  }
+
+  // Transfers between the person's own accounts.
+  function renderTransfers() {
+    const pairs = isBankResult(lastResult) && current.moves ? current.moves.pairs : [];
+    $('moveBox').classList.toggle('hidden', !pairs.length);
+    if (!pairs.length) return;
+    const pro = usage().isPro, kept = pro ? transfersKept() : pairs;
+    const total = C.formatMoney(kept.reduce((n, p) => n + p.cents, 0) / 100);
+    $('moveHeadline').textContent = kept.length ? 'Found ' + plural(kept.length, 'transfer', 'transfers') + ' between these accounts, ' + total + ' in all.' : 'No transfers marked.';
+    $('moveMsg').replaceChildren();
+    $('movePro').classList.toggle('hidden', !pro);
+    $('moveTable').replaceChildren();
+    if (!pro) { $('moveMsg').append(proLink(), ' to see each one and keep them out of your income and spending.'); return; }
+    const t = $('moveTable'), head = t.createTHead().insertRow(), body = t.createTBody();
+    ['From and to', 'Date', 'Amount', ''].forEach((h) => { const th = document.createElement('th'); th.scope = 'col'; th.textContent = h; head.appendChild(th); });
+    pairs.slice(0, 100).forEach((p) => {
+      const off = current.refused.has(p.id), tr = body.insertRow(), b = document.createElement('button');
+      tr.className = off ? 'off' : '';
+      tr.insertCell().textContent = p.out.account + ' → ' + p.in.account;
+      tr.cells[0].title = p.out.text + ' → ' + p.in.text;
+      tr.insertCell().textContent = p.out.date; tr.insertCell().textContent = C.formatMoney(p.cents / 100);
+      b.type = 'button'; b.className = 'link-btn'; b.textContent = off ? 'Mark as transfer' : 'Not a transfer';
+      b.addEventListener('click', () => { if (off) current.refused.delete(p.id); else current.refused.add(p.id); redecorate(); });
+      tr.insertCell().appendChild(b);
+    });
+    if (pairs.length > 100) $('moveMsg').textContent = 'Showing 100 of ' + pairs.length.toLocaleString() + '; the list you download has them all.';
+  }
+  $('moveSave').addEventListener('click', () => { if (current && usage().isPro) saveCsv('_transfers.csv', T.report(transfersKept())); });
+
+  // Money in and out, month by month.
+  let monthly = null;
+  function renderSummary() {
+    monthly = isBankResult(lastResult) ? S.build(rowsNow(lastResult), $('dateFormat').value) : null;
+    const show = !!monthly && monthly.months.length > 0;
+    $('sumBox').classList.toggle('hidden', !show);
+    if (!show) return;
+    const pro = usage().isPro, sel = $('sumMonth'), was = sel.value;
+    $('sumHeadline').textContent = 'Money in ' + Y.money(monthly.moneyIn) + ', money out ' + Y.money(monthly.moneyOut) + '.';
+    $('sumPro').classList.toggle('hidden', !pro);
+    $('sumMsg').replaceChildren(...(pro ? [] : [proLink(), ' for a one-page report for each month, ready to send to a client.']));
+    sel.replaceChildren(...monthly.months.map((m) => new Option(Y.monthName(m.month), m.month)));
+    if (monthly.months.length > 1) sel.prepend(new Option('Every month, one page each', ''));
+    if ([...sel.options].some((o) => o.value === was)) sel.value = was; else sel.selectedIndex = 0;
+  }
+  $('sumPrint').addEventListener('click', () => {
+    if (!monthly || !usage().isPro) return;
+    printPage(S.report(monthly, $('sumMonth').value === '' ? null : +$('sumMonth').value, $('sumClient').value.trim(), today()), 'Money in and out report');
+  });
+
+  // Payments nobody can identify, for the client to explain.
+  const least = () => Math.max(0, parseFloat($('askLeast').value) || 0);
+  function renderQuestions(message) {
+    const all = isBankResult(lastResult) ? Q.list(rowsNow(lastResult)) : [], done = isBankResult(lastResult) ? lastResult.items.filter((x) => x.answer).length : 0;
+    $('askBox').classList.toggle('hidden', !all.length && !done);
+    if (!all.length && !done) return;
+    const eg = all.find((x) => x.amount < 0) || all[0], pro = usage().isPro, picked = all.filter((x) => Math.abs(x.amount) >= least());
+    $('askHeadline').textContent = all.length ? plural(all.length, 'payment isn’t', 'payments aren’t') + ' clear from the bank’s description.' : 'Every payment is explained.';
+    $('askHeadline').classList.toggle('good', !all.length);
+    $('askSample').textContent = eg ? 'For example, “' + eg.source + '” for ' + C.formatMoney(Math.abs(eg.amount)) + '.' : '';
+    $('askPro').classList.toggle('hidden', !pro);
+    $('askSave').disabled = !picked.length;
+    $('askSave').textContent = 'Download ' + plural(picked.length, 'question', 'questions') + ' for your client';
+    $('askMsg').replaceChildren(...(pro ? [message || ''] : [proLink(), ' to send your client a list to fill in, and load the answers back.']));
+  }
+  $('askLeast').addEventListener('input', () => renderQuestions());
+  $('askSave').addEventListener('click', () => {
+    if (!isBankResult(lastResult) || !usage().isPro) return;
+    saveCsv('_questions.csv', Q.sheet(Q.list(rowsNow(lastResult), least())));
+    renderQuestions('Send this file to your client. They type in the last column, “What was this for?”, and send it back. Then add the same statement here and load the answers.');
+  });
+  // Reads a second file while a cleaned one is on screen, then puts the cleaned one back.
+  async function readBeside(f) {
+    const keep = lastResult, file = current;
+    const read = await readOne(f);
+    if (current !== file) return null; // another statement was added meanwhile
+    if (lastResult !== keep) { run(); if (keep && keep.edited) { lastResult = keep; recheck(); renderCheck(); renderTable(); redecorate(); } }
+    if (window.ImportoroGold && window.ImportoroGold.active()) window.ImportoroGold.cancel();
+    return read;
+  }
+  $('askLoad').addEventListener('click', () => $('askFile').click());
+  $('askFile').addEventListener('change', async () => {
+    const f = $('askFile').files[0]; $('askFile').value = '';
+    if (!f || !lastResult || collector || !usage().isPro) return;
+    const read = await readBeside(f);
+    if (!read) return;
+    const got = read.error ? read : Q.read(C.parseCSV(read.text).rows);
+    if (got.error) { renderQuestions(got.error); return; }
+    const refs = new Set(Q.refs(rowsNow(lastResult))), found = Object.keys(got.answers).filter((k) => refs.has(k)), lost = Object.keys(got.answers).length - found.length;
+    found.forEach((k) => { current.answers[k] = got.answers[k]; });
+    redecorate();
+    renderQuestions(found.length || lost
+      ? (found.length ? 'Added ' + plural(found.length, 'answer', 'answers') + ' to the descriptions, with a suggested category.' : 'None of these answers match this statement. Add the statement the questions came from first.')
+        + (found.length && lost ? ' ' + plural(lost, 'answer is', 'answers are') + ' for a different statement.' : '') + (got.blank ? ' ' + plural(got.blank, 'question is', 'questions are') + ' still blank.' : '')
+      : 'Your client hasn’t filled in any answers yet. They go in the last column, “What was this for?”.');
+  });
+
+  // Receipts matched to payments.
+  const MAX_RECEIPTS = 100;
+  let reading = false;
+  function receiptState() {
+    const rows = rowsNow(lastResult), ids = Q.refs(rows), order = $('dateFormat').value;
+    const payments = rows.map((x, i) => Object.assign({ ref: ids[i], day: Y.dayOf(x.date, order), cents: Math.round((x.amount || 0) * 100), text: x.source }, x));
+    const at = new Map(ids.map((id, i) => [id, i])), list = current.receipts;
+    // What the person chose is kept by payment, so it survives cleaning the file again.
+    const chosen = list.map((x) => (x.choice === undefined ? undefined : x.choice === null || !at.has(x.choice) ? null : at.get(x.choice)));
+    const matched = R.match(list, payments, chosen), used = new Set(matched);
+    return { payments, matched, missing: payments.filter((p, i) => R.needs(p) && !used.has(i)) };
+  }
+  function renderReceipts(message) {
+    const st = isBankResult(lastResult) ? receiptState() : null, show = !!st && (st.missing.length > 0 || current.receipts.length > 0);
+    $('recBox').classList.toggle('hidden', !show);
+    if (!show) return;
+    const pro = usage().isPro, list = pro ? current.receipts : [], ok = st.matched.filter((m) => m !== null).length;
+    $('recHeadline').textContent = list.length
+      ? ok + ' of ' + plural(list.length, 'receipt', 'receipts') + ' matched. ' + plural(st.missing.length, 'payment has', 'payments have') + ' no receipt.'
+      : plural(st.missing.length, 'payment', 'payments') + ' may need a receipt.';
+    $('recPro').classList.toggle('hidden', !pro); $('recSaves').classList.toggle('hidden', !list.length);
+    $('recMsg').replaceChildren(...(pro ? [message || ''] : [proLink(), ' to drop in receipt photos and see which payment each one belongs to.']));
+    const t = $('recTable'); t.replaceChildren();
+    if (!list.length) return;
+    const head = t.createTHead().insertRow(), body = t.createTBody();
+    ['Receipt', 'Total', 'Payment'].forEach((h) => { const th = document.createElement('th'); th.scope = 'col'; th.textContent = h; head.appendChild(th); });
+    const say = (p) => p.date + ' · ' + String(p.name).slice(0, 40) + ' · ' + C.formatMoney(-p.cents / 100);
+    const free = st.payments.filter((p, i) => p.cents < 0 && !p.own && !st.matched.includes(i));
+    list.forEach((x, k) => {
+      const tr = body.insertRow(), m = st.matched[k], total = x.read.total;
+      tr.insertCell().textContent = x.name; tr.insertCell().textContent = total ? C.formatMoney(total / 100) : 'Not found';
+      const sel = document.createElement('select');
+      sel.setAttribute('aria-label', 'Payment for ' + x.name);
+      sel.add(new Option('No payment found', ''));
+      if (m !== null) sel.add(new Option(say(st.payments[m]), st.payments[m].ref, true, true));
+      free.slice().sort((a, b) => Math.abs(a.cents + total) - Math.abs(b.cents + total)).slice(0, 50).forEach((p) => sel.add(new Option(say(p), p.ref)));
+      sel.addEventListener('change', () => { x.choice = sel.value || null; renderReceipts(); });
+      tr.className = m === null ? 'off' : '';
+      tr.insertCell().appendChild(sel);
+    });
+  }
+  $('recAdd').addEventListener('click', () => { if (!reading) $('recFile').click(); });
+  $('recFile').addEventListener('change', async () => {
+    const files = [...$('recFile').files], file = current; $('recFile').value = '';
+    if (!files.length || !isBankResult(lastResult) || reading || !usage().isPro) return;
+    const room = MAX_RECEIPTS - file.receipts.length, bad = [];
+    reading = true; $('recAdd').disabled = true;
+    try {
+      for (const [i, f] of files.slice(0, Math.max(0, room)).entries()) {
+        const status = 'Reading receipt ' + (i + 1) + ' of ' + Math.min(files.length, room) + '…';
+        $('recMsg').textContent = status + (i ? '' : ' The first photo downloads the text reader (about 6 MB).');
+        try {
+          const bytes = new Uint8Array(await f.arrayBuffer()), kind = window.CleanSheetDocs.kind(bytes, f.name);
+          if (kind !== 'image' && kind !== 'pdf') throw new Error('not a receipt');
+          const text = await window.CleanSheetDocs.readText(bytes.slice(), kind, (p) => { if (current === file) $('recMsg').textContent = status + ' ' + Math.round(p * 100) + '%'; });
+          file.receipts.push({ name: f.name, bytes, text, read: R.read(text, $('dateFormat').value) });
+        } catch (e) { bad.push(f.name); }
+        if (current !== file) return; // a different statement was added
+        if (lastResult) renderReceipts();
+      }
+    } finally { reading = false; $('recAdd').disabled = false; }
+    if (!lastResult) return;
+    renderReceipts((bad.length ? 'Couldn’t read ' + bad.join(', ') + '. Use a JPEG or PNG photo, or a PDF. ' : '') + (files.length > room ? 'Only ' + MAX_RECEIPTS + ' receipts fit at a time, so ' + (files.length - Math.max(0, room)) + ' were left out. ' : '')
+      + (file.receipts.length ? 'Check each match before you rely on it. You can pick a different payment.' : ''));
+  });
+  const missingRows = (st) => [['Date', 'Description', 'Amount', 'Category']].concat(st.missing.map((p) => [p.date, p.name, (-p.cents / 100).toFixed(2), p.category]));
+  $('recMissing').addEventListener('click', () => { if (isBankResult(lastResult) && usage().isPro) saveCsv('_no_receipt.csv', missingRows(receiptState())); });
+  $('recZip').addEventListener('click', () => {
+    if (!isBankResult(lastResult) || !usage().isPro) return;
+    const st = receiptState(), csv = (rows) => C.serializeCSV(rows.map((r) => r.map((c) => C.defuse(String(c)))), '\r\n');
+    const files = current.receipts.map((x, k) => ({ name: st.matched[k] === null ? 'No payment found/' + x.name.replace(/[\\/]/g, ' ') : R.fileName(st.payments[st.matched[k]], x.name), text: x.bytes }));
+    files.push({ name: 'Payments without a receipt.csv', text: csv(missingRows(st)) });
+    saveFile(clientPrefix() + current.name.replace(/\.[a-z0-9]{2,5}$/i, '') + '_receipts.zip', window.ImportoroZip.makeZip(files), 'application/zip');
   });
 
   // ---- Price changes --------------------------------------------------------
@@ -1230,6 +1499,7 @@
     const files = [];
     for (const p of current.parts) {
       let r; try { r = C.cleanCsv(p.text, Object.assign({}, opt, { card: isCard(p) })); } catch (e) { continue; }
+      decorate(r);
       if (r.rows.length) files.push({ name: p.name.replace(/\.[a-z0-9]{2,5}$/i, '') + '_cleaned.csv', text: r.csv });
     }
     const combined = lastResult.edited ? C.serializeCSV([lastResult.headers].concat(lastResult.rows), lastResult.stats.lineEnding) : lastResult.csv;
@@ -1394,7 +1664,7 @@
   }());
   renderPreset();
   renderPlan();
-  $('yearClient').value = client() ? client().name : '';
+  $('yearClient').value = $('sumClient').value = client() ? client().name : '';
   if (params.get('session_id')) claimPurchase(params.get('session_id'));
   else refreshPro();
 })();

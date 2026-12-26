@@ -1,0 +1,110 @@
+// Transfers between accounts, the monthly summary, questions for the client and matching receipts.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const C = require('../assets/cleaner.js');
+const T = require('../assets/transfers.js');
+const S = require('../assets/summary.js');
+const Q = require('../assets/questions.js');
+const R = require('../assets/receipts.js');
+const Y = require('../assets/yearcheck.js');
+
+const part = (name, rows, opt) => ({ name, result: C.cleanCsv('Date,Description,Amount\n' + rows.map((r) => r.join(',')).join('\n'), Object.assign({ preset: 'quickbooks', dedupe: false }, opt)) });
+const pairs = (...parts) => T.find(parts, 'MDY').pairs.map((p) => [p.cents, p.out.name, p.in.name, p.kind]);
+
+test('a transfer in two files is one pair, a few days apart, in either order', () => {
+  const chk = part('checking.csv', [['11/02/2026', 'Online transfer to savings', -500], ['11/03/2026', 'Coffee', -4.5], ['11/20/2026', 'Rent', -900]]);
+  const sav = part('savings.csv', [['11/04/2026', 'Deposit from checking', 500], ['11/20/2026', 'Interest', 0.5]]);
+  assert.deepEqual(pairs(chk, sav), [[50000, 'checking.csv', 'savings.csv', 'Transfer']]);
+  assert.deepEqual(pairs(sav, chk), [[50000, 'checking.csv', 'savings.csv', 'Transfer']]);
+});
+test('a card payment is paired with the card statement', () => {
+  const chk = part('checking.csv', [['11/01/2026', 'Payroll', 3000], ['11/13/2026', 'CHASE CREDIT CRD AUTOPAY', -320.55], ['11/28/2026', 'Rent', -900]]);
+  const card = part('visa.csv', [['11/02/2026', 'Uber', -20], ['11/16/2026', 'Payment Thank You - Web', 320.55], ['11/29/2026', 'Staples', -20]]);
+  assert.deepEqual(pairs(chk, card), [[32055, 'checking.csv', 'visa.csv', 'Credit card payment']]);
+});
+test('equal amounts that are not transfers are left alone', () => {
+  const a = (rows) => part('checking.csv', [['11/01/2026', 'Payroll', 3000], ...rows, ['11/28/2026', 'Water bill', -31]]);
+  const b = (rows) => part('savings.csv', [['11/02/2026', 'Opening', 10], ...rows, ['11/29/2026', 'Interest', 1]]);
+  assert.deepEqual(pairs(a([['11/05/2026', 'Rent', -500]]), b([['11/05/2026', 'Client deposit', 500]])), [], 'no transfer wording');
+  assert.deepEqual(pairs(a([['11/05/2026', 'Zelle to Sam', -500]]), b([['11/05/2026', 'Zelle from Kim', 500]])), [], 'other people');
+  assert.deepEqual(pairs(a([['11/05/2026', 'Transfer to savings', -500]]), b([['11/20/2026', 'Transfer from checking', 500]])), [], 'too far apart');
+  assert.deepEqual(pairs(a([['11/05/2026', 'Transfer to savings', -500], ['11/06/2026', 'Transfer from savings', 500]]), b([])), [], 'same account');
+});
+test('one payment is never used twice', () => {
+  const chk = part('checking.csv', [['11/01/2026', 'Transfer to savings', -100], ['11/02/2026', 'Transfer to savings', -100], ['11/20/2026', 'Rent', -9]]);
+  const sav = part('savings.csv', [['11/02/2026', 'Transfer from checking', 100], ['11/20/2026', 'Interest', 1]]);
+  assert.equal(pairs(chk, sav).length, 1);
+});
+test('files are grouped by account, and a year of one account stays one', () => {
+  const m = (acct, n, extra) => part(acct + '-0' + n + '.csv', [['0' + n + '/02/2026', acct + ' in ' + n, 10 + n], ['0' + n + '/27/2026', acct + ' out ' + n, -5 - n]].concat(extra || []));
+  const groups = (parts) => T.find(parts, 'MDY').accounts;
+  assert.deepEqual(groups([m('chq', 1), m('sav', 1), m('chq', 2), m('sav', 2)]), [{ label: 'Chq', files: [0, 2] }, { label: 'Sav', files: [1, 3] }]);
+  assert.equal(groups([m('a', 1), m('b', 2), m('c', 3)]).length, 1, 'months that follow each other');
+  assert.equal(groups([m('chq', 1), m('chq', 1)]).length, 1, 'a copy');
+  assert.equal(T.nameKey('Chequing_Mar-2026 (2).pdf'), 'chequing');
+  assert.equal(T.nameKey('marketing 2026.csv'), 'marketing');
+});
+
+const items = [
+  { date: '11/02/2026', amount: 1000, category: 'Sales income' }, { date: '11/03/2026', amount: -200.1, category: 'Rent' }, { date: '11/09/2026', amount: -100.2, category: 'Rent' },
+  { date: '11/04/2026', amount: -500, category: 'Transfer', own: true }, { date: '11/05/2026', amount: 500, category: 'Transfer', own: true },
+  { date: '12/01/2026', amount: -50, category: 'Meals <b>' }, { date: 'soon', amount: 5, category: 'x' }, { date: '12/02/2026', amount: NaN, category: 'x' }];
+test('the summary adds up each month and leaves transfers out', () => {
+  const r = S.build(items, 'MDY');
+  assert.deepEqual(r.months.map((m) => [Y.monthName(m.month), m.moneyIn, m.moneyOut, m.moved]), [['November 2026', 100000, 30030, 50000], ['December 2026', 0, 5000, 0]]);
+  assert.deepEqual(r.months[0].out, [{ category: 'Rent', cents: 30030, count: 2 }]);
+  assert.deepEqual([r.undated, r.unread], [1, 1]);
+  const all = S.report(r, null, 'Maple & Co', 'today'), one = S.report(r, r.months[1].month, '', 'today');
+  assert.equal(all.match(/<section>/g).length, 2);
+  assert.match(all, /Maple &amp; Co[\s\S]*500\.00 moved between your own accounts/);
+  assert.equal(one.match(/<section>/g).length, 1);
+  assert.match(one, /More went out than came in<b>50\.00/);
+  assert.match(one, /Meals &lt;b&gt;/);
+  assert.match(one, /1,000\.00 less than November/);
+});
+
+const rows = [
+  { date: '11/02/2026', amount: -400, source: 'CHECK 1023', category: 'Uncategorized' }, { date: '11/03/2026', amount: -12, source: 'Starbucks', category: 'Meals' },
+  { date: '11/04/2026', amount: -30, source: 'E-TRANSFER 1042', category: 'Transfer' }, { date: '11/04/2026', amount: -500, source: 'Transfer to savings', category: 'Transfer', own: true },
+  { date: '11/05/2026', amount: 75, source: 'DEPOSIT', category: 'Other income' }, { date: '11/05/2026', amount: 75, source: 'DEPOSIT', category: 'Other income' },
+  { date: '11/06/2026', amount: -9, source: 'ZXQ LLC', category: 'Uncategorized', known: true }];
+test('only payments nobody can identify are asked about, and answers find their row again', () => {
+  const list = Q.list(rows);
+  assert.deepEqual(list.map((x) => x.i), [0, 4, 5, 2]);
+  assert.equal(new Set(list.map((x) => x.ref)).size, 4);
+  assert.deepEqual(Q.list(rows, 100).map((x) => x.i), [0]);
+  const sheet = Q.sheet(list);
+  assert.deepEqual(sheet[1].slice(1), ['11/02/2026', 'CHECK 1023', '', '400.00', '']);
+  // The client's spreadsheet changes the dates, adds a title and moves rows around.
+  sheet[1][5] = '  New laptop from Dell '; sheet[3][5] = 'Sold the old desk'; sheet[1][1] = '2-Nov'; sheet[2][0] = '';
+  const back = Q.read([['For Pat']].concat([sheet[0]], sheet.slice(1).reverse()));
+  assert.deepEqual(back.answers, { [list[0].ref]: 'New laptop from Dell', [list[2].ref]: 'Sold the old desk' });
+  assert.equal(back.blank, 1);
+  assert.deepEqual(Q.resolve('CHECK 1023', -400, 'New laptop from Dell'), { name: 'CHECK 1023: New laptop from Dell', category: 'Equipment' });
+  assert.equal(Q.resolve('CHECK 1023', -400, 'owner DRAW').category, 'Owner draw');
+  assert.match(Q.read([['Date', 'Amount']]).error, /question list/);
+});
+
+const receipt = (text, f) => ({ read: R.read(text, f || 'MDY') });
+const pay = (date, amount, text, category) => ({ day: Y.dayOf(date, 'MDY'), cents: Math.round(amount * 100), text, category });
+test('the total, date and shop are read from a receipt', () => {
+  const r = R.read('OFFICE DEPOT\n123 Main St\n11/04/2026 14:22\nPaper 12.99\nPens 5.50\nSubtotal $18.49\nTax 1.50\nTOTAL $19.99\nVISA ****1234 19.99\nTotal savings 45.00', 'MDY');
+  assert.deepEqual([r.total, r.sure, r.shop, r.days], [1999, true, 'OFFICE DEPOT', [Y.dayOf('11/04/2026', 'MDY')].concat(Y.dayOf('04/11/2026', 'MDY'))]);
+  assert.equal(R.read('Cafe Nero\nTotal\n1,204.50\nCash 1,300.00\nChange 95.50', 'MDY').total, 120450);
+  assert.equal(R.read('no figures here', 'MDY').total, null);
+  for (const t of ['Nov 4, 2026', '4 November 2026', '2026-11-04', "04-Nov-26", '4th Nov 2026']) assert.deepEqual(R.dates(t, 'MDY'), [Y.dayOf('11/04/2026', 'MDY')], t);
+  assert.equal(R.dates('04/11/2026', 'DMY')[0], Y.dayOf('11/04/2026', 'MDY'));
+});
+test('receipts go to the payment with the same amount and the nearest date', () => {
+  const payments = [pay('11/02/2026', -19.99, 'NETFLIX.COM'), pay('11/06/2026', -19.99, 'OFFICE DEPOT #123'), pay('11/06/2026', 19.99, 'Refund'), pay('11/09/2026', -45, 'SHELL OIL')];
+  const depot = receipt('Office Depot\n11/04/2026\nTotal 19.99'), shell = receipt('Shell\nTotal 45.00'), other = receipt('Lowes\n11/05/2026\nTotal 80.00');
+  assert.deepEqual(R.match([shell, other, depot], payments), [3, null, 1]);
+  assert.deepEqual(R.match([depot, depot], payments), [1, 0], 'two receipts never share a payment');
+  assert.deepEqual(R.match([receipt('Total 19.99')], payments), [null], 'no date or shop, and two payments it could be');
+  assert.deepEqual(R.match([receipt('Office Depot\n03/01/2026\nTotal 19.99')], payments), [null], 'the wrong month');
+  assert.deepEqual(R.match([depot, other], payments, [null, 3]), [null, 3], 'the person decides');
+});
+test('fees and transfers need no receipt, and receipts get useful names', () => {
+  assert.deepEqual([pay('11/02/2026', -5, 'x', 'Bank fees'), pay('11/02/2026', -5, 'x', 'Meals'), pay('11/02/2026', 5, 'x', 'Meals'), Object.assign(pay('11/02/2026', -5, 'x', 'Meals'), { own: true })].map(R.needs), [false, true, false, false]);
+  assert.equal(R.fileName(pay('11/06/2026', -19.99, 'OFFICE DEPOT #123 / NY'), 'IMG_01.JPG'), '2026-11-06 OFFICE DEPOT #123 NY 19.99.jpg');
+});

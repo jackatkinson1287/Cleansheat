@@ -557,6 +557,49 @@
     return out;
   }
 
+  /* The words on a receipt, line by line, from a photo or a PDF. Nothing is turned into a table. */
+  async function readText(bytes, type, onProgress) {
+    const read = async (canvas) => {
+      const worker = await getOcr();
+      ocrProgress = (p) => onProgress && onProgress(p);
+      const c = flatten(canvas);
+      // Whole lines, so "TOTAL" and its figure stay together. Statements need the sparse mode back afterwards.
+      await worker.setParameters({ tessedit_pageseg_mode: '6' });
+      try { return (await worker.recognize(c, { rotateAuto: true }, { text: true })).data.text || ''; }
+      finally { await worker.setParameters({ tessedit_pageseg_mode: '11' }); ocrProgress = null; c.width = c.height = 0; }
+    };
+    if (type !== 'pdf') {
+      const bmp = await createImageBitmap(new Blob([bytes]), { imageOrientation: 'from-image' });
+      const canvas = toCanvas(bmp, bmp.width, bmp.height);
+      bmp.close();
+      return read(canvas);
+    }
+    const pdfjs = await loadPdfjs();
+    const task = pdfjs.getDocument({ data: new Uint8Array(bytes), isEvalSupported: false, disableFontFace: true });
+    try {
+      const doc = await task.promise, out = [];
+      for (let p = 1; p <= Math.min(doc.numPages, 3); p++) {
+        const page = await doc.getPage(p), lines = new Map();
+        (await page.getTextContent()).items.forEach((it) => {
+          if (!it.str.trim()) return;
+          const y = Math.round(it.transform[5] / 4);
+          const at = [y, y - 1, y + 1].find((k) => lines.has(k));
+          if (at === undefined) lines.set(y, [it]); else lines.get(at).push(it);
+        });
+        const text = [...lines.entries()].sort((a, b) => b[0] - a[0]).map((l) => l[1].sort((a, b) => a.transform[4] - b.transform[4]).map((i) => i.str).join(' ')).join('\n');
+        if (text.replace(/\s/g, '').length > 20) out.push(text);
+        else {
+          const vp = page.getViewport({ scale: Math.min(4, 1600 / page.getViewport({ scale: 1 }).width) }), c = document.createElement('canvas');
+          c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+          const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+          await page.render({ canvasContext: g, viewport: vp }).promise;
+          out.push(await read(c));
+        }
+      }
+      return out.join('\n');
+    } finally { await task.destroy(); }
+  }
+
   // Every money figure printed in the document, so totals can be checked against the rows.
   function moneyFigures(text) {
     const out = new Set();
@@ -661,5 +704,5 @@
     return { rows, tableCount: parsed.length };
   }
 
-  return { kind, moneyFigures, rowsFromTextItems, addMissingYears, readPdf, readDocx, loadPdfjs, readImage, readScannedPdf, itemsFromOcr };
+  return { kind, moneyFigures, rowsFromTextItems, addMissingYears, readPdf, readDocx, loadPdfjs, readImage, readScannedPdf, readText, itemsFromOcr };
 }));
