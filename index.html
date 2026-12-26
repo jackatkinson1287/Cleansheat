@@ -212,6 +212,7 @@
                 <div class="qbo-head"><strong id="yearTitle">Year check</strong><span class="pro-tag">Pro</span></div>
                 <p class="year-headline" id="yearHeadline" role="status"></p>
                 <div class="year-months" id="yearMonths"></div>
+                <label class="year-client hidden" id="yearAccountWrap">Account<select id="yearAccount"></select></label>
                 <div class="qbo-opts year-period">
                   <label>From<select id="yearFrom"></select></label>
                   <label>To<select id="yearTo"></select></label>
@@ -222,7 +223,18 @@
                   <button type="button" class="btn btn-secondary btn-block" id="yearReport">Print or save the report</button>
                 </div>
                 <p class="qbo-msg" id="yearMsg"></p>
-                <p class="qbo-sub year-tip">Works on one account at a time. Your statements stay on this computer.</p>
+                <p class="qbo-sub year-tip">Checks one account at a time. Your statements stay on this computer.</p>
+              </section>
+              <section class="year-box hidden" id="moveBox" aria-labelledby="moveTitle">
+                <div class="qbo-head"><strong id="moveTitle">Transfers between accounts</strong><span class="pro-tag">Pro</span></div>
+                <p class="year-headline" id="moveHeadline" role="status"></p>
+                <p class="qbo-sub">Moving $500 from checking to savings isn’t income or spending, even though it shows up in both files.</p>
+                <div class="price-list"><table class="cat-table book-table" id="moveTable"></table></div>
+                <p class="qbo-msg" id="moveMsg"></p>
+                <div id="movePro" class="price-buttons hidden">
+                  <button type="button" class="link-btn" id="moveSave">Download the list of transfers</button>
+                  <p class="qbo-sub year-tip">Going into QuickBooks or Xero? Download each file separately below and import each one into its own account.</p>
+                </div>
               </section>
               <section class="year-box hidden" id="priceBox" aria-labelledby="priceTitle">
                 <div class="qbo-head"><strong id="priceTitle">What changed since last time?</strong><span class="pro-tag">Pro</span></div>
@@ -279,6 +291,44 @@
                 <button id="qboBtn" class="btn btn-secondary btn-block" type="button">Download .QBO for QuickBooks</button>
                 <p class="qbo-msg" id="qboMsg" role="status"></p>
               </div>
+              <section class="year-box hidden" id="sumBox" aria-labelledby="sumTitle">
+                <div class="qbo-head"><strong id="sumTitle">Money in and out</strong><span class="pro-tag">Pro</span></div>
+                <p class="year-headline good" id="sumHeadline" role="status"></p>
+                <div id="sumPro" class="hidden">
+                  <div class="qbo-opts year-period">
+                    <label>Month<select id="sumMonth"></select></label>
+                    <label>Client name (optional)<input id="sumClient" maxlength="80" autocomplete="off" /></label>
+                  </div>
+                  <button type="button" class="btn btn-secondary btn-block" id="sumPrint">Print or save the report</button>
+                </div>
+                <p class="qbo-msg" id="sumMsg"></p>
+              </section>
+              <section class="year-box hidden" id="askBox" aria-labelledby="askTitle">
+                <div class="qbo-head"><strong id="askTitle">Questions for your client</strong><span class="pro-tag">Pro</span></div>
+                <p class="year-headline" id="askHeadline" role="status"></p>
+                <p class="qbo-sub" id="askSample"></p>
+                <div id="askPro" class="hidden">
+                  <label class="year-client">Only ask about amounts of at least<input id="askLeast" type="number" min="0" step="1" inputmode="decimal" placeholder="0" /></label>
+                  <button type="button" class="btn btn-secondary btn-block" id="askSave">Download the questions</button>
+                  <button type="button" class="link-btn" id="askLoad">Load the client’s answers</button>
+                  <input type="file" id="askFile" accept=".csv,.tsv,.txt,.xlsx,.xlsm" hidden />
+                </div>
+                <p class="qbo-msg" id="askMsg" role="status"></p>
+              </section>
+              <section class="year-box hidden" id="recBox" aria-labelledby="recTitle">
+                <div class="qbo-head"><strong id="recTitle">Match receipts</strong><span class="pro-tag">Pro</span></div>
+                <p class="year-headline" id="recHeadline" role="status"></p>
+                <div id="recPro" class="hidden">
+                  <button type="button" class="btn btn-secondary btn-block" id="recAdd">Add receipt photos or PDFs</button>
+                  <input type="file" id="recFile" accept="image/*,.pdf" multiple hidden />
+                </div>
+                <p class="qbo-msg" id="recMsg" role="status"></p>
+                <div class="price-list"><table class="cat-table book-table" id="recTable"></table></div>
+                <div id="recSaves" class="price-buttons hidden">
+                  <button type="button" class="link-btn" id="recZip">Download the receipts, named by date and shop (.zip)</button>
+                  <button type="button" class="link-btn" id="recMissing">Download the payments with no receipt</button>
+                </div>
+              </section>
             </div>
             <div class="empty-state" aria-hidden="true">
               <span class="step-label">3 · Your cleaned file appears here</span>
@@ -433,6 +483,10 @@
             <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>Remembers your corrections: change “AMZN MKTP” to “Amazon” once and it’s done next month</li>
             <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>Client folders: each client’s names, categories and account codes kept separate</li>
             <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>Year check: finds missing months and balances that don’t match, with a client report</li>
+            <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>Transfers between accounts: moving $500 to savings isn’t counted as income or spending</li>
+            <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>Money in and out: a one-page report for each month</li>
+            <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>Questions for your client: send a list of unclear payments and load the answers back</li>
+            <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>Receipts: drop in photos, see which payment each belongs to and what’s missing</li>
             <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>Price changes: compare two supplier lists and import only what changed</li>
             <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>Everything in Free</li>
             <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>Instant unlock after checkout</li>
@@ -453,7 +507,8 @@
         <details><summary>Which Shopify columns does it produce?</summary><p>It renames supplier headers to Shopify’s current product CSV names, such as Title, URL handle, Description, Vendor, Type, Tags, SKU, Barcodes, Price, Compare-at price, Cost per item, Inventory quantity and Product image URL. If your file is already a Shopify export, its headers are kept and only the values are cleaned. Columns it doesn’t recognise are kept as they are.</p></details>
         <details><summary>Which QuickBooks format does it create?</summary><p>QuickBooks Online’s bank upload accepts either 3 columns (Date, Description, Amount, with money out as negative numbers) or 4 columns (Date, Description, Credit, Debit). Importoro can produce either, with every date in the one format you choose. For Xero, pick “Xero: Date, Payee, Amount” under Import into.</p></details>
         <details><summary>Can I combine several statements into one file?</summary><p>Yes. Choose or drop several files at once (up to 24), even a mix of CSV, Excel, PDF and photos. Importoro cleans each one, lines up the columns, puts bank statements in date order and removes transactions that appear in two overlapping statements. Two identical purchases on the same day are kept, because the running balance shows they’re real.</p></details>
-        <details><summary>Can it tell me if a client’s statement is missing?</summary><p>Yes. Drop in all the statements for one account at once (up to 24 files). The year check shows which months have no transactions, and compares each statement’s closing balance with the next one’s opening balance, so a gap shows up even when a month looks covered. Everyone sees the months and how many things need checking. Pro lists each problem and gives you a one-page report to keep or send to your client.</p></details>
+        <details><summary>Can it tell me if a client’s statement is missing?</summary><p>Yes. Drop in all the statements at once (up to 24 files); if they come from more than one account, each account is checked on its own. The year check shows which months have no transactions, and compares each statement’s closing balance with the next one’s opening balance, so a gap shows up even when a month looks covered. Everyone sees the months and how many things need checking. Pro lists each problem and gives you a one-page report to keep or send to your client.</p></details>
+        <details><summary>Can it match my receipts to my bank statement?</summary><p>Yes, with Pro. Clean a bank or card statement, then add photos or PDFs of your receipts (up to 100). Importoro reads the total, date and shop on each one and finds the payment for the same amount around the same day. You can pick a different payment if a match is wrong. Then download the receipts named by date and shop, and a list of the payments with no receipt. Your receipts are read on your device and never uploaded.</p></details>
         <details><summary>Will sizes and colours import as variants in Shopify?</summary><p>Yes. Columns like Size, Colour or Material become Shopify options, and rows with the same product name share a URL handle, so a T-shirt in three sizes imports as one product with three variants instead of three separate products. If two rows have the same product and the same options, Importoro tells you before Shopify rejects them.</p></details>
         <details><summary>Can it show what changed in a new supplier price list?</summary><p>Yes. Clean the new list for Shopify, then choose an earlier list from the same supplier. Importoro matches products by SKU (or barcode, or name) and counts the prices that went up or down, the new products and the ones that are gone. It also points out changes of half or more, which are often typos. Pro shows each product and gives you a Shopify file with only the products that changed, plus a change list you can open in Excel.</p></details>
         <details><summary>Can it sort my transactions into categories?</summary><p>Yes. For bank and card statements, Importoro shows your spending by category under the preview, for example Starbucks and Tim Hortons under Meals, Uber under Travel and Shopify payouts under Sales income. For Xero, choose “Xero, precoded” under Import into: each line gets an account code from its category, and with the tax rate you type in, most lines arrive in Xero already coded. You can change any code to match your chart of accounts. Leave out lines that pay an invoice or bill already in Xero, or Xero will record them twice. For QuickBooks, which doesn’t take categories in its bank upload, tick “Add a Category column” to keep them in your download for review. Categories are suggested from the description, on your device, so check them before you rely on them.</p></details>
@@ -535,6 +590,10 @@
   <script src="/assets/messages.js"></script>
   <script src="/assets/qbo.js"></script>
   <script src="/assets/yearcheck.js"></script>
+  <script src="/assets/transfers.js"></script>
+  <script src="/assets/summary.js"></script>
+  <script src="/assets/questions.js"></script>
+  <script src="/assets/receipts.js"></script>
   <script src="/assets/pricechanges.js"></script>
   <script src="/assets/zip.js"></script>
   <script src="/assets/gold.js"></script>

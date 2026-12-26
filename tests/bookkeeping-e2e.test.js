@@ -1,0 +1,153 @@
+// Transfers, the monthly summary, client questions and receipts, in a real Chrome.
+//   node --test tests/bookkeeping-e2e.test.js   (set SHOTS_DIR to keep pictures)
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+let chromium;
+try { ({ chromium } = require('playwright')); } catch (e) {
+  try { ({ chromium } = require(path.join(require('child_process').execSync('npm root -g').toString().trim(), 'playwright'))); } catch (e2) { chromium = null; }
+}
+const ROOT = path.join(__dirname, '..'), SHOTS = process.env.SHOTS_DIR;
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm' };
+const csv = (name, text) => ({ name, mimeType: 'text/csv', buffer: Buffer.from(text) });
+
+test('bookkeeping features work in a real browser', { skip: !chromium && 'Playwright not installed', timeout: 180000 }, async (t) => {
+  const server = http.createServer((req, res) => {
+    const url = decodeURIComponent(req.url.split('?')[0]), file = path.join(ROOT, url.endsWith('/') ? url + 'index.html' : url);
+    if (!file.startsWith(ROOT) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); return res.end(); }
+    res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream' }); fs.createReadStream(file).pipe(res);
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = 'http://127.0.0.1:' + server.address().port + '/';
+  const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
+  const errors = [], offsite = [];
+  const open = async (pro, viewport) => {
+    const c = await browser.newContext({ acceptDownloads: true, viewport: viewport || { width: 1360, height: 900 } }), p = await c.newPage();
+    p.on('pageerror', (e) => errors.push(e.message));
+    p.on('request', (r) => { if (!/^(data|blob):/.test(r.url()) && !r.url().startsWith(base)) offsite.push(r.url()); });
+    await p.addInitScript((on) => { window.print = () => { window.top.printed = document.documentElement.outerHTML; }; if (on) localStorage.setItem('io_pro_seen', String(Date.now())); }, pro);
+    await p.goto(base); await p.click('label[for=p-quickbooks]');
+    return p;
+  };
+  const save = async (p, sel) => { const [d] = await Promise.all([p.waitForEvent('download'), p.click(sel)]); return { name: d.suggestedFilename(), data: fs.readFileSync(await d.path()) }; };
+  const shot = async (p, sel, name) => { if (SHOTS) await p.locator(sel).screenshot({ path: path.join(SHOTS, name + '.png') }); };
+  const money = (p) => p.$$eval('#catSummary tbody tr', (rows) => Object.fromEntries(rows.map((r) => [r.cells[0].textContent, r.cells[2].textContent + '/' + r.cells[3].textContent])));
+
+  const checking = csv('checking.csv', 'Date,Description,Amount\n10/30/2026,Client payment,2000.00\n11/02/2026,Online transfer to savings,-500.00\n11/04/2026,CHECK 1023,-400.00\n11/06/2026,OFFICE DEPOT #123,-19.99\n11/09/2026,Starbucks,-7.35\n11/12/2026,CHECK 1024,-60.00\n11/28/2026,Rent,-900.00\n');
+  const savings = csv('savings.csv', 'Date,Description,Amount\n11/01/2026,Interest paid,1.25\n11/03/2026,Transfer from checking,500.00\n11/30/2026,Interest paid,1.30\n');
+  try {
+    await t.test('free visitors see what was found, and Pro is offered', async () => {
+      const p = await open(false);
+      await p.setInputFiles('#fileInput', [checking, savings]);
+      await p.waitForSelector('#moveBox:not(.hidden)');
+      assert.match(await p.textContent('#moveHeadline'), /Found 1 transfer between these accounts, 500\.00/);
+      for (const id of ['#movePro', '#sumPro', '#askPro', '#recPro']) assert.ok(await p.isHidden(id), id);
+      for (const id of ['#moveMsg', '#sumMsg', '#askMsg', '#recMsg']) assert.match(await p.getAttribute(id + ' a', 'href'), /^https:\/\/buy\.stripe\.com\//);
+      assert.equal((await money(p)).Transfer, '500.00/500.00');
+      await p.setInputFiles('#fileInput', [checking]);
+      await p.waitForSelector('#moveBox', { state: 'hidden' });
+      await p.click('label[for=p-shopify]');
+      for (const id of ['#moveBox', '#sumBox', '#askBox', '#recBox']) assert.ok(await p.isHidden(id), id);
+    });
+
+    const p = await open(true);
+    await p.setInputFiles('#fileInput', [checking, savings]);
+    await p.waitForSelector('#movePro:not(.hidden)');
+    await t.test('transfers leave income and spending, and can be refused', async () => {
+      assert.equal((await money(p)).Transfer, undefined);
+      assert.match(await p.textContent('#sumHeadline'), /Money in 2,002\.55, money out 1,387\.34/);
+      await shot(p, '#moveBox', 'transfers');
+      await p.click('#moveTable .link-btn');
+      assert.equal((await money(p)).Transfer, '500.00/500.00');
+      assert.match(await p.textContent('#sumHeadline'), /Money in 2,502\.55/);
+      await p.click('#moveTable .link-btn');
+      assert.equal((await money(p)).Transfer, undefined);
+      const list = (await save(p, '#moveSave')).data.toString();
+      assert.match(list, /500\.00,11\/02\/2026,Checking,Online transfer to savings,11\/03\/2026,Savings,Transfer from checking,Transfer/);
+      // The year check looks at one account at a time.
+      assert.deepEqual(await p.$$eval('#yearAccount option', (o) => o.map((x) => x.textContent)), ['Checking', 'Savings']);
+      await p.selectOption('#yearAccount', '1');
+      assert.equal(await p.locator('#yearMonths > div').count(), 1);
+    });
+    await t.test('the monthly report prints one page a month, or just one', async () => {
+      await p.fill('#sumClient', 'Maple & Co');
+      await shot(p, '#sumBox', 'summary');
+      await p.click('#sumPrint'); await p.waitForFunction(() => window.printed);
+      const html = await p.evaluate(() => window.printed);
+      assert.equal(html.match(/<section>/g).length, 2);
+      assert.match(html, /November 2026: Maple &amp; Co/);
+      assert.match(html, /500\.00 moved between your own accounts/);
+      if (SHOTS) { const q = await p.context().newPage(); await q.setContent(html); await q.pdf({ path: path.join(SHOTS, 'summary-report.pdf'), format: 'Letter' }); await q.close(); }
+      await p.evaluate(() => { window.printed = null; });
+      await p.selectOption('#sumMonth', { label: 'November 2026' });
+      await p.click('#sumPrint'); await p.waitForFunction(() => window.printed);
+      assert.equal((await p.evaluate(() => window.printed)).match(/<section>/g).length, 1);
+    });
+    await t.test('questions go out, answers come back and stay when settings change', async () => {
+      assert.match(await p.textContent('#askHeadline'), /3 payments aren’t clear/);
+      await p.fill('#askLeast', '100');
+      assert.match(await p.textContent('#askSave'), /Download 2 questions/);
+      await p.fill('#askLeast', '');
+      const q = await save(p, '#askSave');
+      assert.match(q.name, /_questions\.csv$/);
+      const lines = q.data.toString().replace(/^\uFEFF/, '').trim().split(/\r?\n/);
+      const back = lines.map((l) => (/CHECK 1023/.test(l) ? l.replace(/,?$/, ',') + 'New laptop from Dell' : l)).map((l) => l.replace(',,New', ',New'));
+      await shot(p, '#askBox', 'questions');
+      await p.setInputFiles('#askFile', csv('filled.csv', back.join('\n')));
+      await p.waitForFunction(() => /Added 1 answer /.test(document.getElementById('askMsg').textContent));
+      assert.match(await p.textContent('#askMsg'), /2 questions are still blank/);
+      assert.match(await p.textContent('#preview'), /CHECK 1023: New laptop from Dell/);
+      assert.equal((await money(p)).Equipment, '400.00/');
+      await p.check('#optCategories');
+      assert.match(await p.textContent('#preview'), /CHECK 1023: New laptop from DellEquipment|CHECK 1023: New laptop from Dell-400\.00Equipment/);
+      const out = (await save(p, '#downloadBtn')).data.toString();
+      assert.match(out, /CHECK 1023: New laptop from Dell,-400\.00,Equipment/);
+      assert.match(out, /Online transfer to savings,-500\.00,Transfer/);
+      await p.setInputFiles('#askFile', csv('wrong.csv', 'Date,Amount\n1,2'));
+      await p.waitForFunction(() => /question list/.test(document.getElementById('askMsg').textContent));
+      assert.match(await p.textContent('#preview'), /New laptop from Dell/);
+    });
+    await t.test('receipt photos and PDFs find their payment', async () => {
+      const q = await browser.newPage({ viewport: { width: 420, height: 560 } });
+      const paper = (shop, lines) => `<body style="margin:24px;font:17px monospace;background:#fff"><h2 style="margin:0">${shop}</h2>${lines.map(([a, b]) => `<div style="display:flex;justify-content:space-between"><span>${a}</span><span>${b}</span></div>`).join('')}</body>`;
+      await q.setContent(paper('OFFICE DEPOT', [['12 Main Street', ''], ['11/04/2026', '14:22'], ['Copy paper', '12.99'], ['Blue pens', '5.50'], ['SUBTOTAL', '18.49'], ['TAX', '1.50'], ['TOTAL', '$19.99'], ['VISA', '19.99']]));
+      // A phone photo: tilted, a little blurry, on a dark table.
+      await q.evaluate(() => { const d = document.createElement('div'); d.style.cssText = 'margin:40px 20px;padding:18px;background:#f4f1ea;color:#444;transform:rotate(2.5deg);filter:blur(.5px)'; d.append(...document.body.childNodes); document.body.append(d); document.body.style.cssText += ';margin:0;background:#6b5f50'; });
+      const depot = await q.screenshot();
+      await q.setContent(paper('STARBUCKS', [['Nov 9, 2026', ''], ['Latte', '7.35'], ['Total', '7.35']]));
+      const coffee = await q.pdf();
+      await q.setContent(paper('LOWES', [['11/20/2026', ''], ['Hammer', '88.10'], ['Total', '88.10']]));
+      const lost = await q.screenshot(); await q.close();
+      const chars = (await p.textContent('#recHeadline'));
+      assert.match(chars, /5 payments may need a receipt/);
+      await p.setInputFiles('#recFile', [{ name: 'IMG_1.png', mimeType: 'image/png', buffer: depot }, { name: 'coffee.pdf', mimeType: 'application/pdf', buffer: coffee }, { name: 'IMG_2.png', mimeType: 'image/png', buffer: lost }, csv('notes.csv', 'a,b')]);
+      await p.waitForFunction(() => /Couldn’t read notes\.csv/.test(document.getElementById('recMsg').textContent), null, { timeout: 90000 });
+      assert.match(await p.textContent('#recHeadline'), /2 of 3 receipts matched\. 3 payments have no receipt/);
+      const picked = await p.$$eval('#recTable select', (s) => s.map((x) => x.selectedOptions[0].textContent));
+      assert.match(picked[0], /OFFICE DEPOT/); assert.match(picked[1], /Starbucks/); assert.equal(picked[2], 'No payment found');
+      await shot(p, '#recBox', 'receipts');
+      const zip = (await save(p, '#recZip')).data.toString('latin1');
+      for (const name of ['2026-11-06 OFFICE DEPOT #123 19.99.png', '2026-11-09 Starbucks 7.35.pdf', 'No payment found/IMG_2.png', 'Payments without a receipt.csv']) assert.ok(zip.includes(name), name);
+      // Choosing by hand sticks, also after the file is cleaned again.
+      await p.locator('#recTable select').first().selectOption('');
+      assert.match(await p.textContent('#recHeadline'), /1 of 3 receipts matched/);
+      await p.uncheck('#optCategories');
+      assert.match(await p.textContent('#recHeadline'), /1 of 3 receipts matched/);
+      assert.doesNotMatch((await save(p, '#recMissing')).data.toString(), /Starbucks/);
+      // Statements are still read properly after receipts.
+      await p.setInputFiles('#fileInput', [checking]);
+      await p.waitForFunction(() => /may need a receipt/.test(document.getElementById('recHeadline').textContent));
+    });
+    await t.test('fits a phone', async () => {
+      const m = await open(true, { width: 390, height: 844 });
+      await m.setInputFiles('#fileInput', [checking, savings]);
+      await m.waitForSelector('#movePro:not(.hidden)');
+      assert.ok(await m.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+      await shot(m, '#moveBox', 'transfers-phone');
+    });
+    assert.deepEqual(errors, []);
+    assert.deepEqual(offsite, []);
+  } finally { await browser.close(); server.close(); }
+});
