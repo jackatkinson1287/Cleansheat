@@ -19,8 +19,8 @@
     return null;
   }
 
-  const STARTS_WITH_DATE = /^(\d{1,2}[\/.-]\d{1,2}([\/.-]\d{2,4})?\*?|\d{4}-\d{1,2}-\d{1,2}|(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? \d{1,2}(,? \d{2,4})?|\d{1,2} (jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?( \d{2,4})?)(\s|$)/i;
-  const AMOUNT_CELL = /^[-(]?\s*[$£€]?\s*-?\d[\d,]*\.\d{2}\)?-?$/;
+  const STARTS_WITH_DATE = /^(\d{1,2}[\/.-]\d{1,2}([\/.-]\d{2,4})?\*?|\d{4}-\d{1,2}-\d{1,2}|(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|f[ée]v|avr|mai|mei|juin|juil|ao[uû]|mrt|okt|d[ée]c)[a-zéû]*\.? \d{1,2}(,? \d{2,4})?|\d{1,2} (jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|f[ée]v|avr|mai|mei|juin|juil|ao[uû]|mrt|okt|d[ée]c)[a-zéû]*\.?( \d{2,4})?)(\s|$)/i;
+  const AMOUNT_CELL = /^[-(]?\s*(?:[$£€₹]|Rs\.?|INR)?\s*-?(?:\d[\d,]*\.\d{2}|\d{1,3}(?:[ .]?\d{3})*,\d{2}(?:\s?[$€])?)\)?-?$/;
   // Which way money goes in a statement section, from its heading: 'in', 'out' or null.
   function sectionWay(text) {
     if (text.length > 70 || /^(sub)?totals?\b|summary/i.test(text)) return null;
@@ -112,9 +112,9 @@
       l.cells.some((c) => /\b(amount|debits?|credits?|withdrawals?|deposits?|paid (in|out)|balance)\b/i.test(c.str));
     lines.map((l, i) => (isHeading(l) ? i : -1)).filter((i) => i !== -1).slice(0, 5).some((headAt) => {
       const head = lines[headAt], isMoney = (c) => AMOUNT_CELL.test(c.str.replace(/\s*(CR|DR)$/i, ''));
-      const ruined = () => new Set(head.cells.map(colOf)).size < head.cells.length ||
-        lines.filter((l) => l.cells.some((c) => isMoney(c) && l.cells.some((d) => d !== c && !isMoney(d) && colOf(d) === colOf(c)))).length >= 3;
-      if (ruined()) {
+      const ruined = (among) => new Set(head.cells.map(colOf)).size < head.cells.length ||
+        among.filter((l) => l.cells.some((c) => isMoney(c) && l.cells.some((d) => d !== c && !isMoney(d) && colOf(d) === colOf(c)))).length >= 3;
+      if (ruined(lines)) {
         const over = (c, h) => c.x < h.x + h.w && c.x + c.w > h.x;
         const under = lines.slice(headAt + 1).filter((l) => l.cells.length >= 2 && l.cells.some(isMoney) &&
           l.cells.every((c) => head.cells.filter((h) => over(c, h)).length < 2) &&
@@ -127,7 +127,8 @@
             const mine = under.flatMap((l) => l.cells).filter((c) => colOf(c) === i);
             if (!head.cells.some((h) => colOf(h) === i) && !mine.some(isMoney)) cols.splice(i - 1, 2, [cols[i - 1][0], cols[i][1]]);
           }
-          if (ruined()) cols = before;
+          // Only the table itself has to come out right: summary boxes on other pages are laid out their own way.
+          if (ruined(under)) cols = before;
           return cols !== before;
         }
       }
@@ -147,7 +148,7 @@
       if (!pitch) return h * 1.6;
       return pitch > lineH * 1.3 ? (lineH + pitch) / 2 : pitch * 1.15;
     };
-    const MONEY = /\d[\d,]*\.\d{2}\b/;
+    const MONEY = /\d[\d,]*\.\d{2}\b|\d,\d{2}(?!\d)/;
     const isFooter = (l) => l.cells.some((c) => /^page\s+\d+(\s*(of|\/)\s*\d+)?($|\s)/i.test(c.str)) && l.cells.length <= 2 || (/\bpage \d+ of \d+$/i.test(l.cells[l.cells.length - 1].str) && !l.cells.some((c) => AMOUNT_CELL.test(c.str)));
     const fontOf = (l) => (l.items[0] && l.items[0].font) || '';
 
@@ -195,6 +196,12 @@
         placeInto(prev.row, l);
         prev = Object.assign({}, prev, { y: l.y });
         meta.get(prev.row).bottom = l.y;
+        return;
+      }
+      // Card statements can print more about a purchase on a line of its own, with "0.00" as its amount.
+      if (prev && prev.page === l.page && l.y > prev.y && l.y - prev.y < l.h * 4.5 && l.cells.length === 2 && /^[$£€]?0\.00$/.test(l.cells[1].str) && !STARTS_WITH_DATE.test(l.cells[0].str) && colOf(l.cells[0]) > 0 && STARTS_WITH_DATE.test(prev.row[0] || '') && MONEY.test(prevText)) {
+        const i = colOf(l.cells[0]);
+        prev.row[i] = prev.row[i] ? prev.row[i] + ' ' + l.cells[0].str : l.cells[0].str;
         return;
       }
       const row = new Array(cols.length).fill('');
@@ -285,9 +292,11 @@
     const isHead = (r) => !/\d/.test(r.join(''));
     const head = out.find(isHead);
     if (head) {
+      // A branch name printed on every page may sit in either column, so go by the transactions when there are some.
+      const real = out.filter((r) => STARTS_WITH_DATE.test(r[0])), body = real.length >= 3 ? real : out;
       for (let i = 0; i + 1 < head.length; i++) {
-        const lone = head[i] !== '' && head[i + 1] === '' && out.every((r) => isHead(r) || r[i] === '') && out.every((r) => !isHead(r) || r[i + 1] === '');
-        if (lone && out.some((r) => r[i + 1] !== '')) out.forEach((r) => { if (r[i] === '') { r[i] = r[i + 1]; } r[i + 1] = ''; });
+        const lone = head[i] !== '' && head[i + 1] === '' && body.every((r) => isHead(r) || r[i] === '') && out.every((r) => !isHead(r) || r[i + 1] === '');
+        if (lone && out.some((r) => r[i + 1] !== '')) out.forEach((r) => { r[i] = [r[i], r[i + 1]].filter(Boolean).join(' '); r[i + 1] = ''; });
       }
     }
     const keep = out[0].map((_, i) => out.some((r) => r[i] !== ''));
@@ -299,18 +308,30 @@
   // Bank statements often print dates like "Nov 03" or "11/03" with the year only in the
   // statement period. Add the year so QuickBooks gets full dates.
   const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+  const OTHER_MONTHS = { fev: 1, avr: 3, mai: 4, mei: 4, juin: 5, juil: 6, aou: 7, mrt: 2, okt: 9, dez: 11 };
+  const monthAt = (word) => {
+    const w = word.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const k = [w.slice(0, 4), w.slice(0, 3)].find((x) => x in OTHER_MONTHS);
+    return k ? OTHER_MONTHS[k] : MONTHS.indexOf(w.slice(0, 3));
+  };
   function addMissingYears(rows, allText) {
     const years = {};
     (allText.match(/\b(19|20)\d{2}\b/g) || []).forEach((y) => { years[y] = (years[y] || 0) + 1; });
+    // "09/01/2025 - 09/30/2025": the statement's own period. A later year can be small print ("offer ends 01/2026").
+    const day = '(?:\\d{1,2}[\\/.-]\\d{1,2}[\\/.-]|[A-Za-z]{3,9}\\.? \\d{1,2},? |\\d{1,2} [A-Za-z]{3,9}\\.? )(20\\d{2})\\b';
+    const period = new RegExp(day + '\\s*(?:-|–|—|to|through|thru)\\s*' + day, 'i').exec(allText.replace(/\s+/g, ' '));
+    // Only when the latest year is mentioned just once: "from 1 Sep 2024 to 30 Nov 2024" can be about a fee.
+    const latest = Math.max(0, ...Object.keys(years).map(Number));
+    if (period && +period[2] < latest && +period[2] - +period[1] <= 1 && years[latest] === 1 && years[period[2]] >= 2) delete years[latest];
     const list = Object.keys(years).map(Number).sort((a, b) => a - b);
     if (!list.length) return { rows, year: null };
     const late = list[list.length - 1];
     const multiYear = list.length > 1 && late - list[0] === 1;
     const monthOf = (cell) => {
-      let m = cell.match(/^([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2})$/);
-      if (m && MONTHS.includes(m[1].toLowerCase())) return MONTHS.indexOf(m[1].toLowerCase()) + 1;
-      m = cell.match(/^(\d{1,2})[\s-]?([A-Za-z]{3})[a-z]*\.?$/);           // 5 Jan
-      if (m && +m[1] <= 31 && MONTHS.includes(m[2].toLowerCase())) return MONTHS.indexOf(m[2].toLowerCase()) + 1;
+      let m = cell.match(/^([A-Za-zÀ-ÿ]{3,10})\.?\s+(\d{1,2})$/);
+      if (m && monthAt(m[1]) !== -1) return monthAt(m[1]) + 1;
+      m = cell.match(/^(\d{1,2})[\s-]?([A-Za-zÀ-ÿ]{3,10})\.?$/);           // 5 Jan
+      if (m && +m[1] <= 31 && monthAt(m[2]) !== -1) return monthAt(m[2]) + 1;
       m = cell.match(/^(\d{1,2})[\/\-](\d{1,2})\*?$/);
       return m ? -1 : 0;
     };
@@ -321,8 +342,8 @@
       changed = true;
       // A Dec-Jan statement: December dates belong to the earlier year.
       const y = multiYear && mo >= 11 ? late - 1 : late;
-      const dm = cell.trim().match(/^(\d{1,2})[\s-]?([A-Za-z]{3})[a-z]*\.?$/);
-      if (dm) return dm[1] + ' ' + dm[2] + ' ' + y;
+      const dm = cell.trim().match(/^(\d{1,2})[\s-]?([A-Za-zÀ-ÿ]{3,10})\.?$/);
+      if (dm) return dm[1] + ' ' + MONTHS[mo - 1] + ' ' + y;
       return mo === -1 ? cell.trim().replace(/\*$/, '') + '/' + y : cell.trim().replace(/\.?\s+/, ' ') + ', ' + y;
     }));
     return { rows: out, year: changed ? late : null };
@@ -704,7 +725,7 @@
       const doc = await task.promise, out = [];
       for (let p = 1; p <= Math.min(doc.numPages, 3); p++) {
         const page = await doc.getPage(p), lines = new Map();
-        (await page.getTextContent()).items.forEach((it) => {
+        upright((await page.getTextContent()).items).forEach((it) => {
           if (!it.str.trim()) return;
           const y = Math.round(it.transform[5] / 4);
           const at = [y, y - 1, y + 1].find((k) => lines.has(k));
@@ -746,6 +767,13 @@
     }
     return pdfjsPromise;
   }
+  // "SAMPLE" or "COPY" printed slantwise across a page would land in the middle of the transactions. Leave such
+  // text out, unless the page itself is turned and most of its text runs that way.
+  function upright(items) {
+    const size = (list) => list.reduce((n, it) => n + (it.str || '').trim().length, 0);
+    const level = items.filter((it) => Math.abs(it.transform[1]) <= Math.abs(it.transform[0]) * 0.05);
+    return size(level) > size(items) / 2 ? level : items;
+  }
   async function readPdf(buffer, lib) {
     const pdfjs = lib || await loadPdfjs();
     const task = pdfjs.getDocument({ data: new Uint8Array(buffer), isEvalSupported: false, disableFontFace: true });
@@ -758,7 +786,7 @@
       const vp = page.getViewport({ scale: 1 });
       const tc = await page.getTextContent();
       const items = [];
-      tc.items.forEach((it) => {
+      upright(tc.items).forEach((it) => {
         if (!it.str) return;
         const h = Math.hypot(it.transform[2], it.transform[3]) || it.height || 10;
         items.push({ str: it.str, x: it.transform[4], y: vp.height - it.transform[5], w: it.width, h, font: it.fontName });
