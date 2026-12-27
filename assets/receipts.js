@@ -6,11 +6,12 @@
 }(typeof self !== 'undefined' ? self : this, function (Y, M) {
   'use strict';
   const MONEY = /(?<![\d.,])(\d{1,3}(?:[, ]\d{3})+|\d+) ?[.,] ?(\d{2})(?![\d%]|[.,]\d)/g;
-  const TOTAL = /\b(grand total|total due|amount due|balance due|total paid|amount paid|total charged|(balance )?to (be )?pa(y|id)|net am(oun)?t|due|ttl|total|summe|gesamt(betrag)?|zu zahlen|montant|à payer|importe)\b/i;
-  const NOT_TOTAL = /sub-?\s?total|total (savings|saved|discount|tax|items|qty|points)|you saved|(loyalty|rewards?|points?|club|member) total|\btax total|total (included|gst|vat|ex)|exclud|due date|date due|change due/i;
+  const TOTAL = /\b(grand total|total due|amount due|balance due|total paid|am(oun)?t\.? paid|total charged|(balance )?to (be )?pa(y|id)|net am(oun)?t|due|ttl|total|summe|gesamt(betrag)?|zu zahlen|montant|à payer|importe)\b/i;
+  const NOT_TOTAL = /sub-?\s?total|total (savings|saved|discount|tax|items?|qty|quantity|points)|you saved|(loyalty|rewards?|points?|club|member) total|\bta[xy] total|total (included|gst|vat|ex)|exclud|due date|date due|change due/i;
   // The last word on a receipt, after tax, discounts and rounding.
   const FINAL = /grand total|nett? (total|am(oun)?t)|payable|after (adj|r(ou)?nd|disc)|to be paid|amount (due|paid|charged)|total (due|paid|charged)|balance (due|to pay)/i;
   const CASH = /\b(cash|tender(ed)?|received|paid|pay|payment)\b/i, CHANGE = /\b(change|r[üu]ckgeld|monnaie)\b/i, ROUND = /\b(round(ing|ed)?|rnd|ttl)\b/i;
+  const SUB = /sub-?\s?total|excl|before tax/i, TAX = /\b(tax|gst|vat|sst|hst|mwst|tva)\b/i;
   const PAID = /\b(visa|mastercard|master card|amex|american express|debit|credit|card|discover|payment|charged?)\b/i;
   const NOT_PAID = /change|cash back|tender|auth|points|rückgeld|monnaie/i;
   // A restaurant's first slip leaves room for the tip, so the card is charged more than the total on it.
@@ -22,6 +23,8 @@
     const end = m[1].split(' ').pop() + '.' + m[2];
     return Math.round(parseFloat(m[1].includes(' ') && alone && alone.has(end) ? end : m[1].replace(/[, ]/g, '') + '.' + m[2]) * 100);
   });
+  // On a line that says cash or change, "8 40" and "410" are 8.40 and 4.10 with the point lost.
+  const loose = (line) => [...line.matchAll(/(?<![\d.,:/-])(\d{1,4}) ?(\d\d) *$/g)].map((m) => +(m[1] + m[2]));
   function day(y, m, d) {
     if (y < 100) y += 2000;
     const t = new Date(Date.UTC(y, m - 1, d));
@@ -44,20 +47,57 @@
   const DIGITS = { O: '0', o: '0', '@': '0', Q: '0', u: '0', l: '1', I: '1', i: '1', '|': '1', Z: '2', S: '5', B: '8' };
   const mend = (text) => text.replace(/(?<![\w@|])[\dOo@QlIi|ZSB]{1,2}([\/.-])[\dOo@QlIi|ZSB]{1,2}\1[\dOo@QulIi|ZSB]{2,4}(?!\w)/g, (m) =>
     (/\d.*\d.*\d/.test(m) ? m.replace(/[^\d\/.-]/g, (c) => DIGITS[c] || c).replace(/([\/.-])7(0\d\d)$/, '$12$2') : m));
-  /* text: the receipt's words, line by line. Two readings of one photo have a form feed between them:
-     the first is used, and the second fills in what it's missing. */
+  const oneOff = (a, b) => { const x = String(a), y = String(b); return x.length > 2 && x.length === y.length && [...x].filter((c, i) => c !== y[i]).length === 1; };
+  /* text: the receipt's words, line by line. Several readings of one photo have a form feed between them.
+     A misread digit rarely comes out the same twice, and the total has to agree with the cash, the change and
+     the tax, so each figure gets a vote for every place that backs it. */
   function read(text, dateFormat) {
-    const tries = String(text || '').split('\f').map((t) => readOnce(t, dateFormat));
-    return tries.reduce((a, b) => Object.assign({}, a.sure || !b.sure ? a : b, {
-      amounts: [...new Set((a.sure || !b.sure ? a : b).amounts.concat(a.amounts, b.amounts))], days: a.days.length ? a.days : b.days,
-      shop: a.shop || b.shop, words: new Set([...a.words, ...b.words]), tip: a.tip || b.tip }));
+    const tries = String(text || '').split('\f').map((t) => readOnce(t, dateFormat)), first = tries.find((t) => t.sure) || tries[0];
+    const votes = new Map(), vote = (v, n) => { if (v > 0) votes.set(v, (votes.get(v) || 0) + n); };
+    const pool = (k) => [...new Set(tries.flatMap((t) => t[k]))];
+    tries.forEach((t) => {
+      vote(t.total, t.sure ? 3 : 1);
+      new Set(t.labels).forEach((v) => vote(v, 1));
+      new Set(t.given).forEach((v) => vote(v, 1));
+    });
+    const figures = new Set([...pool('figures'), ...pool('labels')]), labels = pool('labels');
+    // The sum counts when it's on the receipt, or when one misread digit in the total would explain it.
+    const seen = (v) => figures.has(v) || labels.some((l) => oneOff(l, v));
+    const sums = new Map(), worked = new Set();
+    pool('given').forEach((g) => pool('back').forEach((b) => {
+      if (g <= b) return;
+      sums.set(g - b, Math.max(sums.get(g - b) || 0, g % 100 ? 3 : 5)); // people hand over whole notes, so a round figure is rarely a misread
+      if (!b) figures.add(g);
+    }));
+    pool('subs').forEach((s) => pool('taxes').forEach((x) => { if (x > 0 && x < s / 4) pool('rounds').concat(0).forEach((r) => worked.add(s + x + r)); }));
+    sums.forEach((n, v) => { if (seen(v)) vote(v, n); });
+    worked.forEach((v) => { if (seen(v)) vote(v, labels.filter((l) => oneOff(l, v)).length > 1 ? 5 : 3); });
+    // A total is never a digit away from, and below, its own subtotal: that digit was misread.
+    if (!tries.some((t) => t.off)) pool('before').forEach((s) => { labels.filter((l) => l < s - 5 && oneOff(l, s)).forEach((l) => vote(s, votes.get(l) + 1)); });
+    const best = [...votes].sort((a, b) => b[1] - a[1] || (b[0] === first.total) - (a[0] === first.total))[0];
+    const total = best ? best[0] : first.total;
+    // Two readings that agree, or one that adds up, need no further look.
+    const proved = tries.filter((t) => t.sure && t.total === total).length > 1 || (tries.some((t) => t.sure && t.total === total) && (sums.has(total) || worked.has(total)));
+    return { total, sure: tries.some((t) => t.sure), proved, tip: tries.some((t) => t.tip), amounts: [...new Set([total].concat(first.amounts, ...tries.map((t) => t.amounts)).filter((v) => v))],
+      days: (tries.find((t) => t.days.length) || first).days, shop: (tries.find((t) => t.shop) || first).shop, words: new Set(tries.flatMap((t) => [...t.words])) };
+  }
+  // "[otal" and "Totz1" are Total, and on a line about money "20.CU" is 20.00.
+  const LOOK = { C: '0', c: '0', '¢': '0', U: '0', u: '0', O: '0', o: '0', D: '0', l: '1', I: '1', '|': '1', S: '5', B: '8' };
+  function clean(line) {
+    const l = line.replace(/(?<![a-z])(?:[[({]?[tli|]?ota[li1|]|[tli1][ou0][tli1]al|tot[a-z][li1|}\]]|totd)(?![a-z])/gi, 'Total');
+    if (!(TOTAL.test(l) || CASH.test(l) || CHANGE.test(l) || TAX.test(l))) return l;
+    return l.replace(/(?<![\w.,¢|])[\dCc¢UuOoDlI|SB]{1,4}\. ?[\dCc¢UuOoDlI|SB]{2}(?![\w.,¢|])/g, (m) => (/\d/.test(m) ? m.replace(/[^\d. ]/g, (c) => LOOK[c]) : m));
   }
   function readOnce(text, dateFormat) {
-    const lines = String(text || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-    const totals = [], final = [], paid = [], all = [], given = [], back = [], rounded = [];
+    const lines = String(text || '').split(/\r?\n/).map((l) => clean(l.trim())).filter(Boolean);
+    const totals = [], final = [], paid = [], all = [], given = [], back = [], rounded = [], subs = [], before = [], taxes = [], rounds = [];
     const alone = new Set((String(text || '').match(/(?<!\d[ ,.]?)\d{1,3}\.\d{2}(?![\d.,])/g) || []));
     lines.forEach((l, i) => {
-      const here = money(l, alone), last = here[here.length - 1];
+      const here = (CASH.test(l) || CHANGE.test(l) || TOTAL.test(l) || SUB.test(l)) && !/item|qty|quantity/i.test(l) && !money(l).length ? loose(l) : money(l, alone), last = here[here.length - 1];
+      if (/sub-?\s?total/i.test(l) && here.length) before.push(last);
+      if (SUB.test(l) && here.length) subs.push(last);
+      else if (TAX.test(l) && here.length) taxes.push(last);
+      if (/round/i.test(l) && here.length && last <= 5) rounds.push(last, -last);
       if (CHANGE.test(l)) { back.push(...(here.length ? [last] : money(lines[i + 1] || '').slice(0, 1))); return; }
       if (CASH.test(l) && here.length) given.push(last); else all.push(...here);
       if (ROUND.test(l) && last) rounded.push(last);
@@ -65,7 +105,8 @@
       if (TOTAL.test(l)) {
         // The figure can sit on the line below its label, or on its own just above.
         const above = /^\D{0,4}[\d., ]+$/.test(lines[i - 1] || '') ? money(lines[i - 1]) : [];
-        const v = here.length ? here : above.length ? above : CASH.test(lines[i + 1] || '') ? [] : money(lines[i + 1] || '');
+        const v = here.length ? here : above.length ? above : CASH.test(lines[i + 1] || '') || SUB.test(lines[i + 1] || '') ? [] : money(lines[i + 1] || '');
+        if (v.length > 1 && v[v.length - 1] * 4 < v[0]) return; // a tax table: 73.87 before tax, 4.43 tax
         if (v.length) { totals.push(v[v.length - 1]); if (FINAL.test(l)) final.push(v[v.length - 1]); }
       } else if (PAID.test(l) && !NOT_PAID.test(l) && here.length) paid.push(here[here.length - 1]);
     });
@@ -82,7 +123,7 @@
     else if (final.some((v) => v > 0)) total = final.filter((v) => v > 0).pop();
     else if (near) total = near;
     const shop = lines.find((l) => (l.match(/[a-z]/gi) || []).length >= 3 && !/receipt|invoice|welcome|thank|order|www\.|\d{4}/i.test(l)) || '';
-    return { total, sure: totals.length > 0 || spent.length > 0, tip: lines.some((l) => TIP.test(l)), amounts: [...new Set([total].concat(totals, paid).filter((v) => v))], days: dates(mend(text), dateFormat), shop: shop.slice(0, 60), words: new Set(M.key(lines.slice(0, 8).join(' ')).split(' ').filter((w) => w.length > 2)) };
+    return { total, off: lines.some((l) => /disc|less|coupon|voucher|promo|saving/i.test(l) && money(l).some((v) => v > 0)), labels: totals, figures, given, back, subs, before, taxes, rounds, sure: totals.length > 0 || spent.length > 0, tip: lines.some((l) => TIP.test(l)), amounts: [...new Set([total].concat(totals, paid).filter((v) => v))], days: dates(mend(text), dateFormat), shop: shop.slice(0, 60), words: new Set(M.key(lines.slice(0, 8).join(' ')).split(' ').filter((w) => w.length > 2)) };
   }
 
   const EARLY = 2, LATE = 7; // a card payment can reach the statement a week after the receipt

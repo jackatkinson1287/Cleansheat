@@ -560,6 +560,25 @@
   /* The words on a receipt, line by line, from a photo or a PDF. Nothing is turned into a table.
      clear(text) says whether a photo was read well enough. If not, it's read a second way, and both
      readings are answered with a form feed between them. */
+  // The receipt reader is far better on till receipts than the general one, and works in the background.
+  let receiptWorker = null, receiptJob = 0;
+  function readReceipt(img, onProgress) {
+    return new Promise((resolve, reject) => {
+      if (!receiptWorker) receiptWorker = new Worker('/assets/receipt-reader.js');
+      const w = receiptWorker, id = ++receiptJob;
+      const stop = (e) => { w.terminate(); if (receiptWorker === w) receiptWorker = null; reject(e); };
+      w.onerror = (e) => { e.preventDefault(); stop(new Error(e.message || 'receipt reader')); };
+      w.onmessage = ({ data }) => {
+        if (data.id !== id) return;
+        if (data.error) stop(new Error(data.error));
+        else if (data.text !== undefined) resolve(data.text);
+        else if (onProgress) onProgress(data.progress);
+      };
+      w.postMessage({ id, img }, [img]);
+    });
+  }
+  /* clear(text): whether the text has all that's needed. If not, the photo is read again in other ways,
+     and the readings come back with a form feed between them. */
   async function readText(bytes, type, onProgress, clear) {
     const read = async (canvas, mode, even) => {
       const worker = await getOcr();
@@ -573,11 +592,16 @@
     if (type !== 'pdf') {
       const bmp = await createImageBitmap(new Blob([bytes]), { imageOrientation: 'from-image' });
       try {
-        // Receipt print is large, so a smaller picture reads as well and much faster. Faint or uneven
-        // ones do better at full size, as they are, in the mode that allows for columns.
-        const first = await read(toCanvas(bmp, bmp.width, bmp.height, 1400));
-        if (!clear || clear(first)) return first;
-        return first + '\f' + await read(toCanvas(bmp, bmp.width, bmp.height), '4', false);
+        let text = '';
+        try { text = await readReceipt(await createImageBitmap(bmp), onProgress); } catch (e) { /* an older browser: use the general reader */ }
+        if (text && (!clear || clear(text))) return text;
+        // Receipt print is large, so a smaller picture reads as well and much faster. Without the receipt
+        // reader, the photo is read up to three ways: smaller, as it is, and allowing for columns.
+        for (const [mode, across, even] of text ? [['6', 1400]] : [['6', 1400], ['6', 1800, false], ['4', 0, false]]) {
+          text += (text ? '\f' : '') + await read(toCanvas(bmp, bmp.width, bmp.height, across), mode, even);
+          if (!clear || clear(text)) break;
+        }
+        return text;
       } finally { bmp.close(); }
     }
     const pdfjs = await loadPdfjs();
@@ -599,7 +623,7 @@
           c.width = Math.round(vp.width); c.height = Math.round(vp.height);
           const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
           await page.render({ canvasContext: g, viewport: vp }).promise;
-          out.push(await read(c));
+          try { out.push(await readReceipt(await createImageBitmap(c), onProgress) || await read(c)); } catch (e) { out.push(await read(c)); }
         }
       }
       return out.join('\n');
