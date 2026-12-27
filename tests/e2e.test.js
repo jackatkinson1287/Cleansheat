@@ -1017,7 +1017,7 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
 
       // An earlier list as a PDF shows progress while it's read; the result and the edit come back.
       await p.setInputFiles('#priceFile', path.join(FIX, 'supplier-pricelist.pdf'));
-      await p.waitForFunction(() => /same supplier|same kind|went|Nothing/.test(document.getElementById('priceBox').textContent) && !document.querySelector('#notices .loading'));
+      await p.waitForFunction(() => /None of the products/.test(document.getElementById('priceMsg').textContent));
       assert.equal(await td.textContent(), '18.00');
       await p.setInputFiles('#priceFile', path.join(FIX, 'corrupt.pdf'));
       await p.waitForFunction(() => /couldn’t open this PDF/.test(document.getElementById('priceMsg').textContent));
