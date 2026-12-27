@@ -52,6 +52,23 @@ test('bookkeeping features work in a real browser', { skip: !chromium && 'Playwr
       for (const id of ['#moveBox', '#sumBox', '#taxBox', '#askBox', '#recBox']) assert.ok(await p.isHidden(id), id);
     });
 
+    await t.test('the same charge on two cards stays, and each account gets its own .QBO', async () => {
+      const q = await open(true), H = 'Date,Description,Amount\n';
+      await q.setInputFiles('#fileInput', [csv('visa-4481.csv', H + '01/05/2026,NETFLIX.COM,-15.49\n01/06/2026,SHELL,-40.00\n'), csv('mastercard-2222.csv', H + '01/05/2026,NETFLIX.COM,-15.49\n01/09/2026,UBER,-12.00\n')]);
+      await q.waitForFunction(() => /4 rows/.test(document.getElementById('chips').textContent));
+      assert.match(await q.textContent('#qboEach'), /2 files in a zip, one for each account: Visa, Mastercard/);
+      assert.ok(await q.isHidden('#qboType'));
+      const z = await save(q, '#qboBtn'), text = z.data.toString('latin1');
+      assert.equal(z.name, 'importoro-2-accounts-qbo.zip');
+      const [visa, master] = text.split('OFXHEADER:100').slice(1);
+      assert.ok(/<ACCTID>4481/.test(visa) && /SHELL/.test(visa) && /NETFLIX/.test(visa) && !/UBER/.test(visa));
+      assert.ok(/<ACCTID>2222/.test(master) && /UBER/.test(master) && /NETFLIX/.test(master) && !/SHELL/.test(master));
+      await q.setInputFiles('#fileInput', [csv('jan.csv', H + '01/30/2026,SHELL,-40.00\n01/31/2026,UBER,-12.00\n'), csv('feb.csv', H + '01/31/2026,UBER,-12.00\n02/02/2026,LYFT,-9.00\n')]);
+      await q.waitForFunction(() => /1 duplicate removed/.test(document.getElementById('chips').textContent));
+      assert.ok(await q.isHidden('#qboEach') && await q.isVisible('#qboType'));
+      await q.close();
+    });
+
     const p = await open(true);
     await p.setInputFiles('#fileInput', [checking, savings]);
     await p.waitForSelector('#movePro:not(.hidden)');

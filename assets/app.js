@@ -8,7 +8,7 @@
   const FREE_MONTHLY_LIMIT = 3;
   // -----------------------------------------------------------------------
 
-  const C = window.CleanSheet;
+  const C = window.Importoro;
   const $ = (id) => document.getElementById(id);
   const els = {
     badge: $('planBadge'), drop: $('dropZone'), input: $('fileInput'), chip: $('fileChip'),
@@ -254,7 +254,16 @@
     const headers = [];
     cleaned.forEach(({ r }) => r.headers.forEach((h) => { if (!headers.includes(h)) headers.push(h); }));
     const rows = [];
-    cleaned.forEach(({ r }) => r.rows.forEach((row) => rows.push(headers.map((h) => { const i = r.headers.indexOf(h); return i === -1 ? '' : row[i]; }))));
+    // The same row in two overlapping statements is one payment. The same row on two different cards is two.
+    const accounts = opt.preset === 'quickbooks' && cleaned.length > 1 ? window.ImportoroTransfers.sort(cleaned.map((x) => ({ name: x.p.name, result: x.r })), opt.dateFormat) : null;
+    const each = !!accounts && $('optDedupe').checked, seen = new Set(), from = [];
+    let removed = 0;
+    cleaned.forEach(({ r }, n) => r.rows.forEach((row) => {
+      const out = headers.map((h) => { const i = r.headers.indexOf(h); return i === -1 ? '' : row[i]; });
+      if (each) { const key = accounts.of[n] + JSON.stringify(out); if (seen.has(key)) { removed++; return; } seen.add(key); }
+      rows.push(out);
+      if (accounts) from.push(accounts.of[n]);
+    }));
     // What was decided about each file is shown with the combined one.
     const notes = [], warnings = [];
     cleaned.forEach(({ p, r }) => {
@@ -263,7 +272,7 @@
     });
     const fees = cleaned.map((x) => x.r.stats.fees).filter(Boolean);
     return {
-      csv: C.serializeCSV([headers].concat(rows)), names: cleaned.map((x) => x.p.name),
+      csv: C.serializeCSV([headers].concat(rows)), each, removed, accounts: accounts && accounts.list.length > 1 ? { list: accounts.list, from } : null, names: cleaned.map((x) => x.p.name),
       parts: cleaned.map((x) => ({ name: x.p.name, text: x.p.text, ocr: x.p.ocr || !!(x.p.source && x.p.source.ocr), card: isCard(x.p) })),
       decided: { notes, warnings, card: cleaned.length > 0 && cleaned.every((x) => x.r.stats.cardFlipped), fees: fees.length ? { count: fees.reduce((n, f) => n + f.count, 0), total: fees.reduce((n, f) => n + f.total, 0) } : null },
     };
@@ -274,8 +283,8 @@
     const reader = new FileReader();
     reader.onload = async () => {
       const bytes = new Uint8Array(reader.result);
-      const X = window.CleanSheetXlsx;
-      const D = window.CleanSheetDocs;
+      const X = window.ImportoroXlsx;
+      const D = window.ImportoroDocs;
       const k = D ? D.kind(bytes, file.name) : null;
       if (k === 'image') {
         showLoading('Reading the text in your photo… The first photo downloads the text reader (about 6 MB, or 20 MB if the photo is hard to read), which can take a minute or more on a slow connection.');
@@ -447,7 +456,7 @@
   // Every problem reads the same way: a short title, what happened, and how to fix it.
   const ICONS = { error: '!', warn: '!', ok: '✓', info: 'i' };
   function notice(kind, text) {
-    const M = window.CleanSheetMessages;
+    const M = window.ImportoroMessages;
     const x = M ? M.explain(text) : { title: '', happened: text };
     const d = document.createElement('div');
     d.className = 'notice ' + kind;
@@ -511,9 +520,10 @@
     try {
       // Fees and card signs are worked out file by file, before the files are combined.
       const combined = current.parts ? combineParts(current.parts) : null;
-      r = C.cleanCsv(combined ? combined.csv : current.text, Object.assign(options(), { repairAmounts: current.ocr, card: current.card }));
+      r = C.cleanCsv(combined ? combined.csv : current.text, Object.assign(options(), { repairAmounts: current.ocr, card: current.card }, combined && combined.each ? { dedupe: false, removedBefore: combined.removed } : {}));
       if (combined) {
         r.stats.notes.unshift(...combined.decided.notes); r.stats.warnings.unshift(...combined.decided.warnings);
+        r.accounts = combined.accounts && combined.accounts.from.length === r.rows.length ? combined.accounts : null;
         r.stats.cardFlipped = combined.decided.card; r.stats.fees = combined.decided.fees;
       }
     } catch (e) { showError('Something went wrong reading this file: ' + e.message); return; }
@@ -581,7 +591,7 @@
     table.className = 'cat-table';
     const head = table.createTHead().insertRow();
     const coded = preset() === 'quickbooks' && $('qbLayout').value === 'xero-coded';
-    const codes = coded ? Object.assign({}, window.CleanSheetCategories.XERO_CODES, savedCodes()) : null;
+    const codes = coded ? Object.assign({}, window.ImportoroCategories.XERO_CODES, savedCodes()) : null;
     (coded ? ['Category', 'Transactions', 'Money out', 'Money in', 'Xero account code'] : ['Category', 'Transactions', 'Money out', 'Money in']).forEach((h) => { const th = document.createElement('th'); th.scope = 'col'; th.textContent = h; head.appendChild(th); });
     const body = table.createTBody();
     const totalOut = cats.reduce((t, c) => t + c.moneyOut, 0) || 1;
@@ -759,7 +769,7 @@
   }
   // Rewrites the rows that share this description, leaving everything else (and other edits) alone.
   function reapply(key) {
-    const r = lastResult, rules = corrections(), Cat = window.CleanSheetCategories;
+    const r = lastResult, rules = corrections(), Cat = window.ImportoroCategories;
     if (!r || !r.sources) return 0;
     const codes = r.codeCol === -1 ? null : Object.assign({}, Cat.XERO_CODES, savedCodes());
     let rows = 0;
@@ -848,7 +858,7 @@
       return li;
     }));
   }
-  $('memoryCategories').replaceChildren(...window.CleanSheetCategories.CATEGORIES.map((c) => new Option(c, c)));
+  $('memoryCategories').replaceChildren(...window.ImportoroCategories.CATEGORIES.map((c) => new Option(c, c)));
 
   function renderPaywall() {
     const u = usage();
@@ -1046,6 +1056,12 @@
     // A card statement goes into a credit card account, unless the person has said otherwise.
     if (lastResult && current && !current.setup && !current.typeChosen) qbo.type.value = lastResult.stats.cardFlipped ? 'CREDITCARD' : store('io_qbo_type') || 'CHECKING';
     $('qboMsg').textContent = '';
+    // QuickBooks loads a .QBO into one account, so a checking account and a card each need their own file.
+    const several = show && lastResult.accounts ? lastResult.accounts.list : null;
+    qbo.box.querySelector('.qbo-opts').classList.toggle('several', !!several);
+    $('qboEach').classList.toggle('hidden', !several);
+    if (several) $('qboEach').textContent = 'You’ll get ' + several.length + ' files in a zip, one for each account: ' + several.map((a) => a.label).join(', ') + '.';
+    qbo.btn.textContent = several ? 'Download a .QBO for each account' : 'Download .QBO for QuickBooks';
   }
   function loadQbo() {
     qbo.type.value = store('io_qbo_type') || 'CHECKING';
@@ -1067,12 +1083,15 @@
     }
     if (current.typeChosen) store('io_qbo_type', qbo.type.value);
     store('io_qbo_acct', qbo.acct.value); store('io_qbo_cur', qbo.cur.value);
-    let out;
-    try {
-      out = window.ImportoroQBO.toQBO(lastResult.headers, lastResult.rows, {
-        dateFormat: $('dateFormat').value, accountType: qbo.type.value, accountId: qbo.acct.value, currency: qbo.cur.value, balances: lastResult.balances, sources: lastResult.sources,
+    const make = (keep, type, number) => {
+      const only = (list) => (list && keep ? list.filter((_, i) => keep(i)) : list);
+      return window.ImportoroQBO.toQBO(lastResult.headers, only(lastResult.rows), {
+        dateFormat: $('dateFormat').value, accountType: type, accountId: number, currency: qbo.cur.value, balances: only(lastResult.balances), sources: only(lastResult.sources),
       });
-    } catch (e) { qbo.msg.textContent = e.message; return; }
+    };
+    if (lastResult.accounts) { downloadEachQbo(make); return; }
+    let out;
+    try { out = make(null, qbo.type.value, qbo.acct.value); } catch (e) { qbo.msg.textContent = e.message; return; }
     const name = clientPrefix() + current.name.replace(/\.[a-z0-9]{2,5}$/i, '') + '_cleaned.qbo';
     const url = URL.createObjectURL(new Blob([out.text], { type: 'application/vnd.intu.qbo' }));
     const a = document.createElement('a');
@@ -1083,6 +1102,28 @@
       (out.skipped ? ' ' + out.skipped + ' row' + (out.skipped > 1 ? 's' : '') + ' without a readable date or amount ' + (out.skipped > 1 ? 'were' : 'was') + ' left out.' : '') +
       ' In QuickBooks, go to Transactions, then Bank transactions, then Upload transactions.';
     remember(out.count, 'QuickBooks .QBO');
+    flash('Downloaded ' + name);
+  }
+  function downloadEachQbo(make) {
+    const { list, from } = lastResult.accounts, files = [];
+    let count = 0, skipped = from.filter((n) => n === -1).length;
+    list.forEach((a, n) => {
+      let out;
+      try { out = make((i) => from[i] === n, a.type || 'CHECKING', a.number); } catch (e) { skipped += from.filter((x) => x === n).length; return; }
+      count += out.count; skipped += out.skipped;
+      const base = a.label.replace(/\.[a-z0-9]{2,5}$/i, '').replace(/[^\w -]+/g, '').trim() || 'account-' + (n + 1);
+      files.push({ name: files.some((f) => f.name === base + '.qbo') ? base + '-' + (n + 1) + '.qbo' : base + '.qbo', text: out.text });
+    });
+    if (!files.length) { qbo.msg.textContent = 'None of the rows has a date and an amount QuickBooks could read.'; return; }
+    const name = clientPrefix() + 'importoro-' + files.length + '-accounts-qbo.zip';
+    const url = URL.createObjectURL(new Blob([window.ImportoroZip.makeZip(files)], { type: 'application/zip' }));
+    const a = document.createElement('a');
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    qbo.msg.textContent = count.toLocaleString() + ' transactions saved in ' + files.length + ' files in ' + name + '.' +
+      (skipped ? ' ' + skipped + ' row' + (skipped > 1 ? 's' : '') + ' without a readable date or amount ' + (skipped > 1 ? 'were' : 'was') + ' left out.' : '') +
+      ' Unzip it, then load each file into its own account in QuickBooks: Transactions, Bank transactions, Upload transactions.';
     flash('Downloaded ' + name);
   }
   qbo.btn.addEventListener('click', downloadQbo);
@@ -1179,7 +1220,7 @@
   // ---- Bookkeeping: transfers, monthly summary, client questions, receipts ----
   // Everything here works on bank and card files, and what it finds is worked out again whenever the file is cleaned again.
   const T = window.ImportoroTransfers, S = window.ImportoroSummary, Q = window.ImportoroQuestions, R = window.ImportoroReceipts, Tax = window.ImportoroContractors;
-  const Cats = window.CleanSheetCategories;
+  const Cats = window.ImportoroCategories;
   const isBankResult = (r) => !!(r && r.sources && r.items && r.headers.indexOf('Date') === 0);
   const plural = (n, one, many) => n.toLocaleString() + ' ' + (n === 1 ? one : many);
   function proLink() {
@@ -1459,10 +1500,10 @@
         const status = 'Reading receipt ' + (i + 1) + ' of ' + Math.min(files.length, room) + '…';
         $('recMsg').textContent = status + (i ? '' : ' The first photo downloads the receipt reader (about 15 MB).');
         try {
-          const bytes = new Uint8Array(await f.arrayBuffer()), kind = window.CleanSheetDocs.kind(bytes, f.name);
+          const bytes = new Uint8Array(await f.arrayBuffer()), kind = window.ImportoroDocs.kind(bytes, f.name);
           if (kind !== 'image' && kind !== 'pdf') throw new Error('not a receipt');
           if (file.receipts.some((x) => x.bytes.length === bytes.length && x.bytes.every((b, j) => b === bytes[j]))) { twice++; continue; }
-          const text = await window.CleanSheetDocs.readText(bytes.slice(), kind, (p) => { if (current === file) $('recMsg').textContent = status + ' ' + Math.round(p * 100) + '%'; },
+          const text = await window.ImportoroDocs.readText(bytes.slice(), kind, (p) => { if (current === file) $('recMsg').textContent = status + ' ' + Math.round(p * 100) + '%'; },
             (t) => { const x = R.read(t, $('dateFormat').value); return (x.proved || (x.sure && !t.includes('\f'))) && x.days.length > 0; });
           file.receipts.push({ name: f.name, bytes, text, read: R.read(text, $('dateFormat').value) });
         } catch (e) { bad.push(f.name); }

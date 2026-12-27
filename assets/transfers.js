@@ -2,7 +2,7 @@
    reaching savings are one transfer, not spending and income. Runs in the browser; nothing is sent anywhere. */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory(require('./yearcheck.js'), require('./categories.js'));
-  else root.ImportoroTransfers = factory(root.ImportoroYearCheck, root.CleanSheetCategories);
+  else root.ImportoroTransfers = factory(root.ImportoroYearCheck, root.ImportoroCategories);
 }(typeof self !== 'undefined' ? self : this, function (Y, Cat) {
   'use strict';
 
@@ -48,6 +48,10 @@
   const CARD = 2, PROCESSORS = 3;
   const kindOf = (f) => (f.card ? CARD : KINDS.findIndex((k) => k.test(f.called)));
 
+  // A Visa and an Amex are two cards, even when one file starts where the other ends.
+  const BRANDS = [/visa/, /master ?card/, /amex|american express/, /discover/, /paypal/, /stripe/, /square/];
+  const brandOf = (f) => BRANDS.findIndex((b) => b.test(f.called));
+
   function read(parts, dateFormat) {
     return parts.map((p, file) => {
       const r = p.result, di = r.headers.indexOf('Date'), s = Y.summarise(p.name, r, dateFormat);
@@ -67,11 +71,17 @@
     files.forEach((f) => { f.number = endings(f.name).find((n) => times.get(n) > 1) || ''; });
     files.filter((f) => f.start !== null).sort((a, b) => a.start - b.start || a.end - b.end).forEach((f) => {
       const keys = new Set(f.rows.map((x) => x.key));
-      const shares = (g) => { let n = 0; g.forEach((m) => m.rows.forEach((x) => { if (keys.has(x.key)) n++; })); return n >= Math.min(2, f.rows.length); };
+      const alike = (g) => g.every((m) => kindOf(m) === -1 || kindOf(f) === -1 || kindOf(m) === kindOf(f)) && g.every((m) => !m.number || !f.number || m.number === f.number) && g.every((m) => brandOf(m) === -1 || brandOf(f) === -1 || brandOf(m) === brandOf(f));
+      // Overlapping statements of one account agree about the days they both cover. Two cards that both pay
+      // for Netflix and Spotify on the 5th share those, and little else.
+      const shares = (g) => g.some((m) => {
+        const from = Math.max(m.start, f.start), to = Math.min(m.end, f.end), both = (x) => x.day >= from && x.day <= to;
+        const theirs = m.rows.filter(both), n = theirs.filter((x) => keys.has(x.key)).length, least = Math.min(theirs.length, f.rows.filter(both).length);
+        return n > 0 && (n === least ? n > 1 || (to - from <= 10 && alike(g)) : n > 1 && n * 2 >= least);
+      });
       // Statements of one account can overlap by a day or two at the edges.
       const slack = (m) => (m.called === f.called && f.end - f.start > 10 && m.end - m.start > 10 ? 3 : 0);
       const follows = (g) => g.every((m) => f.start >= m.end - slack(m) || m.start >= f.end - slack(m));
-      const alike = (g) => g.every((m) => kindOf(m) === -1 || kindOf(f) === -1 || kindOf(m) === kindOf(f)) && g.every((m) => !m.number || !f.number || m.number === f.number);
       const free = groups.filter((g) => follows(g) && alike(g));
       const last = (g) => g[g.length - 1];
       const home = groups.find((g) => f.rows.length && shares(g))
@@ -87,6 +97,22 @@
     const names = new Set(group.map((f) => f.called));
     const text = names.size === 1 ? group[0].called : '';
     return text ? text[0].toUpperCase() + text.slice(1) : group[0].name;
+  }
+
+  const names = (groups) => {
+    const labels = groups.map(label);
+    return labels.map((l, i) => (labels.indexOf(l) === i && labels.lastIndexOf(l) === i ? l : groups[i][0].name));
+  };
+  /* of: the number of the account each file belongs to, or -1 for a file with no dates.
+     list: each account's label, .QBO account type ('' when its files don't say) and last four digits. */
+  function sort(parts, dateFormat) {
+    const of = parts.map(() => -1), groups = accounts(read(parts, dateFormat)), shown = names(groups);
+    groups.forEach((g, i) => g.forEach((f) => { of[f.file] = i; }));
+    const list = groups.map((g, i) => {
+      const kind = Math.max(...g.map(kindOf)), ends = [...new Set(g.flatMap((f) => endings(f.name)))];
+      return { label: shown[i], type: ['CHECKING', 'SAVINGS', 'CREDITCARD'][kind] || '', number: ends.length === 1 ? ends[0] : '' };
+    });
+    return { of, list };
   }
 
   // Does the wording of both sides, together, say this is one person's own money moving?
@@ -105,8 +131,7 @@
     const files = read(parts, dateFormat), groups = accounts(files);
     const accountOf = new Map();
     groups.forEach((g, i) => g.forEach((f) => accountOf.set(f.file, i)));
-    const labels = groups.map(label);
-    const shown = labels.map((l, i) => (labels.indexOf(l) === i && labels.lastIndexOf(l) === i ? l : groups[i][0].name));
+    const shown = names(groups);
     const result = { pairs: [], accounts: groups.map((g, i) => ({ label: shown[i], files: g.map((f) => f.file) })) };
     if (groups.length < 2) return result;
 
@@ -153,5 +178,5 @@
     return [['Amount', 'Left on', 'From', 'Description there', 'Arrived on', 'To', 'Description there', 'Kind']].concat(pairs.map((p) =>
       [(p.cents / 100).toFixed(2), p.out.date, p.out.account, p.out.text, p.in.date, p.in.account, p.in.text, p.kind]));
   }
-  return { find, marks, report, key, nameKey, wording };
+  return { find, sort, marks, report, key, nameKey, wording };
 }));

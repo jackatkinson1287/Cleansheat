@@ -8,17 +8,17 @@
   <meta property="og:title" content="Importoro — Fix messy CSVs for Shopify & QuickBooks" />
   <meta property="og:description" content="Turn messy supplier and bank files into import-ready CSVs in seconds. Free to try, no sign-up, 100% in your browser." />
   <meta property="og:type" content="website" />
-  <meta property="og:url" content="https://cleansheet.cleansheet.workers.dev/" />
+  <meta property="og:url" content="https://importoro.com/" />
   <meta property="og:site_name" content="Importoro" />
-  <meta property="og:image" content="https://cleansheet.cleansheet.workers.dev/assets/og.png" />
+  <meta property="og:image" content="https://importoro.com/assets/og.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta property="og:image:alt" content="Importoro turns a messy supplier CSV into an import-ready file" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Importoro: fix messy CSVs for Shopify &amp; QuickBooks" />
   <meta name="twitter:description" content="Turn messy supplier and bank files into import-ready CSVs in seconds. Free to try, 100% in your browser." />
-  <meta name="twitter:image" content="https://cleansheet.cleansheet.workers.dev/assets/og.png" />
-  <link rel="canonical" href="https://cleansheet.cleansheet.workers.dev/" />
+  <meta name="twitter:image" content="https://importoro.com/assets/og.png" />
+  <link rel="canonical" href="https://importoro.com/" />
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
   <meta name="theme-color" content="#070a14" />
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
@@ -277,11 +277,12 @@
               <div id="qboBox" class="qbo-box hidden">
                 <div class="qbo-head"><strong>QuickBooks bank feed (.QBO)</strong><span class="pro-tag">Pro</span></div>
                 <p class="qbo-sub">Imports straight into QuickBooks as bank transactions, with no column mapping.</p>
+                <p class="qbo-sub hidden" id="qboEach"></p>
                 <div class="qbo-opts">
-                  <label>Account
+                  <label class="qbo-one">Account
                     <select id="qboType"><option value="CHECKING">Chequing</option><option value="SAVINGS">Savings</option><option value="CREDITCARD">Credit card</option></select>
                   </label>
-                  <label>Last 4 digits
+                  <label class="qbo-one">Last 4 digits
                     <input id="qboAcct" inputmode="numeric" maxlength="4" pattern="[0-9]*" placeholder="Optional" autocomplete="off" />
                   </label>
                   <label>Currency

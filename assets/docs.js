@@ -3,7 +3,7 @@
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
-  else root.CleanSheetDocs = api;
+  else root.ImportoroDocs = root.CleanSheetDocs = api; // old name kept until open branches move over
 }(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
@@ -416,6 +416,28 @@
     });
   }
 
+  // Typewriter print leaves so much room around a point or comma that one figure comes back in pieces that look
+  // like columns of their own: "-91" and "72", or "1," and "210" and "40". Put them back together. Two digits on
+  // their own are only taken for cents where the same column also shows ".00", or "03", which no quantity does.
+  function joinFigures(items) {
+    const after = (a) => items.filter((b) => b !== a && Math.abs(b.y - a.y) < a.h * 0.45 && b.x >= a.x + a.w - 2 && b.x - a.x - a.w < a.h * 0.95).sort((p, q) => p.x - q.x)[0];
+    const join = (a, b, mark) => { a.str += mark + b.str; a.w = b.x + b.w - a.x; a.parts = undefined; items.splice(items.indexOf(b), 1); };
+    items.slice().forEach((a) => {
+      const b = items.includes(a) && /^[-(+]?[$£€]?\d{1,3}(,\d{3})*,$/.test(a.str) && after(a);
+      if (b && /^\d{3}(,\d{3})*(\.(\d{2}[-)]?)?)?$/.test(b.str)) join(a, b, '');
+    });
+    const pairs = [];
+    items.forEach((a) => {
+      const b = /^[-(+]?[$£€]?(\d+|\d{1,3}(,\d{3})+)\.?$/.test(a.str) && after(a);
+      if (b && /^\d{2}[-)]?$/.test(b.str)) pairs.push([a, b]);
+    });
+    pairs.map(([a, b]) => {
+      const column = items.filter((i) => Math.abs(i.x + i.w - b.x - b.w) < b.h * 0.6 && /^[-(+]?[$£€]?\d[\d.,]*[-)]?$/.test(i.str));
+      return /\.$/.test(a.str) || (column.length >= 3 && column.every((i) => /(^|[.])\d{2}[-)]?$/.test(i.str)) && column.some((i) => /\.\d{2}[-)]?$|^0\d/.test(i.str)));
+    }).forEach((yes, i) => { if (yes) join(pairs[i][0], pairs[i][1], /\.$/.test(pairs[i][0].str) ? '' : '.'); });
+    return items;
+  }
+
   function itemsFromOcr(data) {
     const lines = [];
     (data.blocks || []).forEach((b) => (b.paragraphs || []).forEach((p) => (p.lines || []).forEach((l) => lines.push(l))));
@@ -494,7 +516,7 @@
         g.forEach((w) => { if (w.confidence < 75 && /\d/.test(w.text)) unsure.push(w.text.replace(/[^\d]/g, '')); });
       });
     });
-    return { items, unsure, text: data.text || '' };
+    return { items: joinFigures(items), unsure, text: data.text || '' };
   }
 
   // Even out lighting (shadows, a phone's flash falloff) so dark corners don't swallow the print:

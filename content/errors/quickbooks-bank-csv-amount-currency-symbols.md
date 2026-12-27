@@ -28,7 +28,7 @@ QuickBooks Online needs plain numbers in the Amount column. Bank exports often i
 
 Choose QuickBooks in Importoro. It writes amounts as plain signed numbers and keeps only the Date, Description and Amount columns QuickBooks asks for. Your file never leaves your browser, and there's no sign-up. Your first 3 files each month are free.
 
-[Clean my file free](https://cleansheet.cleansheet.workers.dev/?preset=quickbooks&layout=3&utm_source=seo&utm_medium=fix-page&utm_campaign=quickbooks-bank-csv-amount-currency-symbols#tool)
+[Clean my file free](https://importoro.com/?preset=quickbooks&layout=3&utm_source=seo&utm_medium=fix-page&utm_campaign=quickbooks-bank-csv-amount-currency-symbols#tool)
 
 ## Related
 

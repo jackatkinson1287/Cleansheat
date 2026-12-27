@@ -3,7 +3,7 @@
    The rules are plain keyword lists, so every suggestion can be explained and checked. */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
-  else root.CleanSheetCategories = factory();
+  else root.ImportoroCategories = root.CleanSheetCategories = factory(); // old name kept until open branches move over
 }(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
