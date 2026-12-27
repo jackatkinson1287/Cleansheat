@@ -59,5 +59,6 @@
     return next;
   }
 
-  return { key, specific, find, side, resolve, learn };
+  const general = (w) => GENERAL.has(words(w).join(''));
+  return { key, specific, general, find, side, resolve, learn };
 }));

@@ -303,6 +303,21 @@
                 </div>
                 <p class="qbo-msg" id="sumMsg"></p>
               </section>
+              <section class="year-box hidden" id="taxBox" aria-labelledby="taxTitle">
+                <div class="qbo-head"><strong id="taxTitle">Contractor totals for tax time</strong><span class="pro-tag">Pro</span></div>
+                <p class="year-headline good" id="taxHeadline" role="status"></p>
+                <p class="qbo-sub" id="taxSub">For US 1099 forms: adds up what each person or business was paid from the bank in a year. Card and app payments aren’t counted, because the card company or app usually reports them.</p>
+                <div id="taxPro" class="hidden">
+                  <div class="qbo-opts year-period">
+                    <label>Year<select id="taxYear"></select></label>
+                    <label>Client name (optional)<input id="taxClient" maxlength="80" autocomplete="off" /></label>
+                  </div>
+                  <div class="price-list"><table class="cat-table book-table" id="taxTable"></table></div>
+                  <button type="button" class="btn btn-secondary btn-block" id="taxPrint">Print or save the totals</button>
+                  <button type="button" class="link-btn" id="taxSave">Download the totals as a spreadsheet</button>
+                </div>
+                <p class="qbo-msg" id="taxMsg"></p>
+              </section>
               <section class="year-box hidden" id="askBox" aria-labelledby="askTitle">
                 <div class="qbo-head"><strong id="askTitle">Questions for your client</strong><span class="pro-tag">Pro</span></div>
                 <p class="year-headline" id="askHeadline" role="status"></p>
@@ -486,6 +501,7 @@
             <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>Transfers between accounts: moving $500 to savings isn’t counted as income or spending</li>
             <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>Money in and out: a one-page report for each month</li>
             <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>Questions for your client: send a list of unclear payments and load the answers back</li>
+            <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>Contractor totals for 1099 forms: what each person was paid in the year</li>
             <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>Receipts: drop in photos, see which payment each belongs to and what’s missing</li>
             <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>Price changes: compare two supplier lists and import only what changed</li>
             <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>Everything in Free</li>
@@ -508,6 +524,7 @@
         <details><summary>Which QuickBooks format does it create?</summary><p>QuickBooks Online’s bank upload accepts either 3 columns (Date, Description, Amount, with money out as negative numbers) or 4 columns (Date, Description, Credit, Debit). Importoro can produce either, with every date in the one format you choose. For Xero, pick “Xero: Date, Payee, Amount” under Import into.</p></details>
         <details><summary>Can I combine several statements into one file?</summary><p>Yes. Choose or drop several files at once (up to 24), even a mix of CSV, Excel, PDF and photos. Importoro cleans each one, lines up the columns, puts bank statements in date order and removes transactions that appear in two overlapping statements. Two identical purchases on the same day are kept, because the running balance shows they’re real.</p></details>
         <details><summary>Can it tell me if a client’s statement is missing?</summary><p>Yes. Drop in all the statements at once (up to 24 files); if they come from more than one account, each account is checked on its own. The year check shows which months have no transactions, and compares each statement’s closing balance with the next one’s opening balance, so a gap shows up even when a month looks covered. Everyone sees the months and how many things need checking. Pro lists each problem and gives you a one-page report to keep or send to your client.</p></details>
+        <details><summary>Can it add up what I paid each contractor for 1099 forms?</summary><p>Yes, with Pro. Add a year of bank statements and Importoro adds up what each person or business was paid, for example “Sam’s Plumbing, $4,200”, and shows who reached the IRS amount: $2,000 for payments made in 2026, $600 before that. Tick or untick anyone, then print the list or download it as a spreadsheet with a column for W-9s. It works from the bank’s descriptions, so check it before you file. It doesn’t fill in or send the forms.</p></details>
         <details><summary>Can it match my receipts to my bank statement?</summary><p>Yes, with Pro. Clean a bank or card statement, then add photos or PDFs of your receipts (up to 100). Importoro reads the total, date and shop on each one and finds the payment for the same amount around the same day. You can pick a different payment if a match is wrong. Then download the receipts named by date and shop, and a list of the payments with no receipt. Your receipts are read on your device and never uploaded.</p></details>
         <details><summary>Will sizes and colours import as variants in Shopify?</summary><p>Yes. Columns like Size, Colour or Material become Shopify options, and rows with the same product name share a URL handle, so a T-shirt in three sizes imports as one product with three variants instead of three separate products. If two rows have the same product and the same options, Importoro tells you before Shopify rejects them.</p></details>
         <details><summary>Can it show what changed in a new supplier price list?</summary><p>Yes. Clean the new list for Shopify, then choose an earlier list from the same supplier. Importoro matches products by SKU (or barcode, or name) and counts the prices that went up or down, the new products and the ones that are gone. It also points out changes of half or more, which are often typos. Pro shows each product and gives you a Shopify file with only the products that changed, plus a change list you can open in Excel.</p></details>
@@ -593,6 +610,7 @@
   <script src="/assets/transfers.js"></script>
   <script src="/assets/summary.js"></script>
   <script src="/assets/questions.js"></script>
+  <script src="/assets/contractors.js"></script>
   <script src="/assets/receipts.js"></script>
   <script src="/assets/pricechanges.js"></script>
   <script src="/assets/zip.js"></script>
