@@ -21,6 +21,6 @@ Catching up a Bank of America credit card in QuickBooks usually means downloadin
 
 Files never leave your browser. First 3 files each month are free.
 
-[Combine my Bank of America files](https://cleansheet.cleansheet.workers.dev/?preset=quickbooks&layout=3&categories=1&utm_source=seo&utm_medium=bank-page&utm_campaign=boa-quickbooks#tool)
+[Combine my Bank of America files](https://importoro.com/?preset=quickbooks&layout=3&categories=1&utm_source=seo&utm_medium=bank-page&utm_campaign=boa-quickbooks#tool)
 
 Sources: [Bank of America one-month downloads and QuickBooks size limit, QuickBooks Community](https://quickbooks.intuit.com/learn-support/en-us/banking/i-cannot-download-the-csv-files-of-my-older-statements/00/1576723) · [QuickBooks 90-day default](https://quickbooks.intuit.com/learn-support/en-us/banking/does-anyone-know-how-to-download-more-than-24-months-of/00/829892)

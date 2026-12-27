@@ -28,7 +28,7 @@ test('every page is complete and links to a real tool setup', () => {
     const title = (/<title>([^<]+)<\/title>/.exec(html) || [])[1];
     assert.ok(title && !titles.has(title), u + ': unique title'); titles.add(title);
     assert.match(html, /<meta name="description" content="[^"]{50,}"/, u + ': description');
-    assert.ok(html.includes('<link rel="canonical" href="https://cleansheet.cleansheet.workers.dev' + u + '"'), u + ': canonical');
+    assert.ok(html.includes('<link rel="canonical" href="https://importoro.com' + u + '"'), u + ': canonical');
     assert.equal((html.match(/<h1>/g) || []).length, 1, u + ': one h1');
     assert.ok(sitemap.includes(u + '</loc>'), u + ': in sitemap');
     assert.ok(!/draft, not published/.test(html), u + ': no draft notes');
@@ -46,7 +46,7 @@ test('every page is complete and links to a real tool setup', () => {
       assert.ok(fs.existsSync(path.join(ROOT, p)), u + ': broken link ' + m[1]);
     }
   }
-  assert.match(fs.readFileSync(path.join(ROOT, 'robots.txt'), 'utf8'), /Sitemap: https:\/\/cleansheet\.cleansheet\.workers\.dev\/sitemap\.xml/);
+  assert.match(fs.readFileSync(path.join(ROOT, 'robots.txt'), 'utf8'), /Sitemap: https:\/\/importoro\.com\/sitemap\.xml/);
 });
 
 test('content and build scripts are not served to visitors', () => {

@@ -27,7 +27,7 @@ A product has two variants with exactly the same option values, such as two rows
 
 Importoro groups sizes and colours into proper variants and flags any duplicate variant before you import, so Shopify doesn't reject the file. Your file never leaves your browser, and there's no sign-up. Your first 3 files each month are free.
 
-[Clean my file free](https://cleansheet.cleansheet.workers.dev/?preset=shopify&utm_source=seo&utm_medium=fix-page&utm_campaign=shopify-options-are-not-unique#tool)
+[Clean my file free](https://importoro.com/?preset=shopify&utm_source=seo&utm_medium=fix-page&utm_campaign=shopify-options-are-not-unique#tool)
 
 ## Related
 
