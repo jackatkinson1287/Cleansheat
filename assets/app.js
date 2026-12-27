@@ -168,7 +168,7 @@
     flash, setPro, renderPlan, setManageUrl,
     isPro: () => proActive(), manageUrl: () => manageUrl, cardLogin: openLogin,
   });
-  async function openAccount(view) { if (!(await account.open(view))) openLogin(); }
+  async function openMyAccount(view) { if (!(await account.open(view))) openLogin(); }
   const KINDS = { shopify: 'Shopify', quickbooks: 'QuickBooks', general: 'General' };
   function remember(rows, kind) {
     if (Object.values(SAMPLES).some((s) => s.text === current.text)) return;
@@ -1639,14 +1639,14 @@
     $('tool').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }));
 
-  els.unlockToggle.addEventListener('click', () => { if (els.unlockForm.classList.contains('hidden')) openAccount(); else els.unlockForm.classList.add('hidden'); });
-  if ($('footAccount')) $('footAccount').addEventListener('click', (e) => { e.preventDefault(); openAccount(); });
-  $('welcomeSignupBtn').addEventListener('click', () => setTimeout(() => openAccount('signup')));
+  els.unlockToggle.addEventListener('click', () => { if (els.unlockForm.classList.contains('hidden')) openMyAccount(); else els.unlockForm.classList.add('hidden'); });
+  if ($('footAccount')) $('footAccount').addEventListener('click', (e) => { e.preventDefault(); openMyAccount(); });
+  $('welcomeSignupBtn').addEventListener('click', () => setTimeout(() => openMyAccount('signup')));
   const navLogin = $('navLogin');
   if (navLogin) navLogin.addEventListener('click', () => {
-    if (account.email() || (usage().isPro && accountsOn)) openAccount('signup');
+    if (account.email() || (usage().isPro && accountsOn)) openMyAccount('signup');
     else if (usage().isPro && manageUrl) window.open(manageUrl, '_blank', 'noopener');
-    else openAccount();
+    else openMyAccount();
   });
   els.unlockForm.addEventListener('submit', login);
   // Checkout opens in its own tab. When that tab unlocks Pro, unlock the one with the file in it too.
