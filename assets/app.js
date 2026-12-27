@@ -237,7 +237,16 @@
     const headers = [];
     cleaned.forEach(({ r }) => r.headers.forEach((h) => { if (!headers.includes(h)) headers.push(h); }));
     const rows = [];
-    cleaned.forEach(({ r }) => r.rows.forEach((row) => rows.push(headers.map((h) => { const i = r.headers.indexOf(h); return i === -1 ? '' : row[i]; }))));
+    // The same row in two overlapping statements is one payment. The same row on two different cards is two.
+    const accounts = opt.preset === 'quickbooks' && cleaned.length > 1 ? window.ImportoroTransfers.sort(cleaned.map((x) => ({ name: x.p.name, result: x.r })), opt.dateFormat) : null;
+    const each = !!accounts && $('optDedupe').checked, seen = new Set(), from = [];
+    let removed = 0;
+    cleaned.forEach(({ r }, n) => r.rows.forEach((row) => {
+      const out = headers.map((h) => { const i = r.headers.indexOf(h); return i === -1 ? '' : row[i]; });
+      if (each) { const key = accounts.of[n] + JSON.stringify(out); if (seen.has(key)) { removed++; return; } seen.add(key); }
+      rows.push(out);
+      if (accounts) from.push(accounts.of[n]);
+    }));
     // What was decided about each file is shown with the combined one.
     const notes = [], warnings = [];
     cleaned.forEach(({ p, r }) => {
@@ -246,7 +255,7 @@
     });
     const fees = cleaned.map((x) => x.r.stats.fees).filter(Boolean);
     return {
-      csv: C.serializeCSV([headers].concat(rows)), names: cleaned.map((x) => x.p.name),
+      csv: C.serializeCSV([headers].concat(rows)), each, removed, accounts: accounts && accounts.list.length > 1 ? { list: accounts.list, from } : null, names: cleaned.map((x) => x.p.name),
       parts: cleaned.map((x) => ({ name: x.p.name, text: x.p.text, ocr: x.p.ocr || !!(x.p.source && x.p.source.ocr), card: isCard(x.p) })),
       decided: { notes, warnings, card: cleaned.length > 0 && cleaned.every((x) => x.r.stats.cardFlipped), fees: fees.length ? { count: fees.reduce((n, f) => n + f.count, 0), total: fees.reduce((n, f) => n + f.total, 0) } : null },
     };
@@ -494,9 +503,10 @@
     try {
       // Fees and card signs are worked out file by file, before the files are combined.
       const combined = current.parts ? combineParts(current.parts) : null;
-      r = C.cleanCsv(combined ? combined.csv : current.text, Object.assign(options(), { repairAmounts: current.ocr, card: current.card }));
+      r = C.cleanCsv(combined ? combined.csv : current.text, Object.assign(options(), { repairAmounts: current.ocr, card: current.card }, combined && combined.each ? { dedupe: false, removedBefore: combined.removed } : {}));
       if (combined) {
         r.stats.notes.unshift(...combined.decided.notes); r.stats.warnings.unshift(...combined.decided.warnings);
+        r.accounts = combined.accounts && combined.accounts.from.length === r.rows.length ? combined.accounts : null;
         r.stats.cardFlipped = combined.decided.card; r.stats.fees = combined.decided.fees;
       }
     } catch (e) { showError('Something went wrong reading this file: ' + e.message); return; }
@@ -1028,6 +1038,12 @@
     // A card statement goes into a credit card account, unless the person has said otherwise.
     if (lastResult && current && !current.setup && !current.typeChosen) qbo.type.value = lastResult.stats.cardFlipped ? 'CREDITCARD' : store('io_qbo_type') || 'CHECKING';
     $('qboMsg').textContent = '';
+    // QuickBooks loads a .QBO into one account, so a checking account and a card each need their own file.
+    const several = show && lastResult.accounts ? lastResult.accounts.list : null;
+    qbo.box.querySelector('.qbo-opts').classList.toggle('several', !!several);
+    $('qboEach').classList.toggle('hidden', !several);
+    if (several) $('qboEach').textContent = 'You’ll get ' + several.length + ' files in a zip, one for each account: ' + several.map((a) => a.label).join(', ') + '.';
+    qbo.btn.textContent = several ? 'Download a .QBO for each account' : 'Download .QBO for QuickBooks';
   }
   function loadQbo() {
     qbo.type.value = store('io_qbo_type') || 'CHECKING';
@@ -1049,12 +1065,15 @@
     }
     if (current.typeChosen) store('io_qbo_type', qbo.type.value);
     store('io_qbo_acct', qbo.acct.value); store('io_qbo_cur', qbo.cur.value);
-    let out;
-    try {
-      out = window.ImportoroQBO.toQBO(lastResult.headers, lastResult.rows, {
-        dateFormat: $('dateFormat').value, accountType: qbo.type.value, accountId: qbo.acct.value, currency: qbo.cur.value, balances: lastResult.balances, sources: lastResult.sources,
+    const make = (keep, type, number) => {
+      const only = (list) => (list && keep ? list.filter((_, i) => keep(i)) : list);
+      return window.ImportoroQBO.toQBO(lastResult.headers, only(lastResult.rows), {
+        dateFormat: $('dateFormat').value, accountType: type, accountId: number, currency: qbo.cur.value, balances: only(lastResult.balances), sources: only(lastResult.sources),
       });
-    } catch (e) { qbo.msg.textContent = e.message; return; }
+    };
+    if (lastResult.accounts) { downloadEachQbo(make); return; }
+    let out;
+    try { out = make(null, qbo.type.value, qbo.acct.value); } catch (e) { qbo.msg.textContent = e.message; return; }
     const name = clientPrefix() + current.name.replace(/\.[a-z0-9]{2,5}$/i, '') + '_cleaned.qbo';
     const url = URL.createObjectURL(new Blob([out.text], { type: 'application/vnd.intu.qbo' }));
     const a = document.createElement('a');
@@ -1064,6 +1083,28 @@
     qbo.msg.textContent = out.count.toLocaleString() + ' transactions saved to ' + name + '.' +
       (out.skipped ? ' ' + out.skipped + ' row' + (out.skipped > 1 ? 's' : '') + ' without a readable date or amount ' + (out.skipped > 1 ? 'were' : 'was') + ' left out.' : '') +
       ' In QuickBooks, go to Transactions, then Bank transactions, then Upload transactions.';
+    flash('Downloaded ' + name);
+  }
+  function downloadEachQbo(make) {
+    const { list, from } = lastResult.accounts, files = [];
+    let count = 0, skipped = from.filter((n) => n === -1).length;
+    list.forEach((a, n) => {
+      let out;
+      try { out = make((i) => from[i] === n, a.type || 'CHECKING', a.number); } catch (e) { skipped += from.filter((x) => x === n).length; return; }
+      count += out.count; skipped += out.skipped;
+      const base = a.label.replace(/\.[a-z0-9]{2,5}$/i, '').replace(/[^\w -]+/g, '').trim() || 'account-' + (n + 1);
+      files.push({ name: files.some((f) => f.name === base + '.qbo') ? base + '-' + (n + 1) + '.qbo' : base + '.qbo', text: out.text });
+    });
+    if (!files.length) { qbo.msg.textContent = 'None of the rows has a date and an amount QuickBooks could read.'; return; }
+    const name = clientPrefix() + 'importoro-' + files.length + '-accounts-qbo.zip';
+    const url = URL.createObjectURL(new Blob([window.ImportoroZip.makeZip(files)], { type: 'application/zip' }));
+    const a = document.createElement('a');
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    qbo.msg.textContent = count.toLocaleString() + ' transactions saved in ' + files.length + ' files in ' + name + '.' +
+      (skipped ? ' ' + skipped + ' row' + (skipped > 1 ? 's' : '') + ' without a readable date or amount ' + (skipped > 1 ? 'were' : 'was') + ' left out.' : '') +
+      ' Unzip it, then load each file into its own account in QuickBooks: Transactions, Bank transactions, Upload transactions.';
     flash('Downloaded ' + name);
   }
   qbo.btn.addEventListener('click', downloadQbo);
