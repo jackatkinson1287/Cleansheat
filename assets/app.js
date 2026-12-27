@@ -1523,8 +1523,9 @@
     const now = +$('yearAccount').value || 0, bad = [];
     year.accounts.forEach((a, i) => { const r = i === now ? year.report : Y.check(a.parts, year.order); if (r.problems.length) bad.push({ label: a.label, problems: r.problems }); });
     if (!bad.length) return ['done', year.accounts.length > 1 ? 'Every account passed the year check' : Y.headline(year.report)];
-    const all = bad.flatMap((a) => a.problems), gaps = all.filter((p) => p.kind === 'missing'), months = gaps.reduce((n, p) => n + p.to - p.from + 1, 0);
-    const title = months === 1 ? Y.monthName(gaps[0].from) + ' is missing' : months ? months + ' months are missing' : all.every((p) => p.kind === 'break') ? 'Balances don’t meet between statements' : plural(all.length, 'thing', 'things') + ' to check in your statements';
+    const all = bad.flatMap((a) => a.problems), gone = new Set();
+    all.filter((p) => p.kind === 'missing').forEach((p) => { for (let m = p.from; m <= p.to; m++) gone.add(m); }); // the same month missing in two accounts is one month
+    const title = gone.size === 1 ? Y.monthName([...gone][0]) + ' is missing' : gone.size ? gone.size + ' months are missing' : all.every((p) => p.kind === 'break') ? 'Balances don’t meet between statements' : plural(all.length, 'thing', 'things') + ' to check in your statements';
     return ['now', title, bad.map((a) => a.label).filter(Boolean).join(', ')];
   }
   function askLine() {
