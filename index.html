@@ -277,11 +277,12 @@
               <div id="qboBox" class="qbo-box hidden">
                 <div class="qbo-head"><strong>QuickBooks bank feed (.QBO)</strong><span class="pro-tag">Pro</span></div>
                 <p class="qbo-sub">Imports straight into QuickBooks as bank transactions, with no column mapping.</p>
+                <p class="qbo-sub hidden" id="qboEach"></p>
                 <div class="qbo-opts">
-                  <label>Account
+                  <label class="qbo-one">Account
                     <select id="qboType"><option value="CHECKING">Chequing</option><option value="SAVINGS">Savings</option><option value="CREDITCARD">Credit card</option></select>
                   </label>
-                  <label>Last 4 digits
+                  <label class="qbo-one">Last 4 digits
                     <input id="qboAcct" inputmode="numeric" maxlength="4" pattern="[0-9]*" placeholder="Optional" autocomplete="off" />
                   </label>
                   <label>Currency

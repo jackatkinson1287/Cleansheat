@@ -216,3 +216,15 @@ test('contractor totals add up one year, one payee and only bank payments', () =
   assert.match(html, /1 payment \(400\.00\) doesn’t say who was paid/);
   assert.deepEqual(K.sheet(y)[1].slice(0, 4), ['Dana Reid', 2026, 1, '2500.00']);
 });
+
+test('the same charge on two cards is not one account, and overlapping statements are', () => {
+  const part = (name, rows) => ({ name, result: C.cleanCsv('Date,Description,Amount\n' + rows.join('\n') + '\n', { preset: 'quickbooks', dedupe: false }) });
+  const cards = T.sort([
+    part('visa-4481.csv', ['01/05/2026,NETFLIX.COM,-15.49', '01/05/2026,SPOTIFY,-9.99', '01/06/2026,SHELL,-40', '01/08/2026,LYFT,-11', '01/12/2026,KROGER,-80', '01/20/2026,DELI,-8']),
+    part('mastercard-2222.csv', ['01/05/2026,NETFLIX.COM,-15.49', '01/05/2026,SPOTIFY,-9.99', '01/09/2026,UBER,-12', '01/10/2026,TARGET,-32', '01/14/2026,CVS,-6', '01/22/2026,PIZZA,-18']),
+  ], 'MDY');
+  assert.deepEqual(cards.of, [0, 1]);
+  assert.deepEqual(cards.list.map((a) => [a.type, a.number]), [['CREDITCARD', '4481'], ['CREDITCARD', '2222']]);
+  assert.deepEqual(T.sort([part('visa.csv', ['01/03/2026,A,-1', '01/09/2026,NETFLIX.COM,-15.49']), part('amex.csv', ['01/09/2026,NETFLIX.COM,-15.49', '01/12/2026,B,-2'])], 'MDY').of, [0, 1]);
+  assert.deepEqual(T.sort([part('jan.csv', ['01/30/2026,SHELL,-40', '01/31/2026,UBER,-12']), part('feb.csv', ['01/31/2026,UBER,-12', '02/02/2026,LYFT,-9'])], 'MDY').of, [0, 0]);
+});
