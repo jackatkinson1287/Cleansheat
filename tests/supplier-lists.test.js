@@ -93,3 +93,24 @@ test('headings with a very long cell stay fast', () => {
   C.cleanCsv('SKU,Name,Description\n1,Mug,"' + 'word '.repeat(40000) + '"\n', { preset: 'shopify' });
   assert.ok(Date.now() - t0 < 2000);
 });
+
+test('supplier lists: "Price" beside a lower "Sale price" becomes the crossed-out price', () => {
+  for (const [head, order] of [['Price', 0], ['Price (USD)', 1]]) {
+    const r = C.cleanCsv('SKU,Name,' + head + ',Sale price\n1,Mug,$20,15\n2,Cup,10,\n', { preset: 'shopify' }), at = (h) => r.headers.indexOf(h);
+    assert.deepEqual(r.rows.map((x) => [x[at('Price')], x[at('Compare-at price')]]), [['15.00', '20.00'], ['10.00', '']], head + order);
+  }
+  assert.ok(!C.cleanCsv('SKU,Name,Price,Special price\n1,Mug,20,25\n', { preset: 'shopify' }).headers.includes('Compare-at price'));
+});
+
+test('supplier lists: a style number is not an option, and a style shoppers pick is', () => {
+  const r = C.cleanCsv('Style,Name,Size,Price\nT1,Tee,S,20\nT1,Tee,M,20\nT2,Cap,One,12\n', { preset: 'shopify' });
+  assert.deepEqual(r.headers.slice(0, 3), ['SKU', 'Title', 'Option1 value']);
+  assert.ok(C.cleanCsv('SKU,Name,Style,Price\n1,Tee,Crew,20\n2,Tee,V-neck,20\n', { preset: 'shopify' }).headers.includes('Option1 value'));
+});
+
+test('supplier lists: two products with one name and nothing to tell them apart stay two products', () => {
+  const r = C.cleanCsv('Code,Name,Price\nA,Mug,10\nB,Mug,12\nC,Mug 2,9\n', { preset: 'shopify' });
+  assert.equal(r.headers[0], 'SKU');
+  assert.deepEqual(r.rows.map((x) => x[r.headers.indexOf('URL handle')]), ['mug', 'mug-3', 'mug-2']);
+  assert.match(r.stats.warnings.join(), /separate products/);
+});
