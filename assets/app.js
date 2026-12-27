@@ -1388,13 +1388,13 @@
     try {
       for (const [i, f] of files.slice(0, Math.max(0, room)).entries()) {
         const status = 'Reading receipt ' + (i + 1) + ' of ' + Math.min(files.length, room) + '…';
-        $('recMsg').textContent = status + (i ? '' : ' The first photo downloads the text reader (about 6 MB).');
+        $('recMsg').textContent = status + (i ? '' : ' The first photo downloads the receipt reader (about 15 MB).');
         try {
           const bytes = new Uint8Array(await f.arrayBuffer()), kind = window.CleanSheetDocs.kind(bytes, f.name);
           if (kind !== 'image' && kind !== 'pdf') throw new Error('not a receipt');
           if (file.receipts.some((x) => x.bytes.length === bytes.length && x.bytes.every((b, j) => b === bytes[j]))) { twice++; continue; }
           const text = await window.CleanSheetDocs.readText(bytes.slice(), kind, (p) => { if (current === file) $('recMsg').textContent = status + ' ' + Math.round(p * 100) + '%'; },
-            (t) => { const x = R.read(t, $('dateFormat').value); return x.sure && x.days.length > 0; });
+            (t) => { const x = R.read(t, $('dateFormat').value); return (x.proved || (x.sure && !t.includes('\f'))) && x.days.length > 0; });
           file.receipts.push({ name: f.name, bytes, text, read: R.read(text, $('dateFormat').value) });
         } catch (e) { bad.push(f.name); }
         if (current !== file) return; // a different statement was added

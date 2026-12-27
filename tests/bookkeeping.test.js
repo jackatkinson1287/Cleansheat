@@ -161,3 +161,24 @@ test('misread dates are mended, and a second reading fills the gaps', () => {
   assert.deepEqual(R.match([{ read: R.read('SHOP\n04/11/2016\nTotal 8.80', 'DMY') }], pay), [0], 'a day ten years off was misread');
   assert.deepEqual(R.match([{ read: R.read('SHOP\n04/08/2026\nTotal 8.80', 'DMY') }], pay), [null], 'three months off is another purchase');
 });
+
+test('a misread total is put right by the rest of the receipt', () => {
+  const total = (text) => R.read(text, 'DMY').total;
+  assert.equal(total('SHOP\nTotal 8.30\nCASH 10.00\nCHANGE 1.20'), 880, 'cash less change');
+  assert.equal(total('SHOP\nTotal 24.40\nCASH 20.40\nCHANGE 4.00\fSHOP\nTotal 26.40\nCASH 30.40\nCHANGE 4.00'), 2640, 'the reading that adds up wins');
+  assert.equal(total('SHOP\nSub-total 44.94\nGST 1.26\nTotal 48.20\fSHOP\nTotal 44.20'), 4620, 'subtotal and tax');
+  assert.equal(total('SHOP\nSub-total 81.20\nTotal Sales 61.20'), 8120, 'a total below its subtotal by one digit');
+  assert.equal(total('SHOP\nSub-total 81.20\nDiscount -10.00\nTotal 71.20'), 7120, 'a real discount stays');
+  assert.equal(total('SHOP\nTotal 58.00\nPay Cash 56.00\nChange 0.00\fSHOP\nTotal 56.00\nPay Cash 56.00\nChange 0.00'), 5600);
+  assert.equal(total('SHOP\nAMT PAID INCL. GST : RM78.30\nTOTAL  73.87  4.43'), 7830, 'a tax table is not the total');
+  assert.equal(total('SHOP\nTotz1 Incl GST RM 119.7C\nCASH 12O.00\nCHANGE O.30'), 11970, 'letters read in place of digits');
+  assert.equal(total('SHOP\nTOTAL QUANTITY\nSUB-TOTAL 13.00\n[otal 13.78'), 1378, 'item counts are not totals');
+});
+
+test('a photo is read again only until its total is proved', () => {
+  const proved = (text) => R.read(text, 'DMY').proved;
+  assert.equal(proved('SHOP\nTotal 8.80'), false);
+  assert.equal(proved('SHOP\nTotal 8.80\nCash 10.00\nChange 1.20'), true);
+  assert.equal(proved('SHOP\nTotal 8.80\fSHOP\nTotal 8.80'), true);
+  assert.equal(proved('SHOP\nTotal 8.80\fSHOP\nTotal 8.30'), false);
+});
