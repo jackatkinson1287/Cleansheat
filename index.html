@@ -44,6 +44,12 @@
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe6a0"/><stop offset=".45" stop-color="#f5b544"/><stop offset="1" stop-color="#c98a24"/></linearGradient></defs>
     <radialGradient id="seal-fill" cx=".38" cy=".3" r=".8"><stop offset="0" stop-color="#fff1c2"/><stop offset=".45" stop-color="#f5b544"/><stop offset="1" stop-color="#b07418"/></radialGradient>
+    <linearGradient id="au" x1="0" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="#fff3c4"/><stop offset=".35" stop-color="#f7c45a"/><stop offset=".7" stop-color="#d4901f"/><stop offset="1" stop-color="#8f5a10"/></linearGradient>
+    <linearGradient id="au-front" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3b94a"/><stop offset=".55" stop-color="#c88620"/><stop offset="1" stop-color="#8a560e"/></linearGradient>
+    <linearGradient id="au-top" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffe7a3"/><stop offset=".5" stop-color="#fff6d6"/><stop offset="1" stop-color="#f2be55"/></linearGradient>
+    <symbol id="nugget" viewBox="0 0 40 32"><path d="M6 20l3-9 8-6 9 1 8 5 3 8-4 7-10 3-11-1-5-4z" fill="url(#au)"/><path d="M9 11l8-6 9 1-4 7-8 2z" fill="#fff6d6" opacity=".55"/><path d="M22 13l12-2 3 8-10 1z" fill="#8f5a10" opacity=".35"/><path d="M6 20l8-5 8 0 5 7-9 5-11-1z" fill="#b47718" opacity=".35"/><circle cx="14" cy="9" r="1.4" fill="#fff"/></symbol>
+    <symbol id="bar" viewBox="0 0 120 60"><path d="M22 6h76l18 22H4z" fill="url(#au-top)"/><path d="M4 28h112l-6 28H10z" fill="url(#au-front)"/><path d="M22 6h76l18 22H4z" fill="none" stroke="#8f5a10" stroke-opacity=".35"/><path d="M4 28h112" stroke="#fff3c4" stroke-opacity=".8"/><path d="M30 10h60l11 14H19z" fill="none" stroke="#b47718" stroke-opacity=".45"/></symbol>
+    <symbol id="i-pick" viewBox="0 0 24 24"><path d="M4 7c4-3.5 12-3.5 16 0" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M12 5.2V21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
     <symbol id="i-check" viewBox="0 0 20 20"><circle cx="10" cy="10" r="10" fill="rgba(52,211,153,.16)"/><path d="M6 10.3l2.6 2.6L14 7.5" stroke="#34d399" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-lock" viewBox="0 0 20 20"><rect x="4" y="9" width="12" height="8" rx="2" fill="currentColor"/><path d="M7 9V6.5a3 3 0 016 0V9" stroke="currentColor" stroke-width="2" fill="none"/></symbol>
     <symbol id="i-arrow" viewBox="0 0 20 20"><path d="M4 10h11M10.5 5.5L15 10l-4.5 4.5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
@@ -395,9 +401,23 @@
       <span class="hm-label">Clean files that import first time into</span>
       <ul class="hm-list"><li>QuickBooks Online</li><li>Xero</li><li>Shopify</li></ul>
     </div>
+    <div class="strata" aria-hidden="true">
+      <svg class="strata-rock" viewBox="0 0 1440 170" preserveAspectRatio="none">
+        <path d="M0 40 C180 20 320 70 520 48 S860 18 1040 46 1320 30 1440 44 V170 H0Z" fill="#2c2418"/>
+        <path d="M0 78 C220 58 380 104 600 84 S940 60 1120 86 1340 70 1440 82 V170 H0Z" fill="#3b2f20"/>
+        <path class="vein" d="M0 92 C160 80 300 110 470 96 S760 72 930 98 1230 86 1440 96" fill="none" stroke="url(#g1)" stroke-width="2.2"/>
+        <path d="M0 116 C240 100 420 136 640 118 S980 98 1180 122 1360 108 1440 116 V170 H0Z" fill="#4c3b27"/>
+        <path d="M0 146 C260 132 480 160 720 146 S1100 128 1300 148 1400 140 1440 144 V170 H0Z" fill="#f4ecdc"/>
+      </svg>
+      <svg class="nug" style="left:12%;top:58%;width:26px"><use href="#nugget"/></svg>
+      <svg class="nug" style="left:31%;top:70%;width:18px;animation-delay:1.4s"><use href="#nugget"/></svg>
+      <svg class="nug" style="left:57%;top:50%;width:22px;animation-delay:2.6s"><use href="#nugget"/></svg>
+      <svg class="nug" style="left:78%;top:66%;width:30px;animation-delay:.7s"><use href="#nugget"/></svg>
+      <svg class="nug" style="left:91%;top:52%;width:16px;animation-delay:3.3s"><use href="#nugget"/></svg>
+    </div>
   </header>
 
-  <section id="before-after" class="ba-section">
+  <section id="before-after" class="ba-section sec-light">
     <div class="wrap">
       <div class="section-head">
         <span class="kicker">Before and after</span>
@@ -417,7 +437,7 @@
     </div>
   </section>
 
-  <section id="features">
+  <section id="features" class="sec-light">
     <div class="wrap">
       <div class="sec-head">
         <span class="kicker">What it fixes</span>
@@ -470,11 +490,15 @@
     </div>
   </section>
 
-  <section id="how">
-    <div class="wrap how-grid">
-      <div class="how-copy">
+  <section id="how" class="sec-mine">
+    <div class="wrap">
+      <div class="sec-head">
         <span class="kicker">How it works</span>
         <h2>Three steps, about ten seconds</h2>
+        <p>Pick where the file is going, drop it in, check what changed. The heavy digging happens in your browser.</p>
+      </div>
+      <div class="track" id="track">
+        <div class="rail" aria-hidden="true"><i class="rail-fill"></i><span class="cart"><svg viewBox="0 0 64 44"><path d="M10 12c3-8 12-10 22-9 11 1 19 4 22 9z" fill="url(#au)"/><circle cx="22" cy="6" r="2" fill="#fff6d6"/><path d="M4 12h56l-6 22H10z" fill="#5a4630" stroke="#2a2016" stroke-width="2"/><path d="M8 18h48M9 25h46" stroke="#2a2016" stroke-opacity=".5"/><circle cx="18" cy="37" r="5.5" fill="#1c160f" stroke="#8a7350" stroke-width="2"/><circle cx="46" cy="37" r="5.5" fill="#1c160f" stroke="#8a7350" stroke-width="2"/></svg></span></div>
         <ol class="steps">
           <li><h3>Pick where it’s going</h3><p>Shopify, QuickBooks or a general clean. Importoro knows what each one needs.</p></li>
           <li><h3>Add your file</h3><p>Drop, paste or photograph it. Your browser reads it on your own device, and nothing is uploaded.</p></li>
@@ -489,7 +513,7 @@
     </div>
   </section>
 
-  <section id="pricing">
+  <section id="pricing" class="sec-light">
     <div class="wrap">
       <div class="sec-head">
         <span class="kicker">Pricing</span>
@@ -498,6 +522,7 @@
       </div>
       <div class="pricing">
         <div class="plan plan-free">
+          <svg class="plan-art" width="64" height="52" aria-hidden="true"><use href="#nugget"/></svg>
           <h3>Free</h3>
           <div class="price">$0</div>
           <p class="sub">For the occasional file</p>
@@ -511,6 +536,7 @@
         </div>
         <div class="plan featured">
           <span class="ribbon">Best value</span>
+          <svg class="plan-art bar-art" viewBox="0 0 120 60" width="120" height="60" aria-hidden="true"><use href="#bar"/><text x="60" y="47" text-anchor="middle" font-family="Inter Tight, Inter, sans-serif" font-size="9" font-weight="800" letter-spacing="1.6" fill="#6b4208" fill-opacity=".8">PRO · 999.9</text></svg>
           <h3>Pro</h3>
           <div class="price">$10<small> /month</small></div>
           <p class="sub">For weekly importers and bookkeepers. Everything in Free, plus:</p>
@@ -548,7 +574,7 @@
     </div>
   </section>
 
-  <section id="faq">
+  <section id="faq" class="sec-light">
     <div class="wrap faq-grid">
       <div class="faq-head"><span class="kicker">FAQ</span><h2>Questions, answered</h2><p>Not sure a file will work? Try it free. You see every change before you download anything.</p><a class="btn btn-secondary" href="#tool">Try your file</a></div>
       <div class="faq">
@@ -576,6 +602,8 @@
   <section class="cta-wrap">
     <div class="wrap">
       <div class="cta">
+        <svg class="cta-bars cta-bars-l" viewBox="0 0 240 150" aria-hidden="true"><use href="#bar" x="0" y="90" width="120" height="60"/><use href="#bar" x="110" y="90" width="120" height="60"/><use href="#bar" x="55" y="52" width="120" height="60"/></svg>
+        <svg class="cta-bars cta-bars-r" viewBox="0 0 240 150" aria-hidden="true"><use href="#nugget" x="20" y="104" width="44" height="36"/><use href="#nugget" x="70" y="112" width="34" height="28"/><use href="#bar" x="110" y="90" width="120" height="60"/><use href="#nugget" x="150" y="64" width="40" height="32"/></svg>
         <h2>Stop fixing CSVs by hand</h2>
         <p>Drop in your next supplier list or bank export and see the cleaned version in seconds. Free, private, no sign-up.</p>
         <a class="btn btn-primary btn-lg" href="#tool">Clean a file free<svg class="btn-ic" width="18" height="18" aria-hidden="true"><use href="#i-arrow"/></svg></a>

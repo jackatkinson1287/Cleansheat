@@ -300,5 +300,25 @@
     }
   }
 
+
+  /* ---------- the mine cart: rolls along the steps once, lighting each station ---------- */
+  const track = document.getElementById('track');
+  if (track && theater()) {
+    track.classList.add('live');
+    const lis = [...track.querySelectorAll('.steps li')];
+    const io = new IntersectionObserver((e) => {
+      if (!e[0].isIntersecting) return; io.disconnect();
+      requestAnimationFrame(() => track.classList.add('go'));
+      lis.forEach((li, i) => setTimeout(() => { li.classList.add('lit'); if (i === lis.length - 1) burst(li, innerWidth < 600 ? 8 : 12); }, 120 + i * 1150));
+    }, { threshold: 0.6 });
+    io.observe(track);
+  }
+
+  /* ---------- a few coins pop from the gold buttons when pressed ---------- */
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('.btn-primary');
+    if (b && theater() && !b.disabled) burst(b, innerWidth < 600 ? 8 : 12);
+  });
+
   window.ImportoroGold = { mine, progress, done, burst, dig, cancel: stop, active: () => !!m, theater };
 })();
