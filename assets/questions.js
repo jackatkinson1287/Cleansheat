@@ -2,7 +2,7 @@
    back in and put next to the bank's own description. Nothing is sent anywhere; the person emails the file. */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory(require('./memory.js'), require('./categories.js'), require('./transfers.js'));
-  else root.ImportoroQuestions = factory(root.ImportoroMemory, root.CleanSheetCategories, root.ImportoroTransfers);
+  else root.ImportoroQuestions = factory(root.ImportoroMemory, root.ImportoroCategories, root.ImportoroTransfers);
 }(typeof self !== 'undefined' ? self : this, function (M, Cat, T) {
   'use strict';
   const HEAD = ['Ref', 'Date', 'Bank description', 'Money in', 'Money out', 'What was this for?'];

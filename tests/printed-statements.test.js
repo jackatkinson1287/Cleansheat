@@ -97,8 +97,8 @@ test('printed statements: dates, amounts and money in or out are right', { skip:
         await printer.setContent(CSS + html);
         const pdf = await printer.pdf({ format: 'Letter', margin: { top: '40px', left: '40px', right: '40px', bottom: '40px' } });
         const rows = await page.evaluate(async (b64) => {
-          const x = await CleanSheetDocs.readPdf(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)));
-          return CleanSheet.cleanCsv(CleanSheet.serializeCSV(x.rows), { preset: 'quickbooks', card: x.card }).rows;
+          const x = await ImportoroDocs.readPdf(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)));
+          return Importoro.cleanCsv(Importoro.serializeCSV(x.rows), { preset: 'quickbooks', card: x.card }).rows;
         }, pdf.toString('base64'));
         assert.deepEqual(rows.map((r) => [r[0], +r[2]]), expect);
         rows.forEach((r) => assert.ok(r[1], 'every row has a description'));

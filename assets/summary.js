@@ -2,7 +2,7 @@
    Transfers between the client's own accounts are left out. Amounts are counted in cents. */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory(require('./yearcheck.js'), require('./categories.js'));
-  else root.ImportoroSummary = factory(root.ImportoroYearCheck, root.CleanSheetCategories);
+  else root.ImportoroSummary = factory(root.ImportoroYearCheck, root.ImportoroCategories);
 }(typeof self !== 'undefined' ? self : this, function (Y, Cat) {
   'use strict';
 
