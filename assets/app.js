@@ -261,7 +261,7 @@
       const D = window.CleanSheetDocs;
       const k = D ? D.kind(bytes, file.name) : null;
       if (k === 'image') {
-        showLoading('Reading the text in your photo… The first photo downloads the text reader (about 6 MB), which can take up to a minute on a slow connection.');
+        showLoading('Reading the text in your photo… The first photo downloads the text reader (about 6 MB, or 20 MB if the photo is hard to read), which can take a minute or more on a slow connection.');
         try {
           const r = await D.readImage(new Blob([bytes], { type: file.type || '' }), progress);
           if (r.undecodable) {
@@ -294,7 +294,7 @@
         try {
           let pdf = await D.readPdf(bytes);
           if (pdf.scanned) {
-            showLoading('This PDF is a scan, so we’re reading the text in it… The first scan downloads the text reader (about 6 MB), which can take up to a minute on a slow connection.');
+            showLoading('This PDF is a scan, so we’re reading the text in it… The first scan downloads the text reader (about 6 MB, or 20 MB if the page is hard to read), which can take a minute or more on a slow connection.');
             const r = await D.readScannedPdf(bytes, progress);
             if (r.unreadable || r.rows.length < 2) { showError('We couldn’t find a table in this scanned PDF. If the scan is faint or blurry, scan it again at 300 dpi, or download the statement as CSV, Excel or a text PDF instead.'); return; }
             const notes = ['This PDF is a scan, so we read the text in it' + (r.pagesRead < r.pageCount ? ' (the first ' + r.pagesRead + ' of ' + r.pageCount + ' pages)' : '') + '. Numbers read from scans can be wrong, so compare the preview with your original.'];

@@ -383,6 +383,39 @@
 
   // Turn recognised words into positioned text. In sparse-text mode the reader groups
   // words into short phrases that already stop at column gaps, so each phrase is a cell.
+  // A photo taken from an angle can have level rows and still lean: the left and right edges of the table drift
+  // sideways down the page, and the columns run into each other. The dates mark one edge and the last figure of
+  // each row the other, so the words between are moved back in proportion.
+  function squareUp(lines) {
+    const words = [];
+    lines.forEach((l) => (l.words || []).forEach((w) => { if (w.text && w.text.trim()) words.push(w); }));
+    const mid = (a) => a.slice().sort((x, y) => x - y)[Math.floor(a.length / 2)];
+    const first = words.filter((w) => /^\d{1,4}[\/.-]\d{1,2}([\/.-]\d{2,4})?$/.test(w.text.trim()));
+    if (first.length < 6) return;
+    const x0 = mid(first.map((w) => w.l)), wide = mid(first.map((w) => w.r - w.l));
+    const starts = first.filter((w) => Math.abs(w.l - x0) < wide);
+    const fit = (pts, room) => {                                     // the middle of all the slopes between pairs
+      const slopes = [];
+      pts.forEach((p, i) => pts.slice(i + 1).forEach((q) => { if (Math.abs(q.y - p.y) > room * 3) slopes.push((q.x - p.x) / (q.y - p.y)); }));
+      if (pts.length < 6 || slopes.length < 6) return null;
+      const b = mid(slopes), a = mid(pts.map((p) => p.x - b * p.y));
+      return mid(pts.map((p) => Math.abs(p.x - a - b * p.y))) < room * 0.4 && Math.abs(b) < 0.2 ? (y) => a + b * y : null;
+    };
+    const high = mid(starts.map((w) => w.bbox.y1 - w.bbox.y0)) || 1;
+    const left = fit(starts.map((w) => ({ x: w.l, y: w.bbox.y1 })), high);
+    const ends = starts.map((s) => words.filter((w) => Math.abs(w.bbox.y1 - s.bbox.y1) < high * 0.6 && /\d/.test(w.text)).reduce((m, w) => (w.r > m.r ? w : m), s)).filter((w) => !starts.includes(w));
+    const right = fit(ends.map((w) => ({ x: w.r, y: w.bbox.y1 })), high);
+    if (!left || !right) return;
+    const top = Math.min(...starts.map((w) => w.bbox.y1)), end = Math.max(...starts.map((w) => w.bbox.y1)), y0 = (top + end) / 2;
+    const drift = Math.max(Math.abs(left(top) - left(end)), Math.abs(right(top) - right(end)));
+    if (drift < high * 0.5) return;
+    words.forEach((w) => {
+      const y = w.bbox.y1, L = left(y), k = (right(y0) - left(y0)) / (right(y) - L);
+      if (!(k > 0.5 && k < 2)) return;
+      w.l = left(y0) + (w.l - L) * k; w.r = left(y0) + (w.r - L) * k;
+    });
+  }
+
   function itemsFromOcr(data) {
     const lines = [];
     (data.blocks || []).forEach((b) => (b.paragraphs || []).forEach((p) => (p.lines || []).forEach((l) => lines.push(l))));
@@ -408,26 +441,30 @@
     // Gutters: vertical strips of the page that (almost) no word crosses. When columns sit only a
     // space apart, the reader runs them together; a gutter between two words splits them again.
     let maxX = 0;
-    lines.forEach((l) => (l.words || []).forEach((w) => { maxX = Math.max(maxX, w.bbox.x1); }));
+    // Measured on the straightened page: on a tilted photo the raw columns drift sideways and hide the gutters.
+    const shift = (w) => tiltAt(w.bbox.y1) * w.bbox.y1;
+    lines.forEach((l) => (l.words || []).forEach((w) => { const d = shift(w); w.l = w.bbox.x0 + d; w.r = w.bbox.x1 + d; }));
+    squareUp(lines);
+    lines.forEach((l) => (l.words || []).forEach((w) => { maxX = Math.max(maxX, w.r); }));
     const cover = new Uint16Array(Math.ceil(maxX) + 2);
     let nLines = 0;
     lines.forEach((l) => {
       const ws = (l.words || []).filter((w) => w.text && w.text.trim());
       if (ws.length) nLines++;
-      ws.forEach((w) => { for (let x = Math.max(0, Math.floor(w.bbox.x0)); x < Math.ceil(w.bbox.x1); x++) cover[x]++; });
+      ws.forEach((w) => { for (let x = Math.max(0, Math.floor(w.l)); x < Math.ceil(w.r); x++) cover[x]++; });
     });
     const thr = Math.max(1, Math.round(nLines * 0.03));
     // Column left edges: x positions where many words start.
     const allWords = [];
     lines.forEach((l) => (l.words || []).forEach((w) => { if (w.text && w.text.trim()) allWords.push(w); }));
-    const startsNear = (x, tol) => allWords.reduce((n, w) => n + (Math.abs(w.bbox.x0 - x) <= tol ? 1 : 0), 0);
-    const endsNear = (x, tol) => allWords.reduce((n, w) => n + (Math.abs(w.bbox.x1 - x) <= tol ? 1 : 0), 0);
+    const startsNear = (x, tol) => allWords.reduce((n, w) => n + (Math.abs(w.l - x) <= tol ? 1 : 0), 0);
+    const endsNear = (x, tol) => allWords.reduce((n, w) => n + (Math.abs(w.r - x) <= tol ? 1 : 0), 0);
     const firstStarts = lines.map((l) => (l.words || []).find((w) => w.text && w.text.trim())).filter(Boolean);
-    const leftEdge = firstStarts.length ? Math.min(...firstStarts.map((w) => w.bbox.x0)) : 0;
+    const leftEdge = firstStarts.length ? Math.min(...firstStarts.map((w) => w.l)) : 0;
     const rowsGuess = Math.max(1, startsNear(leftEdge, 12));
     const gutterBetween = (a, b, minW) => {
       let run = 0;
-      for (let x = Math.ceil(a.bbox.x1); x < Math.floor(b.bbox.x0); x++) { run = cover[x] <= thr ? run + 1 : 0; if (run >= minW) return true; }
+      for (let x = Math.max(0, Math.ceil(a.r)); x < Math.floor(b.l); x++) { run = cover[x] <= thr ? run + 1 : 0; if (run >= minW) return true; }
       return false;
     };
     const items = [], unsure = [];
@@ -443,7 +480,7 @@
         const t = w.text.trim();
         if (/^[|¦]+$/.test(t)) { if (cur.length) groups.push(cur); cur = []; return; }
         const prev = cur[cur.length - 1];
-        if (prev && (w.bbox.x0 - prev.bbox.x1 > rh * 1.1 || (nLines >= 8 && gutterBetween(prev, w, Math.max(2, rh * 0.3)) && Math.max(startsNear(w.bbox.x0, rh * 0.4), endsNear(prev.bbox.x1, rh * 0.4)) >= Math.max(4, rowsGuess * 0.25)))) { groups.push(cur); cur = []; }
+        if (prev && (w.bbox.x0 - prev.bbox.x1 > rh * 1.1 || (nLines >= 8 && gutterBetween(prev, w, Math.max(2, rh * 0.3)) && Math.max(startsNear(w.l, rh * 0.4), endsNear(prev.r, rh * 0.4)) >= Math.max(4, rowsGuess * 0.25)))) { groups.push(cur); cur = []; }
         cur.push(w);
       });
       if (cur.length) groups.push(cur);
@@ -451,9 +488,9 @@
         g.forEach((w) => { w.text = fixOcrWord(w.text.trim().replace(/^[|]+|[|]+$/g, '')); });
         const str = g.map((w) => w.text).filter(Boolean).join(' ');
         if (!str) return;
-        const x = g[0].bbox.x0, base = med(g.map((w) => w.bbox.y1)), slope = tiltAt(base);
-        const parts = g.length > 1 ? g.map((w) => ({ str: w.text, x: w.bbox.x0 + slope * base, w: w.bbox.x1 - w.bbox.x0 })).filter((p) => p.str && !/^[|]+$/.test(p.str)) : undefined;
-        items.push({ str, x: x + slope * base, y: base - slope * x, w: g[g.length - 1].bbox.x1 - x, h, font: 'ocr', parts });
+        const x = g[0].bbox.x0, end = g[g.length - 1], base = med(g.map((w) => w.bbox.y1)), slope = tiltAt(base);
+        const parts = g.length > 1 ? g.map((w) => ({ str: w.text, x: w.l, w: w.r - w.l })).filter((p) => p.str && !/^[|]+$/.test(p.str)) : undefined;
+        items.push({ str, x: g[0].l, y: base - slope * x, w: end.r - g[0].l, h, font: 'ocr', parts });
         g.forEach((w) => { if (w.confidence < 75 && /\d/.test(w.text)) unsure.push(w.text.replace(/[^\d]/g, '')); });
       });
     });
@@ -499,6 +536,34 @@
     return c;
   }
 
+  // Typewriter print leaves so much room around the point that it's read as a gap ("180 76", "90. 71"), and on
+  // a poor scan a thousands comma is read as a point ("2.526.09"). Only cells in a column of amounts are mended.
+  const LOOSE_MONEY = /^([-(+]?\s?[$£€]?\s?)(\d{1,3}(?:\s?[.,\s]\s?\d{3})+|\d+)\s?[.,\s]\s?(\d{2})(\)|-|\s?CR|\s?DR)?$/i;
+  const SOUND_MONEY = /^[-(+]?\s?[$£€]?\s?(\d+([.,]\d{2})?|\d{1,3}(,\d{3})+(\.\d{2})?|\d{1,3}(\.\d{3})+(,\d{2})?|\d{1,3}( \d{3})+([.,]\d{2})?)(\)|-|\s?CR|\s?DR)?$/i;
+  function mendMoney(rows) {
+    const wide = rows.reduce((n, r) => Math.max(n, r.length), 0);
+    for (let c = 0; c < wide; c++) {
+      const cells = rows.map((r) => String(r[c] || '').trim()).filter((v) => /\d/.test(v));
+      const money = cells.filter((v) => LOOSE_MONEY.test(v)).length;
+      if (money < 3 || money < cells.length * 0.6) continue;
+      // 1.234,56 or 1,234.56: whichever way the rest of the column is written.
+      const comma = cells.filter((v) => /(^\D*|\.)\d{1,3},\d{2}\D*$/.test(v)).length > cells.filter((v) => /(^\D*|,)\d{1,3}\.\d{2}\D*$/.test(v)).length;
+      rows.forEach((r) => {
+        const v = String(r[c] || '').trim(), m = LOOSE_MONEY.exec(v);
+        if (!m || SOUND_MONEY.test(v)) return;
+        r[c] = m[1].replace(/\s/g, '') + m[2].replace(/[.,\s]+/g, comma ? '.' : ',') + (comma ? ',' : '.') + m[3] + (m[4] || '');
+      });
+    }
+    return rows;
+  }
+  // The general reader knows when it's guessing: on faint and faxed pages it is unsure of half the figures.
+  function guessing(data) {
+    const all = [];
+    (data.blocks || []).forEach((b) => (b.paragraphs || []).forEach((p) => (p.lines || []).forEach((l) => all.push(...(l.words || [])))));
+    const figures = all.filter((w) => /\d/.test(w.text));
+    if (all.length < 8 || !figures.length) return true;
+    return figures.filter((w) => w.confidence < 75).length > figures.length * 0.2 || all.reduce((t, w) => t + w.confidence, 0) / all.length < 82;
+  }
   // getPage(i) returns a canvas for page i. Pages are drawn and read one at a time and then let go,
   // so a long scan doesn't run a phone out of memory.
   async function ocrPages(count, getPage, onProgress) {
@@ -507,15 +572,22 @@
     let text = '', words = 0;
     for (let i = 0; i < count; i++) {
       ocrProgress = (p) => onProgress && onProgress((i + p) / count);
-      let canvas = flatten(await getPage(i));
-      const { data } = await worker.recognize(canvas, { rotateAuto: true }, { blocks: true, text: true });
+      let canvas = await getPage(i), copy = null;
+      try { copy = await createImageBitmap(canvas); } catch (e) { /* no second reading then */ }
+      let { data } = await worker.recognize(flatten(canvas), { rotateAuto: true }, { blocks: true, text: true });
+      if (copy && guessing(data)) {
+        try {
+          const page = await readReceipt(copy, ocrProgress, true);
+          if (page.lines.length) data = { blocks: [{ paragraphs: [{ lines: page.lines }] }], text: page.text };
+        } catch (e) { /* an older browser: keep the first reading */ }
+      } else if (copy) copy.close();
       canvas.width = canvas.height = 0; canvas = null;
       const r = itemsFromOcr(data);
       pages.push(r.items); unsure.push(...r.unsure); text += ' ' + r.text; words += r.items.length;
     }
     ocrProgress = null;
     if (words < 8) return { rows: [], unreadable: true };
-    const table = rowsFromTextItems(pages), out = addMissingYears(table, text);
+    const table = mendMoney(rowsFromTextItems(pages)), out = addMissingYears(table, text);
     return { rows: out.rows, signed: !!table.signed, card: isCardStatement(text), yearAdded: out.year, unsure: [...new Set(unsure)].filter((d) => d.length >= 2), figures: moneyFigures(text), ocr: true };
   }
 
@@ -562,7 +634,7 @@
      readings are answered with a form feed between them. */
   // The receipt reader is far better on till receipts than the general one, and works in the background.
   let receiptWorker = null, receiptJob = 0;
-  function readReceipt(img, onProgress) {
+  function readReceipt(img, onProgress, page) {
     return new Promise((resolve, reject) => {
       if (!receiptWorker) receiptWorker = new Worker('/assets/receipt-reader.js');
       const w = receiptWorker, id = ++receiptJob;
@@ -571,10 +643,10 @@
       w.onmessage = ({ data }) => {
         if (data.id !== id) return;
         if (data.error) stop(new Error(data.error));
-        else if (data.text !== undefined) resolve(data.text);
+        else if (data.text !== undefined) resolve(page ? data : data.text);
         else if (onProgress) onProgress(data.progress);
       };
-      w.postMessage({ id, img }, [img]);
+      w.postMessage({ id, img, page }, [img]);
     });
   }
   /* clear(text): whether the text has all that's needed. If not, the photo is read again in other ways,

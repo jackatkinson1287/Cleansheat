@@ -1,0 +1,98 @@
+{
+ "name": "A fax that loses minus signs",
+ "file": "s-fax.jpg",
+ "preset": "quickbooks",
+ "dateFormat": "MDY",
+ "expect": [
+  [
+   "07/02/2026",
+   "GOOGLE ADS 9931",
+   "-169.39"
+  ],
+  [
+   "07/02/2026",
+   "ZELLE FROM R LOPEZ",
+   "-132.19"
+  ],
+  [
+   "07/03/2026",
+   "GOOGLE ADS 9931",
+   "168.24"
+  ],
+  [
+   "07/04/2026",
+   "WIRE IN REF 009812",
+   "-89.47"
+  ],
+  [
+   "07/04/2026",
+   "CVS PHARMACY 04411",
+   "182.41"
+  ],
+  [
+   "07/05/2026",
+   "MONTHLY SERVICE FEE",
+   "-118.24"
+  ],
+  [
+   "07/06/2026",
+   "CITY WATER DEPT",
+   "-1.49"
+  ],
+  [
+   "07/07/2026",
+   "ACH CREDIT STRIPE TRANSFER",
+   "-116.28"
+  ],
+  [
+   "07/08/2026",
+   "STAPLES 00118",
+   "-102.23"
+  ],
+  [
+   "07/08/2026",
+   "UBER TRIP HELP.UBER",
+   "8.51"
+  ],
+  [
+   "07/09/2026",
+   "CITY WATER DEPT",
+   "66.17"
+  ],
+  [
+   "07/10/2026",
+   "UBER TRIP HELP.UBER",
+   "-21.40"
+  ],
+  [
+   "07/10/2026",
+   "UBER TRIP HELP.UBER",
+   "-62.93"
+  ],
+  [
+   "07/11/2026",
+   "VERIZON WIRELESS",
+   "-190.21"
+  ],
+  [
+   "07/12/2026",
+   "MONTHLY SERVICE FEE",
+   "-3251.28"
+  ],
+  [
+   "07/13/2026",
+   "SHELL OIL 57442",
+   "87.12"
+  ],
+  [
+   "07/14/2026",
+   "CVS PHARMACY 04411",
+   "-84.08"
+  ],
+  [
+   "07/15/2026",
+   "PAYROLL GUSTO 8841",
+   "123.92"
+  ]
+ ]
+}
