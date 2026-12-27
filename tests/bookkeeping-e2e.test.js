@@ -64,7 +64,7 @@ test('bookkeeping features work in a real browser', { skip: !chromium && 'Playwr
       assert.equal(await q.textContent('#todoTitle'), 'To do (1)');
       assert.deepEqual(await lines('#todoNow'), ['3 payments need an answer from your client']);
       assert.deepEqual(await lines('#todoDone'), ['Every account passed the year check', '1 transfer left out of income and spending']);
-      assert.deepEqual(await lines('#todoExtra'), ['Match receipts to 5 payments', 'Money in and out, month by month', 'What each contractor was paid']);
+      assert.deepEqual(await lines('#todoExtra'), ['Skip what’s already in QuickBooks', 'Match receipts to 5 payments', 'Money in and out, month by month', 'What each contractor was paid']);
       for (const id of ['#yearBox', '#moveBox', '#askBox', '#recBox', '#sumBox', '#taxBox']) assert.ok(await q.isHidden(id), id);
       await shot(q, '#todoBox', 'todo');
       // The keyboard opens and closes a tool, and focus stays on its line.
@@ -231,12 +231,65 @@ test('bookkeeping features work in a real browser', { skip: !chromium && 'Playwr
       await p.setInputFiles('#fileInput', [checking]);
       await p.waitForFunction(() => /may need a receipt/.test(document.getElementById('recHeadline').textContent));
     });
+    await t.test('payments already in QuickBooks are left out of every download, and can be kept', async () => {
+      const q = await open(true), list = csv('Transaction Report.csv', 'My Company,,,,,,\nTransaction Report,,,,,,\n,,,,,,\nDate,Transaction Type,Num,Name,Memo/Description,Amount,Balance\nChecking,,,,,,\n10/30/2026,Deposit,,Client payment,,"2,000.00","2,000.00"\n11/27/2026,Expense,,Landlord,November rent,-900.00,"1,100.00"\n11/03/2026,Check,1023,Dell,,-400.00,700.00\n11/12/2026,Check,1099,Someone,,-60.00,640.00\n11/07/2026,Expense,,Staples,,-19.99,620.01\nTotal for Checking,,,,,$620.01,\n');
+      await q.setInputFiles('#fileInput', [checking]);
+      await openTools(q);
+      const line = () => q.$eval('#bookBox', (b) => b.closest('li').querySelector('.todo-item b').textContent);
+      assert.equal(await line(), 'Skip what’s already in QuickBooks');
+      await q.setInputFiles('#bookFile', [csv('people.csv', 'Name,Email\nA,a@b.c\n')]);
+      await q.waitForFunction(() => /couldn’t find the dates and amounts/.test(document.getElementById('bookMsg').textContent));
+      await q.setInputFiles('#bookFile', [list]);
+      await q.waitForSelector('#bookTable tbody tr');
+      assert.equal(await line(), '1 payment might already be in QuickBooks');
+      assert.match(await q.textContent('#bookHeadline'), /3 payments are already in QuickBooks/);
+      assert.match(await q.innerText('#bookTable tbody tr:first-child').then((x) => x.replace(/\s+/g, ' ')), /OFFICE DEPOT.*Staples/);
+      assert.equal(await q.textContent('#downloadBtn'), 'Download the 4 new rows as CSV');
+      await shot(q, '#todoBox', 'inbooks');
+      let file = (await save(q, '#downloadBtn')).data.toString();
+      assert.match(file, /OFFICE DEPOT/i); assert.match(file, /1024/); assert.doesNotMatch(file, /1023|Rent|Client payment/i);
+      await q.click('#bookTable tbody tr:first-child button:text("Leave out")');
+      assert.equal(await line(), '4 payments already in QuickBooks left out');
+      await q.click('#bookTable button[aria-label="Keep: Rent"]');
+      file = (await save(q, '#downloadBtn')).data.toString();
+      assert.match(file, /Rent/); assert.doesNotMatch(file, /OFFICE DEPOT/i); assert.equal(file.trim().split(/\r?\n/).length, 5);
+      // Reports still count everything, and choices survive another cleaning.
+      assert.match((await money(q)).Transfer || '', /500\.00/);
+      await q.uncheck('#optCategories');
+      assert.equal(await q.textContent('#downloadBtn'), 'Download the 4 new rows as CSV');
+      const qbo = (await save(q, '#qboBtn')).data.toString();
+      assert.equal((qbo.match(/<STMTTRN>/g) || []).length, 4); assert.doesNotMatch(qbo, /CHECK 1023|<CHECKNUM>1023/i);
+      // A new statement starts again.
+      await q.setInputFiles('#fileInput', [savings]);
+      await q.waitForFunction(() => document.getElementById('downloadBtn').textContent === 'Download cleaned CSV');
+      // Two accounts: only the one in the list loses rows, in the zip and in its own .QBO.
+      await q.setInputFiles('#fileInput', [checking, savings]);
+      await openTools(q);
+      await q.setInputFiles('#bookFile', [csv('savings.csv', 'Date,Name,Amount\n11/01/2026,Interest paid,1.25\n11/03/2026,Transfer from checking,500.00\n11/30/2026,Interest paid,1.30\n')]);
+      await q.waitForSelector('#bookTable tbody tr');
+      assert.equal(await q.textContent('#downloadBtn'), 'Download the 7 new rows as CSV');
+      const each = (await save(q, '#qboBtn'));
+      assert.match(each.data.toString('latin1'), /CHECK 1023/i); assert.doesNotMatch(each.data.toString('latin1'), /Interest paid/i);
+      // Nothing new: no empty file.
+      await q.setInputFiles('#fileInput', [savings]);
+      await openTools(q);
+      await q.setInputFiles('#bookFile', [savings]);
+      await q.waitForSelector('#bookTable tbody tr');
+      await q.click('#downloadBtn');
+      await q.waitForFunction(() => /nothing to download/.test(document.body.textContent));
+      await q.close();
+    });
     await t.test('fits a phone', async () => {
       const m = await open(true, { width: 390, height: 844 });
       await m.setInputFiles('#fileInput', [checking, savings]);
       await openTools(m);
       assert.ok(await m.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
       await shot(m, '#moveBox', 'transfers-phone');
+      await m.setInputFiles('#bookFile', [csv('list.csv', 'Date,Name,Amount\n11/06/2026,Staples,-19.99\n11/28/2026,Landlord rent,-900.00\n')]);
+      await m.waitForSelector('#bookTable tbody tr');
+      assert.match(await m.innerText('#bookTable tbody tr:first-child'), /In QuickBooks: Staples, 11\/06\/2026/);
+      assert.ok(await m.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+      await shot(m, '#bookBox', 'inbooks-phone');
     });
     assert.deepEqual(errors, []);
     assert.deepEqual(offsite, []);

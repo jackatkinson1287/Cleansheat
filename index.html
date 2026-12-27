@@ -301,6 +301,17 @@
                 <button id="qboBtn" class="btn btn-secondary btn-block" type="button">Download .QBO for QuickBooks</button>
                 <p class="qbo-msg" id="qboMsg" role="status"></p>
               </div>
+              <section class="year-box hidden" id="bookBox" aria-labelledby="bookTitle">
+                <div class="qbo-head"><strong id="bookTitle">Skip what’s already in <span class="book-app">QuickBooks</span></strong><span class="pro-tag">Pro</span></div>
+                <p class="year-headline" id="bookHeadline" role="status"></p>
+                <p class="qbo-sub" id="bookHow">In <span class="book-app">QuickBooks</span>, run a report of this account’s transactions and export it to Excel or CSV. Add it here, and payments you’ve already entered are left out of your download. It stays on this computer.</p>
+                <div class="price-list"><table class="cat-table book-table" id="bookTable"></table></div>
+                <div id="bookPro" class="hidden">
+                  <button type="button" class="btn btn-secondary btn-block" id="bookLoad">Add the list from <span class="book-app">QuickBooks</span></button>
+                  <input type="file" id="bookFile" accept=".csv,.tsv,.txt,.xlsx,.xlsm" hidden />
+                </div>
+                <p class="qbo-msg" id="bookMsg" role="status"></p>
+              </section>
               <section class="year-box hidden" id="sumBox" aria-labelledby="sumTitle">
                 <div class="qbo-head"><strong id="sumTitle">Money in and out</strong><span class="pro-tag">Pro</span></div>
                 <p class="year-headline good" id="sumHeadline" role="status"></p>
@@ -508,6 +519,7 @@
             <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>Remembers your corrections: change “AMZN MKTP” to “Amazon” once and it’s done next month</li>
             <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>Client folders: each client’s names, categories and account codes kept separate</li>
             <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>Year check: finds missing months and balances that don’t match, with a client report</li>
+            <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>Skips payments already in QuickBooks, so nothing is added twice</li>
             <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>Transfers between accounts: moving $500 to savings isn’t counted as income or spending</li>
             <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>Money in and out: a one-page report for each month</li>
             <li><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>Questions for your client: send a list of unclear payments and load the answers back</li>
@@ -622,6 +634,7 @@
   <script src="/assets/questions.js"></script>
   <script src="/assets/contractors.js"></script>
   <script src="/assets/receipts.js"></script>
+  <script src="/assets/inbooks.js"></script>
   <script src="/assets/pricechanges.js"></script>
   <script src="/assets/zip.js"></script>
   <script src="/assets/gold.js"></script>
