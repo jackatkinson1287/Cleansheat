@@ -182,3 +182,33 @@ test('a photo is read again only until its total is proved', () => {
   assert.equal(proved('SHOP\nTotal 8.80\fSHOP\nTotal 8.80'), true);
   assert.equal(proved('SHOP\nTotal 8.80\fSHOP\nTotal 8.30'), false);
 });
+
+const K = require('../assets/contractors.js');
+test('the bank’s wording says who was paid', () => {
+  const who = { 'ZELLE TO SAM\'S PLUMBING ON 11/02 REF # WFCT0ABC': 'SAM\'S PLUMBING', 'Zelle payment to Maria Lopez JPM99abc123': 'Maria Lopez', 'SAMS PLUMBING DES:ACH PMT ID:9931 INDN:MAPLE CO': 'SAMS PLUMBING',
+    'ORIG CO NAME:Bright Electric LLC ORIG ID:12 DESC DATE:': 'Bright Electric LLC', 'CHECK 1023': '', 'CHECK 1043 Dana Reid': 'Dana Reid', 'E-TRANSFER 1042': '', 'WIRE TYPE:WIRE OUT DATE:110226 BNF:LOPEZ DESIGN ID:1': 'LOPEZ DESIGN', 'Online Payment 123 To Jones Landscaping 11/03': 'Jones Landscaping' };
+  Object.keys(who).forEach((t) => assert.equal(K.payee(t), who[t], t));
+});
+test('contractor totals add up one year, one payee and only bank payments', () => {
+  const pay = (date, source, amount, more) => Object.assign({ date, source, name: source, amount, category: require('../assets/categories.js').categorize(source, amount).category }, more);
+  const r = K.build([
+    pay('12/30/2025', 'ZELLE TO SAMS PLUMBING', -700), pay('02/01/2026', 'ZELLE TO SAM\'S PLUMBING 8812', -1500.1), pay('06/01/2026', 'SAMS PLUMBING LLC DES:PMT ID:1', -600.2),
+    pay('06/09/2026', 'ZELLE RETURNED SAMS PLUMBING', 100), pay('03/01/2026', 'CHECK 1023', -400), pay('03/02/2026', 'CHECK 1024', -2500, { answer: 'paid to Dana Reid for painting', known: true, name: 'CHECK 1024: Dana Reid' }),
+    pay('04/01/2026', 'ZELLE TO LUIS ORTIZ', -900), pay('04/02/2026', 'VENMO PAYMENT LUIS ORTIZ', -5000), pay('04/03/2026', 'ZELLE TO KIM LEE', -3000, { card: true }),
+    pay('05/01/2026', 'WIRE TO ACME STEEL INC', -9000), pay('05/02/2026', 'Starbucks', -9), pay('05/03/2026', 'Online transfer to savings', -5000), pay('05/04/2026', 'ZELLE TO MY SAVINGS', -5000, { own: true }), pay('05/05/2026', 'ZELLE FROM ANN', 4000), pay('soon', 'ZELLE TO X', -1)], 'MDY');
+  assert.deepEqual(r.years.map((y) => y.year), [2026, 2025]);
+  const y = r.years[0], by = Object.fromEntries(y.people.map((p) => [p.name, p]));
+  assert.deepEqual([by['Dana Reid'].cents, by['SAMS PLUMBING LLC'].cents, by['SAMS PLUMBING LLC'].count], [250000, 200030, 2]);
+  assert.deepEqual([by['LUIS ORTIZ'].cents, by['LUIS ORTIZ'].elsewhere, by['KIM LEE'].cents], [90000, 500000, 0]);
+  assert.deepEqual([by['ACME STEEL INC'].likely, y.unnamed, y.unnamedCents], [false, 1, 40000]);
+  assert.equal(y.people.length, 5);
+  assert.deepEqual(K.over(y).map((p) => p.name), ['Dana Reid', 'SAMS PLUMBING LLC']);
+  assert.equal(K.over(y, { [by['ACME STEEL INC'].key]: true }).length, 3);
+  assert.equal(K.over(r.years[1]).length, 1); // $600 before 2026
+  assert.ok(K.onCard('chase_visa-2026.csv', []) && K.onCard('a.csv', [{ category: 'Credit card payment', amount: 50 }]) && !K.onCard('checking.csv', [{ category: 'Credit card payment', amount: -50 }]) && !K.onCard('discarded.csv', []));
+  assert.deepEqual([K.due(2025), K.due(2026)], ['February 2, 2026', 'February 1, 2027']);
+  const html = K.report(y, {}, 'Maple & Co', 'today');
+  assert.match(html, /2026: Maple &amp; Co[\s\S]*2 were paid \$2,000 or more\. Form 1099-NEC is due February 1, 2027/);
+  assert.match(html, /1 payment \(400\.00\) doesn’t say who was paid/);
+  assert.deepEqual(K.sheet(y)[1].slice(0, 4), ['Dana Reid', 2026, 1, '2500.00']);
+});

@@ -43,13 +43,13 @@ test('bookkeeping features work in a real browser', { skip: !chromium && 'Playwr
       await p.setInputFiles('#fileInput', [checking, savings]);
       await p.waitForSelector('#moveBox:not(.hidden)');
       assert.match(await p.textContent('#moveHeadline'), /Found 1 transfer between these accounts, 500\.00/);
-      for (const id of ['#movePro', '#sumPro', '#askPro', '#recPro']) assert.ok(await p.isHidden(id), id);
-      for (const id of ['#moveMsg', '#sumMsg', '#askMsg', '#recMsg']) assert.match(await p.getAttribute(id + ' a', 'href'), /^https:\/\/buy\.stripe\.com\//);
+      for (const id of ['#movePro', '#sumPro', '#taxPro', '#askPro', '#recPro']) assert.ok(await p.isHidden(id), id);
+      for (const id of ['#moveMsg', '#sumMsg', '#taxMsg', '#askMsg', '#recMsg']) assert.match(await p.getAttribute(id + ' a', 'href'), /^https:\/\/buy\.stripe\.com\//);
       assert.equal((await money(p)).Transfer, '500.00/500.00');
       await p.setInputFiles('#fileInput', [checking]);
       await p.waitForSelector('#moveBox', { state: 'hidden' });
       await p.click('label[for=p-shopify]');
-      for (const id of ['#moveBox', '#sumBox', '#askBox', '#recBox']) assert.ok(await p.isHidden(id), id);
+      for (const id of ['#moveBox', '#sumBox', '#taxBox', '#askBox', '#recBox']) assert.ok(await p.isHidden(id), id);
     });
 
     const p = await open(true);
@@ -84,6 +84,30 @@ test('bookkeeping features work in a real browser', { skip: !chromium && 'Playwr
       await p.selectOption('#sumMonth', { label: 'November 2026' });
       await p.click('#sumPrint'); await p.waitForFunction(() => window.printed);
       assert.equal((await p.evaluate(() => window.printed)).match(/<section>/g).length, 1);
+    });
+    await t.test('contractor totals name who was paid, leave cards out, and can be printed', async () => {
+      const q = await open(true);
+      const bank = csv('bank-2026.csv', 'Date,Description,Amount\n02/03/2026,ZELLE TO SAMS PLUMBING 8812,-2100.00\n04/09/2026,SAMS PLUMBING LLC DES:PMT ID:11,-2100.00\n05/11/2026,Zelle payment to Maria Lopez JPM99abc,-850.00\n06/01/2026,CHECK 1023,-400.00\n06/02/2026,WIRE TO ACME STEEL INC,-9000.00\n06/09/2026,Starbucks,-7.35\n');
+      const card = csv('visa-card.csv', 'Transaction Date,Post Date,Description,Category,Type,Amount\n03/01/2026,03/02/2026,BRIGHT LEGAL SERVICES,Professional Services,Sale,-3000.00\n03/04/2026,03/05/2026,OFFICE DEPOT,Shopping,Sale,-40.00\n03/09/2026,03/09/2026,Payment Thank You,,Payment,500.00\n');
+      await q.setInputFiles('#fileInput', [bank, card]);
+      await q.waitForSelector('#taxBox:not(.hidden)');
+      assert.match(await q.textContent('#taxHeadline'), /1 person or business was paid \$2,000 or more in 2026/);
+      const table = await q.$$eval('#taxTable tbody tr', (l) => l.map((r) => [r.cells[0].firstChild.textContent, r.cells[2].textContent, r.querySelector('input').checked]));
+      assert.deepEqual(table, [['SAMS PLUMBING LLC', '4,200.00', true], ['Maria Lopez', '850.00', true], ['ACME STEEL INC', '9,000.00', false], ['BRIGHT LEGAL SERVICES', '0.00', false]]);
+      assert.match(await q.textContent('#taxMsg'), /1 payment doesn’t say who was paid \(400\.00/);
+      await q.fill('#taxClient', 'Maple & Co');
+      await shot(q, '#taxBox', 'contractors');
+      await q.check('#taxTable input[aria-label="Count ACME STEEL INC"]');
+      assert.match(await q.textContent('#taxHeadline'), /2 people or businesses/);
+      await q.uncheck('#taxTable input[aria-label="Count ACME STEEL INC"]');
+      const out = await save(q, '#taxSave');
+      assert.match(out.name, /_contractors_2026\.csv$/);
+      assert.match(out.data.toString(), /SAMS PLUMBING LLC,2026,2,4200\.00/);
+      await q.click('#taxPrint'); await q.waitForFunction(() => window.printed);
+      const html = await q.evaluate(() => window.printed);
+      assert.match(html, /Contractor totals 2026: Maple &amp; Co[\s\S]*February 1, 2027[\s\S]*4,200\.00/);
+      if (SHOTS) { const r = await q.context().newPage(); await r.setContent(html); await r.pdf({ path: path.join(SHOTS, 'contractor-totals.pdf'), format: 'Letter' }); await r.close(); }
+      await q.context().close();
     });
     await t.test('questions go out, answers come back and stay when settings change', async () => {
       assert.match(await p.textContent('#askHeadline'), /3 payments aren’t clear/);
