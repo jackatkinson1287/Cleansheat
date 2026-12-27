@@ -1,11 +1,11 @@
 /*
  * Importoro cleaning engine.
- * Pure functions, no DOM: runs in the browser (window.CleanSheet) and in Node (require) for tests.
+ * Pure functions, no DOM: runs in the browser (window.Importoro) and in Node (require) for tests.
  * Nothing here sends data anywhere.
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
-  else root.CleanSheet = factory();
+  else root.Importoro = root.CleanSheet = factory(); // old name kept until open branches move over
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
@@ -1330,7 +1330,7 @@
     let sources = null, items = null, nameCol = -1, catCol = -1, codeCol = -1;
     // Suggested bookkeeping categories (Starbucks → Meals). Always summarised; added as a column on request.
     if (opt.preset === 'quickbooks' && finalRows.length && rowMeta.has(finalRows[0])) {
-      const Cat = (typeof self !== 'undefined' && self.CleanSheetCategories) ||
+      const Cat = (typeof self !== 'undefined' && self.ImportoroCategories) ||
         (typeof require === 'function' ? require('./categories.js') : null);
       const Mem = (typeof self !== 'undefined' && self.ImportoroMemory) ||
         (typeof require === 'function' ? require('./memory.js') : null);

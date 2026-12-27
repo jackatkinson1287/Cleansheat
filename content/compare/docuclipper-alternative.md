@@ -30,4 +30,4 @@ If you convert hundreds of PDF pages a week, need QBO/OFX files, or want feature
 - Your files are private and you'd rather they never leave your computer.
 - You also deal with supplier price lists for Shopify, not just bank statements.
 
-[Try Importoro free](https://cleansheet.cleansheet.workers.dev/?preset=general&utm_source=seo&utm_medium=compare&utm_campaign=docuclipper#tool)
+[Try Importoro free](https://importoro.com/?preset=general&utm_source=seo&utm_medium=compare&utm_campaign=docuclipper#tool)

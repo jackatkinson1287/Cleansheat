@@ -2,7 +2,7 @@
    reaching savings are one transfer, not spending and income. Runs in the browser; nothing is sent anywhere. */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory(require('./yearcheck.js'), require('./categories.js'));
-  else root.ImportoroTransfers = factory(root.ImportoroYearCheck, root.CleanSheetCategories);
+  else root.ImportoroTransfers = factory(root.ImportoroYearCheck, root.ImportoroCategories);
 }(typeof self !== 'undefined' ? self : this, function (Y, Cat) {
   'use strict';
 

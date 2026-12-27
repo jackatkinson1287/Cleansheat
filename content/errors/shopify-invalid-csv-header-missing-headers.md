@@ -27,7 +27,7 @@ The first row of your file doesn't match Shopify's required column names. This h
 
 Importoro maps common supplier headings (Product Name, Item SKU, Retail, Cost, Qty) to Shopify's columns for you and trims stray spaces. Your file never leaves your browser, and there's no sign-up. Your first 3 files each month are free.
 
-[Clean my file free](https://cleansheet.cleansheet.workers.dev/?preset=shopify&utm_source=seo&utm_medium=fix-page&utm_campaign=shopify-invalid-csv-header-missing-headers#tool)
+[Clean my file free](https://importoro.com/?preset=shopify&utm_source=seo&utm_medium=fix-page&utm_campaign=shopify-invalid-csv-header-missing-headers#tool)
 
 ## Related
 

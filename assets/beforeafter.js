@@ -2,7 +2,7 @@
    The "after" side is produced live by the real cleaner from the "before" file. */
 (function () {
   'use strict';
-  const C = window.CleanSheet;
+  const C = window.Importoro;
   const box = document.getElementById('ba');
   if (!C || !box) return;
 

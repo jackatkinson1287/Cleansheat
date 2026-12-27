@@ -2,7 +2,7 @@
    counts: card payments are reported by the card company. Amounts are counted in cents. */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory(require('./yearcheck.js'), require('./categories.js'), require('./memory.js'), require('./transfers.js'));
-  else root.ImportoroContractors = factory(root.ImportoroYearCheck, root.CleanSheetCategories, root.ImportoroMemory, root.ImportoroTransfers);
+  else root.ImportoroContractors = factory(root.ImportoroYearCheck, root.ImportoroCategories, root.ImportoroMemory, root.ImportoroTransfers);
 }(typeof self !== 'undefined' ? self : this, function (Y, Cat, M, T) {
   'use strict';
 

@@ -8,7 +8,7 @@
   const FREE_MONTHLY_LIMIT = 3;
   // -----------------------------------------------------------------------
 
-  const C = window.CleanSheet;
+  const C = window.Importoro;
   const $ = (id) => document.getElementById(id);
   const els = {
     badge: $('planBadge'), drop: $('dropZone'), input: $('fileInput'), chip: $('fileChip'),
@@ -266,8 +266,8 @@
     const reader = new FileReader();
     reader.onload = async () => {
       const bytes = new Uint8Array(reader.result);
-      const X = window.CleanSheetXlsx;
-      const D = window.CleanSheetDocs;
+      const X = window.ImportoroXlsx;
+      const D = window.ImportoroDocs;
       const k = D ? D.kind(bytes, file.name) : null;
       if (k === 'image') {
         showLoading('Reading the text in your photo… The first photo downloads the text reader (about 6 MB, or 20 MB if the photo is hard to read), which can take a minute or more on a slow connection.');
@@ -439,7 +439,7 @@
   // Every problem reads the same way: a short title, what happened, and how to fix it.
   const ICONS = { error: '!', warn: '!', ok: '✓', info: 'i' };
   function notice(kind, text) {
-    const M = window.CleanSheetMessages;
+    const M = window.ImportoroMessages;
     const x = M ? M.explain(text) : { title: '', happened: text };
     const d = document.createElement('div');
     d.className = 'notice ' + kind;
@@ -574,7 +574,7 @@
     table.className = 'cat-table';
     const head = table.createTHead().insertRow();
     const coded = preset() === 'quickbooks' && $('qbLayout').value === 'xero-coded';
-    const codes = coded ? Object.assign({}, window.CleanSheetCategories.XERO_CODES, savedCodes()) : null;
+    const codes = coded ? Object.assign({}, window.ImportoroCategories.XERO_CODES, savedCodes()) : null;
     (coded ? ['Category', 'Transactions', 'Money out', 'Money in', 'Xero account code'] : ['Category', 'Transactions', 'Money out', 'Money in']).forEach((h) => { const th = document.createElement('th'); th.scope = 'col'; th.textContent = h; head.appendChild(th); });
     const body = table.createTBody();
     const totalOut = cats.reduce((t, c) => t + c.moneyOut, 0) || 1;
@@ -752,7 +752,7 @@
   }
   // Rewrites the rows that share this description, leaving everything else (and other edits) alone.
   function reapply(key) {
-    const r = lastResult, rules = corrections(), Cat = window.CleanSheetCategories;
+    const r = lastResult, rules = corrections(), Cat = window.ImportoroCategories;
     if (!r || !r.sources) return 0;
     const codes = r.codeCol === -1 ? null : Object.assign({}, Cat.XERO_CODES, savedCodes());
     let rows = 0;
@@ -841,7 +841,7 @@
       return li;
     }));
   }
-  $('memoryCategories').replaceChildren(...window.CleanSheetCategories.CATEGORIES.map((c) => new Option(c, c)));
+  $('memoryCategories').replaceChildren(...window.ImportoroCategories.CATEGORIES.map((c) => new Option(c, c)));
 
   function renderPaywall() {
     const u = usage();
@@ -1201,7 +1201,7 @@
   // ---- Bookkeeping: transfers, monthly summary, client questions, receipts ----
   // Everything here works on bank and card files, and what it finds is worked out again whenever the file is cleaned again.
   const T = window.ImportoroTransfers, S = window.ImportoroSummary, Q = window.ImportoroQuestions, R = window.ImportoroReceipts, Tax = window.ImportoroContractors;
-  const Cats = window.CleanSheetCategories;
+  const Cats = window.ImportoroCategories;
   const isBankResult = (r) => !!(r && r.sources && r.items && r.headers.indexOf('Date') === 0);
   const plural = (n, one, many) => n.toLocaleString() + ' ' + (n === 1 ? one : many);
   function proLink() {
@@ -1481,10 +1481,10 @@
         const status = 'Reading receipt ' + (i + 1) + ' of ' + Math.min(files.length, room) + '…';
         $('recMsg').textContent = status + (i ? '' : ' The first photo downloads the receipt reader (about 15 MB).');
         try {
-          const bytes = new Uint8Array(await f.arrayBuffer()), kind = window.CleanSheetDocs.kind(bytes, f.name);
+          const bytes = new Uint8Array(await f.arrayBuffer()), kind = window.ImportoroDocs.kind(bytes, f.name);
           if (kind !== 'image' && kind !== 'pdf') throw new Error('not a receipt');
           if (file.receipts.some((x) => x.bytes.length === bytes.length && x.bytes.every((b, j) => b === bytes[j]))) { twice++; continue; }
-          const text = await window.CleanSheetDocs.readText(bytes.slice(), kind, (p) => { if (current === file) $('recMsg').textContent = status + ' ' + Math.round(p * 100) + '%'; },
+          const text = await window.ImportoroDocs.readText(bytes.slice(), kind, (p) => { if (current === file) $('recMsg').textContent = status + ' ' + Math.round(p * 100) + '%'; },
             (t) => { const x = R.read(t, $('dateFormat').value); return (x.proved || (x.sure && !t.includes('\f'))) && x.days.length > 0; });
           file.receipts.push({ name: f.name, bytes, text, read: R.read(text, $('dateFormat').value) });
         } catch (e) { bad.push(f.name); }

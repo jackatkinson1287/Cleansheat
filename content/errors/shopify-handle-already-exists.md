@@ -27,7 +27,7 @@ Every product in a Shopify CSV needs its own handle (the URL name). When two dif
 
 Importoro removes exact duplicate rows and gives every distinct product its own handle. Sizes and colours of the same item are grouped into one product with variants instead of clashing. Your file never leaves your browser, and there's no sign-up. Your first 3 files each month are free.
 
-[Clean my file free](https://cleansheet.cleansheet.workers.dev/?preset=shopify&utm_source=seo&utm_medium=fix-page&utm_campaign=shopify-handle-already-exists#tool)
+[Clean my file free](https://importoro.com/?preset=shopify&utm_source=seo&utm_medium=fix-page&utm_campaign=shopify-handle-already-exists#tool)
 
 ## Related
 

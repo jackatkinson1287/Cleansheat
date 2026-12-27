@@ -30,4 +30,4 @@ If you need IIF or QFX output, or want to convert many formats offline on one de
 - You need a cheaper monthly plan for PDF statements.
 - You also clean supplier price lists for Shopify.
 
-[Try Importoro free](https://cleansheet.cleansheet.workers.dev/?preset=general&utm_source=seo&utm_medium=compare&utm_campaign=propersoft#tool)
+[Try Importoro free](https://importoro.com/?preset=general&utm_source=seo&utm_medium=compare&utm_campaign=propersoft#tool)

@@ -3,7 +3,7 @@
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
-  else root.CleanSheetXlsx = api;
+  else root.ImportoroXlsx = root.CleanSheetXlsx = api; // old name kept until open branches move over
 }(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 

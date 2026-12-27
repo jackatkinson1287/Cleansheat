@@ -2,7 +2,7 @@
    went up, went down, is new or is gone. Runs in the browser; nothing is sent anywhere. */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory(require('./cleaner.js'));
-  else root.ImportoroPrices = factory(root.CleanSheet);
+  else root.ImportoroPrices = factory(root.Importoro);
 }(typeof self !== 'undefined' ? self : this, function (C) {
   'use strict';
 
