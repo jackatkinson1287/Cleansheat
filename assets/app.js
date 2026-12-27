@@ -1279,7 +1279,7 @@
     if (r === lastResult) changed.forEach(showRow);
   }
   function renderBooks() {
-    renderTransfers(); renderSummary(); renderContractors(); renderQuestions(); renderReceipts();
+    renderTransfers(); renderSummary(); renderContractors(); renderQuestions(); renderReceipts(); renderTodo();
   }
   // Used after a change that touches the marks or answers, without cleaning the file again.
   function redecorate() {
@@ -1357,7 +1357,7 @@
     if (!pro) { $('taxMsg').replaceChildren(lost, proLink(), ' to see each name and total, ready to print.'); return; }
     const maybe = Tax.unsure(y, current.picks).length;
     $('taxMsg').textContent = [maybe ? plural(maybe, 'other was', 'others were') + ' paid that much too, but the bank doesn’t say what for. Tick the ones who did work for you.' : '',
-      lost ? lost + 'Use “Questions for your client” below to find out, and they’ll be added here.' : ''].filter(Boolean).join(' ');
+      lost ? lost + 'Use “Questions for your client” to find out, and they’ll be added here.' : ''].filter(Boolean).join(' ');
     const t = $('taxTable'), head = t.createTHead().insertRow(), body = t.createTBody(), ticked = new Set(Tax.chosen(y, current.picks));
     ['Paid to', 'Payments', 'Total', 'Count it'].forEach((h) => { const th = document.createElement('th'); th.scope = 'col'; th.textContent = h; head.appendChild(th); });
     y.people.slice(0, 200).forEach((p) => {
@@ -1489,7 +1489,7 @@
           file.receipts.push({ name: f.name, bytes, text, read: R.read(text, $('dateFormat').value) });
         } catch (e) { bad.push(f.name); }
         if (current !== file) return; // a different statement was added
-        if (lastResult) renderReceipts();
+        if (lastResult) { renderReceipts(); renderTodo(); }
       }
     } finally { reading = false; $('recAdd').disabled = false; }
     if (!lastResult) return;
@@ -1506,6 +1506,70 @@
     files.push({ name: 'Payments without a receipt.csv', text: csv(missingRows(st)) });
     saveFile(clientPrefix() + current.name.replace(/\.[a-z0-9]{2,5}$/i, '') + '_receipts.zip', window.ImportoroZip.makeZip(files), 'application/zip');
   });
+
+  // ---- To-do list -----------------------------------------------------------
+  // One line for each bookkeeping tool: what needs attention, what's done, and the reports. A line opens its tool.
+  const TOOLS = { yearBox: yearLine, askBox: askLine, moveBox: moveLine, feeBox: feeLine, recBox: receiptLine, sumBox: () => ['extra', 'Money in and out, month by month'], taxBox: () => ['extra', 'What each contractor was paid'] };
+  const todo = { file: null, items: Object.keys(TOOLS).map((id, order) => {
+    const li = document.createElement('li'), button = document.createElement('button'), text = document.createElement('span'), title = document.createElement('b'), tool = document.createElement('small'), panel = document.createElement('div');
+    button.type = 'button'; button.setAttribute('aria-controls', id + 'Panel'); panel.id = id + 'Panel';
+    text.append(title, tool); button.append(text); panel.append($(id)); li.append(button, panel);
+    const item = { id, order, li, button, title, tool, panel, open: false };
+    button.addEventListener('click', (e) => { e.stopPropagation(); item.open = !item.open; renderTodo(); button.focus(); });
+    li.dataset.order = order; $('todoExtra').append(li);
+    return item;
+  }) };
+  function yearLine() {
+    const now = +$('yearAccount').value || 0, bad = [];
+    year.accounts.forEach((a, i) => { const r = i === now ? year.report : Y.check(a.parts, year.order); if (r.problems.length) bad.push({ label: a.label, problems: r.problems }); });
+    if (!bad.length) return ['done', year.accounts.length > 1 ? 'Every account passed the year check' : Y.headline(year.report)];
+    const all = bad.flatMap((a) => a.problems), gaps = all.filter((p) => p.kind === 'missing'), months = gaps.reduce((n, p) => n + p.to - p.from + 1, 0);
+    const title = months === 1 ? Y.monthName(gaps[0].from) + ' is missing' : months ? months + ' months are missing' : all.every((p) => p.kind === 'break') ? 'Balances don’t meet between statements' : plural(all.length, 'thing', 'things') + ' to check in your statements';
+    return ['now', title, bad.map((a) => a.label).filter(Boolean).join(', ')];
+  }
+  function askLine() {
+    const n = Q.list(rowsNow(lastResult)).length;
+    return n ? ['now', plural(n, 'payment needs', 'payments need') + ' an answer from your client'] : ['done', 'Every payment is explained'];
+  }
+  function moveLine() {
+    if (!usage().isPro) { const n = current.moves.pairs.length; return ['now', plural(n, 'transfer is', 'transfers are') + ' counted as income and spending']; }
+    const n = transfersKept().length;
+    return ['done', n ? plural(n, 'transfer', 'transfers') + ' left out of income and spending' : 'No transfers marked'];
+  }
+  function feeLine() {
+    return usage().isPro && $('optFees').checked ? ['done', 'Sales and fees are on separate lines'] : ['extra', 'List ' + C.formatMoney(lastResult.stats.fees.total) + ' in fees separately from sales'];
+  }
+  function receiptLine() {
+    const n = receiptState().missing.length;
+    if (!usage().isPro || !current.receipts.length) return ['extra', 'Match receipts to ' + plural(n, 'payment', 'payments')];
+    return n ? ['now', plural(n, 'payment has', 'payments have') + ' no receipt'] : ['done', 'Every payment that needs a receipt has one'];
+  }
+  function renderTodo() {
+    if (todo.file !== current) { todo.file = current; todo.items.forEach((x) => { x.open = false; }); $('todoMore').open = false; }
+    const lists = { now: $('todoNow'), done: $('todoDone'), extra: $('todoExtra') }, count = { now: 0, done: 0, extra: 0 };
+    todo.items.forEach((x) => {
+      const show = !!lastResult && !$(x.id).classList.contains('hidden');
+      x.li.classList.toggle('hidden', !show);
+      if (!show) x.open = false;
+      const [state, title, detail] = show ? TOOLS[x.id]() : ['extra', ''];
+      if (show) count[state]++;
+      x.title.textContent = title;
+      x.tool.textContent = $(x.id).querySelector('strong').textContent + (detail ? ' · ' + detail : '') + (usage().isPro ? '' : ' · Pro');
+      x.button.className = 'todo-item ' + state;
+      x.button.setAttribute('aria-expanded', x.open);
+      x.panel.classList.toggle('hidden', !x.open);
+      // A tool someone is using stays where it is until they close it.
+      if (x.open || x.li.parentNode === lists[state]) return;
+      lists[state].insertBefore(x.li, [...lists[state].children].find((y) => +y.dataset.order > x.order) || null);
+    });
+    const extras = todo.items.filter((x) => x.li.parentNode === lists.extra && !x.li.classList.contains('hidden')).length;
+    $('todoBox').classList.toggle('hidden', !(count.now + count.done + count.extra));
+    $('todoTitle').textContent = count.now ? 'To do (' + count.now + ')' : els.notices.querySelector('.warn') ? 'Nothing else needs your attention' : 'Nothing needs your attention';
+    $('todoMore').classList.toggle('hidden', !extras);
+    $('todoMoreCount').textContent = extras;
+  }
+  // Changes made inside a tool can finish its line.
+  ['change', 'click'].forEach((type) => $('todoBox').addEventListener(type, () => renderTodo()));
 
   // ---- Price changes --------------------------------------------------------
   // This month's supplier list next to an earlier one. The summary is free; the list and downloads are Pro.

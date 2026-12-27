@@ -12,6 +12,11 @@ try { ({ chromium } = require('playwright')); } catch (e) {
 const ROOT = path.join(__dirname, '..'), SHOTS = process.env.SHOTS_DIR;
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm' };
 const csv = (name, text) => ({ name, mimeType: 'text/csv', buffer: Buffer.from(text) });
+// Opens every line of the to-do list, so the tools inside can be used.
+const openTools = async (p) => {
+  await p.waitForSelector('#todoBox:not(.hidden)');
+  await p.evaluate(() => { document.getElementById('todoMore').open = true; document.querySelectorAll('#todoBox li:not(.hidden) .todo-item[aria-expanded=false]').forEach((b) => b.click()); });
+};
 
 test('bookkeeping features work in a real browser', { skip: !chromium && 'Playwright not installed', timeout: 180000 }, async (t) => {
   const server = http.createServer((req, res) => {
@@ -41,7 +46,7 @@ test('bookkeeping features work in a real browser', { skip: !chromium && 'Playwr
     await t.test('free visitors see what was found, and Pro is offered', async () => {
       const p = await open(false);
       await p.setInputFiles('#fileInput', [checking, savings]);
-      await p.waitForSelector('#moveBox:not(.hidden)');
+      await openTools(p);
       assert.match(await p.textContent('#moveHeadline'), /Found 1 transfer between these accounts, 500\.00/);
       for (const id of ['#movePro', '#sumPro', '#taxPro', '#askPro', '#recPro']) assert.ok(await p.isHidden(id), id);
       for (const id of ['#moveMsg', '#sumMsg', '#taxMsg', '#askMsg', '#recMsg']) assert.match(await p.getAttribute(id + ' a', 'href'), /^https:\/\/buy\.stripe\.com\//);
@@ -50,6 +55,48 @@ test('bookkeeping features work in a real browser', { skip: !chromium && 'Playwr
       await p.waitForSelector('#moveBox', { state: 'hidden' });
       await p.click('label[for=p-shopify]');
       for (const id of ['#moveBox', '#sumBox', '#taxBox', '#askBox', '#recBox']) assert.ok(await p.isHidden(id), id);
+    });
+
+    await t.test('one to-do list: what needs doing first, reports tucked away, and each line opens its tool', async () => {
+      const q = await open(true), lines = (sel) => q.$$eval(sel + ' > li:not(.hidden) .todo-item b', (b) => b.map((x) => x.textContent));
+      await q.setInputFiles('#fileInput', [checking, savings]);
+      await q.waitForSelector('#todoBox:not(.hidden)');
+      assert.equal(await q.textContent('#todoTitle'), 'To do (1)');
+      assert.deepEqual(await lines('#todoNow'), ['3 payments need an answer from your client']);
+      assert.deepEqual(await lines('#todoDone'), ['Every account passed the year check', '1 transfer left out of income and spending']);
+      assert.deepEqual(await lines('#todoExtra'), ['Match receipts to 5 payments', 'Money in and out, month by month', 'What each contractor was paid']);
+      for (const id of ['#yearBox', '#moveBox', '#askBox', '#recBox', '#sumBox', '#taxBox']) assert.ok(await q.isHidden(id), id);
+      await shot(q, '#todoBox', 'todo');
+      // The keyboard opens and closes a tool, and focus stays on its line.
+      await q.focus('#todoNow li:not(.hidden) .todo-item'); await q.keyboard.press('Enter');
+      assert.ok(await q.isVisible('#askSave') && await q.isHidden('#moveBox'));
+      await shot(q, '#todoBox', 'todo-open');
+      // Answering everything finishes the line, but it stays put until it's closed.
+      const [d] = await Promise.all([q.waitForEvent('download'), q.click('#askSave')]);
+      const lined = fs.readFileSync(await d.path(), 'utf8').replace(/^\uFEFF/, '').trim().split(/\r?\n/).map((l, i) => (i ? l.replace(/,?$/, ',') + 'Office rent' : l));
+      await q.setInputFiles('#askFile', csv('filled.csv', lined.join('\n')));
+      await q.waitForFunction(() => /Added 3 answers/.test(document.getElementById('askMsg').textContent));
+      assert.deepEqual(await lines('#todoNow'), ['Every payment is explained']);
+      assert.ok(await q.isVisible('#askMsg'));
+      assert.equal(await q.textContent('#todoTitle'), 'Nothing needs your attention');
+      await q.click('#todoNow li:not(.hidden) .todo-item');
+      assert.deepEqual(await lines('#todoNow'), []);
+      assert.equal((await lines('#todoDone')).length, 3);
+      assert.equal(await q.evaluate(() => document.activeElement.textContent.includes('Every payment is explained')), true);
+      // A missing month is named, the next file starts with everything closed, and a price list has no to-do list.
+      const H = 'Date,Description,Amount\n';
+      await q.setInputFiles('#fileInput', ['01', '02', '04'].map((m) => csv('bank-' + m + '.csv', H + m + '/05/2026,Rent,-900.00\n' + m + '/20/2026,Client payment,2000.00\n')));
+      await q.waitForFunction(() => /March 2026 is missing/.test(document.getElementById('todoNow').textContent));
+      assert.ok(await q.isHidden('#yearBox'));
+      await q.click('label[for=p-shopify]');
+      assert.ok(await q.isHidden('#todoBox'));
+      await q.context().close();
+      const f = await open(false);
+      await f.setInputFiles('#fileInput', [checking, savings]);
+      await f.waitForSelector('#todoBox:not(.hidden)');
+      assert.match(await f.textContent('#todoNow'), /1 transfer is counted as income and spending/);
+      await shot(f, '#todoBox', 'todo-free');
+      await f.context().close();
     });
 
     await t.test('the same charge on two cards stays, and each account gets its own .QBO', async () => {
@@ -71,7 +118,7 @@ test('bookkeeping features work in a real browser', { skip: !chromium && 'Playwr
 
     const p = await open(true);
     await p.setInputFiles('#fileInput', [checking, savings]);
-    await p.waitForSelector('#movePro:not(.hidden)');
+    await openTools(p);
     await t.test('transfers leave income and spending, and can be refused', async () => {
       assert.equal((await money(p)).Transfer, undefined);
       assert.match(await p.textContent('#sumHeadline'), /Money in 2,002\.55, money out 1,387\.34/);
@@ -107,7 +154,7 @@ test('bookkeeping features work in a real browser', { skip: !chromium && 'Playwr
       const bank = csv('bank-2026.csv', 'Date,Description,Amount\n02/03/2026,ZELLE TO SAMS PLUMBING 8812,-2100.00\n04/09/2026,SAMS PLUMBING LLC DES:PMT ID:11,-2100.00\n05/11/2026,Zelle payment to Maria Lopez JPM99abc,-850.00\n06/01/2026,CHECK 1023,-400.00\n06/02/2026,WIRE TO ACME STEEL INC,-9000.00\n06/09/2026,Starbucks,-7.35\n');
       const card = csv('visa-card.csv', 'Transaction Date,Post Date,Description,Category,Type,Amount\n03/01/2026,03/02/2026,BRIGHT LEGAL SERVICES,Professional Services,Sale,-3000.00\n03/04/2026,03/05/2026,OFFICE DEPOT,Shopping,Sale,-40.00\n03/09/2026,03/09/2026,Payment Thank You,,Payment,500.00\n');
       await q.setInputFiles('#fileInput', [bank, card]);
-      await q.waitForSelector('#taxBox:not(.hidden)');
+      await openTools(q);
       assert.match(await q.textContent('#taxHeadline'), /1 person or business was paid \$2,000 or more in 2026/);
       const table = await q.$$eval('#taxTable tbody tr', (l) => l.map((r) => [r.cells[0].firstChild.textContent, r.cells[2].textContent, r.querySelector('input').checked]));
       assert.deepEqual(table, [['SAMS PLUMBING LLC', '4,200.00', true], ['Maria Lopez', '850.00', true], ['ACME STEEL INC', '9,000.00', false], ['BRIGHT LEGAL SERVICES', '0.00', false]]);
@@ -187,7 +234,7 @@ test('bookkeeping features work in a real browser', { skip: !chromium && 'Playwr
     await t.test('fits a phone', async () => {
       const m = await open(true, { width: 390, height: 844 });
       await m.setInputFiles('#fileInput', [checking, savings]);
-      await m.waitForSelector('#movePro:not(.hidden)');
+      await openTools(m);
       assert.ok(await m.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
       await shot(m, '#moveBox', 'transfers-phone');
     });
