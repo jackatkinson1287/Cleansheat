@@ -1,0 +1,48 @@
+{
+ "name": "Typewriter print with room around the point",
+ "file": "t-typewriter-gaps.jpg",
+ "preset": "quickbooks",
+ "dateFormat": "MDY",
+ "expect": [
+  [
+   "06/02/2026",
+   "OPENING DEPOSIT",
+   "500.00"
+  ],
+  [
+   "06/03/2026",
+   "VERIZON WIRELESS",
+   "-91.72"
+  ],
+  [
+   "06/04/2026",
+   "STAPLES 00118",
+   "-26.85"
+  ],
+  [
+   "06/05/2026",
+   "CVS PHARMACY 04411",
+   "-33.80"
+  ],
+  [
+   "06/08/2026",
+   "CLIENT PAYMENT",
+   "1210.40"
+  ],
+  [
+   "06/09/2026",
+   "UBER TRIP",
+   "-18.36"
+  ],
+  [
+   "06/11/2026",
+   "OAK STREET RENT",
+   "-1200.00"
+  ],
+  [
+   "06/12/2026",
+   "ADOBE CREATIVE",
+   "-59.99"
+  ]
+ ]
+}

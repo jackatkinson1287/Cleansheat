@@ -296,7 +296,7 @@
     ['Vendor', ['vendor', 'brand', 'manufacturer', 'supplier', 'supplier name']],
     ['Type', ['type', 'product type']],
     ['Tags', ['tags', 'keywords']],
-    ['SKU', ['sku', 'variant sku', 'item sku', 'product code', 'item code', 'item number', 'item no', 'part number', 'style number', 'model number', 'seller sku', 'product no', 'part no', 'style no', 'model no', 'catalog no', 'catalog number', 'article no', 'article number', 'mpn', 'artikelnummer', 'artikel nr', 'art nr', 'reference', 'ref', 'referencia']],
+    ['SKU', ['sku', 'variant sku', 'item sku', 'product code', 'item code', 'item number', 'item no', 'part number', 'style number', 'model number', 'seller sku', 'product no', 'part no', 'style no', 'model no', 'catalog no', 'catalog number', 'article no', 'article number', 'mpn', 'sku code', 'stock code', 'style code', 'code', 'artikelnummer', 'artikel nr', 'art nr', 'reference', 'ref', 'referencia']],
     ['Barcodes', ['barcodes', 'barcode', 'variant barcode', 'upc', 'ean', 'gtin', 'upc code', 'upc ean', 'ean code', 'ean13', 'barcode number', 'code barre', 'code barres', 'codigo de barras']],
     ['Price', ['price', 'variant price', 'retail price', 'selling price', 'sell price', 'sale price', 'unit price', 'retail', 'price usd', 'price cad', 'price eur', 'price gbp', 'retail usd', 'retail cad', 'retail eur', 'retail gbp', 'vk preis', 'verkaufspreis', 'preis', 'prix de vente', 'prix public', 'prix ttc', 'prix', 'precio de venta', 'pvp', 'precio', 'verkoopprijs', 'prijs']],
     ['Compare-at price', ['compare at price', 'variant compare at price', 'msrp', 'rrp', 'regular price', 'list price', 'original price', 'msrp usd', 'msrp cad', 'msrp eur', 'msrp gbp', 'rrp gbp', 'suggested retail price', 'suggested retail', 'srp', 'uvp']],
@@ -663,6 +663,7 @@
     preset: 'general',      // 'general' | 'shopify' | 'quickbooks'
     trim: true,             // remove invisible characters, odd spaces, repair broken characters
     dedupe: true,           // remove exact duplicate rows
+    removedBefore: 0,       // duplicates already taken out while several files were being combined
     dropEmpty: true,        // remove rows with no values
     dateFormat: 'MDY',      // QuickBooks output date format: 'MDY' | 'DMY'
     qbLayout: '3',          // '3' = Date, Description, Amount; '4' = Date, Description, Credit, Debit; 'xero' = Date, Payee, Amount
@@ -688,6 +689,17 @@
     if (keys.some((k) => SHOPIFY_LEGACY.includes(k) || /^option\s?\d\s?(name|value)$/.test(k))) return;
     const ti = headers.indexOf('Title');
     if (ti === -1 || !rows.length) return;
+    // "T100" under Style is the style number, not something a shopper picks. It is the same on every size.
+    const si = keys.indexOf('style');
+    if (si !== -1) {
+      const styles = {}, filled = rows.filter((r) => r[si] !== '');
+      const steady = rows.every((r) => { const t = String(r[ti]).toLowerCase(); if (!(t in styles)) styles[t] = r[si]; return styles[t] === r[si]; });
+      if (steady && filled.length && filled.every((r) => /^\S*\d\S*$/.test(r[si]))) {
+        const name = headers.includes('SKU') ? 'Style number' : 'SKU';
+        stats.headerChanges.push({ from: headers[si], to: name });
+        headers[si] = name; keys[si] = headerKey(name);
+      }
+    }
     // 1. Size / Colour columns become Shopify options.
     const optIdx = keys.map((k, i) => (OPTION_KEYS.includes(k) ? i : -1)).filter((i) => i !== -1).slice(0, 3);
     const labels = [];
@@ -706,6 +718,20 @@
     const repeated = Object.keys(counts).filter((t) => counts[t] > 1);
     if (!repeated.length && !optIdx.length) return;
     let hi = headers.indexOf('URL handle');
+    // Nothing says how two rows called "Mug" differ, and Shopify refuses two variants without options.
+    if (hi === -1 && !optIdx.length && !headers.some((h) => /^Option\s?\d (name|value)$/i.test(h))) {
+      const used = new Set(rows.map((r) => slugify(String(r[ti] || '').trim()))), count = {};
+      headers.push('URL handle');
+      rows.forEach((r) => {
+        const base = slugify(String(r[ti] || '').trim());
+        count[base] = (count[base] || 0) + 1;
+        let handle = base;
+        if (base && count[base] > 1) { let n = count[base]; while (used.has(base + '-' + n)) n++; handle = base + '-' + n; used.add(handle); }
+        r.push(handle);
+      });
+      stats.warnings.push(plural(repeated.length, 'product name is', 'product names are') + ' used on more than one row, like “' + rows.find((r) => counts[String(r[ti] || '').trim().toLowerCase()] > 1)[ti] + '”. They will be separate products in Shopify. If they are sizes or colours of one product, add a Size or Colour column.');
+      return;
+    }
     if (hi === -1) {
       headers.push('URL handle'); hi = headers.length - 1;
       let last = '';
@@ -958,7 +984,29 @@
         return track(String(raw), v);
       }));
       // The price shoppers pay is "Price". A list with only an MSRP, or a sale price on some rows, leaves it empty.
-      const pi = indexOf.Price, ci = indexOf['Compare-at price'];
+      const pi = indexOf.Price;
+      let ci = indexOf['Compare-at price'];
+      // "Price" next to a lower "Sale price": shoppers pay the sale price, and see the other one crossed out.
+      const SALE = /^(sale|special|discount|discounted|promo) price$/, money = (v) => { const n = parseAmount(v); return n === null ? NaN : n; };
+      const sale = rawHeaders.findIndex((h, i) => i !== pi && SALE.test(headerKey(h)));
+      if (!keepHeaders && pi !== undefined && ci === undefined && SALE.test(headerKey(rawHeaders[pi]))) {
+        const usual = rawHeaders.findIndex((h, i) => !roleOf[i] && /^((unit|retail|selling|normal|full) )?price( (usd|cad|eur|gbp|aud))?$|^retail$/.test(headerKey(h)));
+        if (usual !== -1) { ci = usual; headers[ci] = 'Compare-at price'; stats.headerChanges.push({ from: rawHeaders[ci], to: 'Compare-at price' });
+          outRows.forEach((r) => { const n = money(r[ci]); if (!Number.isNaN(n)) r[ci] = n.toFixed(2); }); }
+      }
+      if (!keepHeaders && pi !== undefined && ci === undefined && sale !== -1) {
+        const pairs = outRows.map((r) => [money(r[pi]), money(r[sale])]).filter((x) => !Number.isNaN(x[1]));
+        if (pairs.some(([full, now]) => now < full) && pairs.every(([full, now]) => now > 0 && now <= full)) {
+          outRows.forEach((r) => {
+            const n = money(r[sale]);
+            if (Number.isNaN(n) || n === money(r[pi])) { r[sale] = ''; return; }
+            const full = r[pi]; r[pi] = n.toFixed(2); r[sale] = full;
+          });
+          headers[sale] = 'Compare-at price';
+          stats.headerChanges.push({ from: rawHeaders[sale], to: 'Price' });
+          stats.notes.push('Used the “' + rawHeaders[sale] + '” as the price shoppers pay, and your usual price as the “Compare-at price” that Shopify crosses out.');
+        }
+      }
       if (!keepHeaders && ci !== undefined) {
         if (pi === undefined) {
           headers[ci] = 'Price';
@@ -1213,6 +1261,7 @@
     }
 
     // Blank rows and duplicates
+    stats.duplicatesRemoved += opt.removedBefore;
     const seen = new Set();
     const finalRows = [];
     for (const row of outRows) {
