@@ -1314,7 +1314,9 @@
     $('taxTable').replaceChildren();
     const lost = y.unnamed ? plural(y.unnamed, 'payment doesn’t', 'payments don’t') + ' say who was paid (' + Y.money(y.unnamedCents) + ' in all). ' : '';
     if (!pro) { $('taxMsg').replaceChildren(lost, proLink(), ' to see each name and total, ready to print.'); return; }
-    $('taxMsg').textContent = lost ? lost + 'Use “Questions for your client” below to find out, and they’ll be added here.' : '';
+    const maybe = Tax.unsure(y, current.picks).length;
+    $('taxMsg').textContent = [maybe ? plural(maybe, 'other was', 'others were') + ' paid that much too, but the bank doesn’t say what for. Tick the ones who did work for you.' : '',
+      lost ? lost + 'Use “Questions for your client” below to find out, and they’ll be added here.' : ''].filter(Boolean).join(' ');
     const t = $('taxTable'), head = t.createTHead().insertRow(), body = t.createTBody(), ticked = new Set(Tax.chosen(y, current.picks));
     ['Paid to', 'Payments', 'Total', 'Count it'].forEach((h) => { const th = document.createElement('th'); th.scope = 'col'; th.textContent = h; head.appendChild(th); });
     y.people.slice(0, 200).forEach((p) => {

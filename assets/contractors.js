@@ -10,6 +10,7 @@
   const BY_HAND = /\b(zelle|wire|e-?transfer|interac|bill ?pay(ment)?|che(ck|que)|chq|ck)\b/i;
   const APP = /\b(pay ?pal|venmo|cash ?app|upwork|fiverr)\b/i;
   const SERVICES = new Set(['Contractors', 'Professional fees', 'Rent']);
+  const NOT_PEOPLE = new Set(['Payroll', 'Taxes & licenses', 'Loan payment', 'Credit card payment', 'Bank fees', 'Insurance']);
   const COMPANY = /\b(inc|incorporated|corp|corporation)\b\.?/i;
   const LAWYER = /\b(law|legal|attorneys?|lawyers?)\b/i;
   const BACK = /\b(refund|returned|return|reversal|reversed|rejected)\b/i;
@@ -62,7 +63,7 @@
       if (back && !BACK.test(x.source)) return;
       const cents = Math.round(Math.abs(x.amount) * 100), hand = BY_HAND.test(x.source) || APP.test(x.source), renamed = x.known && !x.answer && x.name && x.name !== x.source;
       const open = x.category === 'Transfer' || x.category === Cat.UNCATEGORIZED;
-      if (!back && !(SERVICES.has(x.category) || (open && (hand || x.known || T.wording(x.source, -cents) < 2)))) return;
+      if (!back && !(SERVICES.has(x.category) || (open && (hand || x.known || T.wording(x.source, -cents) < 2)) || (hand && !NOT_PEOPLE.has(x.category)))) return;
       const name = x.answer ? fromAnswer(x.answer) : renamed ? x.name : payee(back ? x.source.replace(LEAD_BACK, '') : x.source);
       const year = Math.floor(Y.monthOf(day) / 12);
       if (!years.has(year)) years.set(year, { year, people: new Map(), unnamed: 0, unnamedCents: 0 });
@@ -75,7 +76,7 @@
       if (x.answer || renamed) p.typed = true;
       if (x.card || APP.test(x.source)) p.elsewhere += cents;
       else { p.cents += cents; p.count++; p.payments.push({ date: x.date, cents, source: x.source }); }
-      if (hand) p.hand = true;
+      if (hand && open) p.hand = true; // a check for "New laptop from Dell" isn't pay for work
       if (SERVICES.has(x.category)) p.service = true;
       y.people.set(key, p);
     });
@@ -94,9 +95,12 @@
   const dollars = (cents) => '$' + (cents / 100).toLocaleString('en-US');
   const chosen = (y, picks) => y.people.filter((p) => (picks && p.key in picks ? picks[p.key] : p.likely));
   const over = (y, picks) => chosen(y, picks).filter((p) => p.cents >= limit(y.year));
+  // Paid enough to need a form, but the bank's wording doesn't show what it was for.
+  const unsure = (y, picks) => y.people.filter((p) => p.cents >= limit(y.year) && !p.likely && !p.company && !(picks && p.key in picks));
   function note(p, year) {
     if (!p.cents && p.elsewhere) return 'Paid by card or app, which usually reports it';
     if (p.company) return 'Looks like a corporation, which usually doesn’t need a form';
+    if (p.cents >= limit(year) && !p.likely) return 'Tick this if it was for services or rent';
     return p.cents >= limit(year) ? 'Likely needs a 1099' : 'Under ' + dollars(limit(year));
   }
   function sheet(y, picks) {
@@ -110,10 +114,10 @@
     const table = (l) => `<table><tr><th>Paid to</th><th class="n">Payments</th><th class="n">Total</th><th>Have their W-9?</th></tr>${l.map((p) => `<tr><td>${esc(p.name)}</td><td class="n">${p.count}</td><td class="n">${Y.money(p.cents)}</td><td><i></i></td></tr>`).join('')}</table>`;
     return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>${esc((client ? client + ' ' : '') + 'contractor totals ' + y.year)}</title><style>
 @page{margin:14mm}body{font:12px/1.4 -apple-system,"Segoe UI",Arial,sans-serif;color:#111827;margin:0}h1{font-size:22px;margin:0}h2{font-size:14px;margin:18px 0 4px}p{margin:2px 0}
-table{width:100%;border-collapse:collapse}th{text-align:left;font-size:10.5px;color:#6b7280}td,th{padding:5px 6px;border-bottom:1px solid #e5e7eb}.n{text-align:right;white-space:nowrap}tr{break-inside:avoid}i{display:inline-block;width:12px;height:12px;border:1px solid #6b7280;border-radius:2px}footer{margin-top:18px;color:#6b7280;font-size:10.5px}</style></head><body>
-<h1>Contractor totals ${y.year}${client ? ': ' + esc(client) : ''}</h1><p>${need.length ? `${need.length} ${need.length === 1 ? 'was' : 'were'} paid ${max} or more. Form 1099-NEC is due ${due(y.year)}.` : `Nobody on this list was paid ${max} or more.`}</p>
+table{width:100%;border-collapse:collapse}th{text-align:left;font-size:10.5px;color:#6b7280}td,th{padding:5px 6px;border-bottom:1px solid #e5e7eb}.n{text-align:right;white-space:nowrap}th+th{width:15%}th:last-child,td:last-child{width:20%;padding-left:24px}tr{break-inside:avoid}i{display:inline-block;width:12px;height:12px;border:1px solid #6b7280;border-radius:2px}footer{margin-top:18px;color:#6b7280;font-size:10.5px}</style></head><body>
+<h1>Contractor totals ${y.year}${client ? ': ' + esc(client) : ''}</h1><p>${need.length ? `${need.length} ${need.length === 1 ? 'person or business was' : 'people or businesses were'} paid ${max} or more. Form 1099-NEC is due ${due(y.year)}.` : `Nobody on this list was paid ${max} or more.`}</p>
 ${need.length ? `<h2>Paid ${max} or more</h2>${table(need)}` : ''}${rest.length ? `<h2>Paid less than ${max}</h2>${table(rest)}` : ''}
 <footer>${y.unnamed ? `${y.unnamed} ${y.unnamed === 1 ? 'payment' : 'payments'} (${Y.money(y.unnamedCents)}) ${y.unnamed === 1 ? 'doesn’t' : 'don’t'} say who was paid and ${y.unnamed === 1 ? 'isn’t' : 'aren’t'} counted. ` : ''}Counts money paid from the bank accounts in these statements. Card and app payments are left out because the card company or app usually reports them. Cash and accounts that aren’t here are missing. Rent usually goes on Form 1099-MISC. ${y.year > 2026 ? `The IRS may have raised the ${max} limit for ${y.year}, so check it. ` : ''}This is a starting point, not tax advice. Prepared with Importoro on ${esc(today)}.</footer></body></html>`;
   }
-  return { payee, onCard, limit, due, build, chosen, over, note, sheet, report, dollars };
+  return { payee, onCard, limit, due, build, chosen, over, unsure, note, sheet, report, dollars };
 }));

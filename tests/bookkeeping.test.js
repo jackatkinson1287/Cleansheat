@@ -203,12 +203,16 @@ test('contractor totals add up one year, one payee and only bank payments', () =
   assert.deepEqual([by['ACME STEEL INC'].likely, y.unnamed, y.unnamedCents], [false, 1, 40000]);
   assert.equal(y.people.length, 5);
   assert.deepEqual(K.over(y).map((p) => p.name), ['Dana Reid', 'SAMS PLUMBING LLC']);
+  const loose = K.build([pay('05/01/2026', 'LOPEZ DESIGN LLC DES:PAYMENT ID:12', -2400), pay('05/02/2026', 'MONTHLY SERVICE FEE', -15)], 'MDY').years[0];
+  const told = K.build([pay('05/01/2026', 'CHECK 7', -2400, { answer: 'New laptop from Dell', category: 'Equipment' }), pay('05/01/2026', 'CHECK 8', -2400, { answer: 'IRS', category: 'Taxes & licenses' })], 'MDY').years[0];
+  assert.deepEqual([told.people.map((p) => p.name), K.over(told).length, K.unsure(told).length], [['New laptop from Dell'], 0, 1]);
+  assert.deepEqual([loose.people.length, K.over(loose).length, K.unsure(loose).length, K.note(loose.people[0], 2026)], [1, 0, 1, 'Tick this if it was for services or rent']);
   assert.equal(K.over(y, { [by['ACME STEEL INC'].key]: true }).length, 3);
   assert.equal(K.over(r.years[1]).length, 1); // $600 before 2026
   assert.ok(K.onCard('chase_visa-2026.csv', []) && K.onCard('a.csv', [{ category: 'Credit card payment', amount: 50 }]) && !K.onCard('checking.csv', [{ category: 'Credit card payment', amount: -50 }]) && !K.onCard('discarded.csv', []));
   assert.deepEqual([K.due(2025), K.due(2026)], ['February 2, 2026', 'February 1, 2027']);
   const html = K.report(y, {}, 'Maple & Co', 'today');
-  assert.match(html, /2026: Maple &amp; Co[\s\S]*2 were paid \$2,000 or more\. Form 1099-NEC is due February 1, 2027/);
+  assert.match(html, /2026: Maple &amp; Co[\s\S]*2 people or businesses were paid \$2,000 or more\. Form 1099-NEC is due February 1, 2027/);
   assert.match(html, /1 payment \(400\.00\) doesn’t say who was paid/);
   assert.deepEqual(K.sheet(y)[1].slice(0, 4), ['Dana Reid', 2026, 1, '2500.00']);
 });
