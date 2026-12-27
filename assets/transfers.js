@@ -153,5 +153,5 @@
     return [['Amount', 'Left on', 'From', 'Description there', 'Arrived on', 'To', 'Description there', 'Kind']].concat(pairs.map((p) =>
       [(p.cents / 100).toFixed(2), p.out.date, p.out.account, p.out.text, p.in.date, p.in.account, p.in.text, p.kind]));
   }
-  return { find, marks, report, key, nameKey };
+  return { find, marks, report, key, nameKey, wording };
 }));

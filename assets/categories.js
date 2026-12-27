@@ -20,7 +20,7 @@
 
     // Fees and interest.
     ['Payment processing fees', 'out', ['stripe fee', 'stripe', 'square fee', 'sq fee', 'paypal fee', 'shopify payments fee', 'merchant fee', 'processing fee', 'transaction fee', 'moneris', 'clover fee', 'helcim']],
-    ['Bank fees', 'out', ['service charge', 'monthly fee', 'account fee', 'maintenance fee', 'overdraft', 'nsf', 'non-sufficient', 'insufficient funds', 'wire fee', 'atm fee', 'foreign transaction fee', 'fx fee', 'bank fee', 'annual fee', 'interest charge', 'interest charged', 'late fee', 'returned item']],
+    ['Bank fees', 'out', ['service charge', 'monthly fee', 'monthly service fee', 'account maintenance', 'maintenance charge', 'stop payment fee', 'account fee', 'maintenance fee', 'overdraft', 'nsf', 'non-sufficient', 'insufficient funds', 'wire fee', 'atm fee', 'foreign transaction fee', 'fx fee', 'bank fee', 'annual fee', 'interest charge', 'interest charged', 'late fee', 'returned item']],
     ['Interest income', 'in', ['interest paid', 'interest earned', 'interest payment', 'interest credit', 'interest']],
     ['Refund', 'in', ['refund~', 'revers~', 'return credit', 'chargeback', 'cashback', 'cash back', 'rebate']],
 

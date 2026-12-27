@@ -278,7 +278,7 @@
       const D = window.CleanSheetDocs;
       const k = D ? D.kind(bytes, file.name) : null;
       if (k === 'image') {
-        showLoading('Reading the text in your photo… The first photo downloads the text reader (about 6 MB), which can take up to a minute on a slow connection.');
+        showLoading('Reading the text in your photo… The first photo downloads the text reader (about 6 MB, or 20 MB if the photo is hard to read), which can take a minute or more on a slow connection.');
         try {
           const r = await D.readImage(new Blob([bytes], { type: file.type || '' }), progress);
           if (r.undecodable) {
@@ -311,7 +311,7 @@
         try {
           let pdf = await D.readPdf(bytes);
           if (pdf.scanned) {
-            showLoading('This PDF is a scan, so we’re reading the text in it… The first scan downloads the text reader (about 6 MB), which can take up to a minute on a slow connection.');
+            showLoading('This PDF is a scan, so we’re reading the text in it… The first scan downloads the text reader (about 6 MB, or 20 MB if the page is hard to read), which can take a minute or more on a slow connection.');
             const r = await D.readScannedPdf(bytes, progress);
             if (r.unreadable || r.rows.length < 2) { showError('We couldn’t find a table in this scanned PDF. If the scan is faint or blurry, scan it again at 300 dpi, or download the statement as CSV, Excel or a text PDF instead.'); return; }
             const notes = ['This PDF is a scan, so we read the text in it' + (r.pagesRead < r.pageCount ? ' (the first ' + r.pagesRead + ' of ' + r.pageCount + ' pages)' : '') + '. Numbers read from scans can be wrong, so compare the preview with your original.'];
@@ -386,7 +386,7 @@
   let collector = null;
   function setFile(name, text, size, note, source) {
     if (collector) { collector({ name, text, size, note, source }); return; }
-    current = { name, text, note, figures: source && source.figures, ocr: !!(source && source.ocr), card: !!(source && source.card), unsure: (source && source.unsure) || [], parts: (source && source.parts) || null, failed: (source && source.failed) || [], moves: null, refused: new Set(), answers: {}, receipts: [] };
+    current = { name, text, note, figures: source && source.figures, ocr: !!(source && source.ocr), card: !!(source && source.card), unsure: (source && source.unsure) || [], parts: (source && source.parts) || null, failed: (source && source.failed) || [], moves: null, refused: new Set(), answers: {}, receipts: [], picks: {} };
     older = null;
     $('optSwap').checked = $('optFees').checked = false;
     applySetup();
@@ -1110,13 +1110,16 @@
   const Y = window.ImportoroYearCheck;
   const year = { parts: null, accounts: [], account: 0, order: 'MDY', from: null, to: null, report: null };
   function startYear() {
-    year.parts = null; year.report = null; year.accounts = []; current.moves = null;
+    year.parts = null; year.report = null; year.accounts = []; current.moves = null; current.onCard = null;
     if (preset() === 'quickbooks' && current.parts && current.parts.length > 1) {
       year.order = $('dateFormat').value;
       const parts = current.parts.map((p) => {
-        try { return { name: p.name, result: C.cleanCsv(p.text, { preset: 'quickbooks', qbLayout: '3', dateFormat: year.order, dedupe: false, repairAmounts: p.ocr, card: isCard(p) }) }; } catch (e) { return null; }
+        try { return { name: p.name, card: isCard(p), result: C.cleanCsv(p.text, { preset: 'quickbooks', qbLayout: '3', dateFormat: year.order, dedupe: false, repairAmounts: p.ocr, card: isCard(p) }) }; } catch (e) { return null; }
       }).filter(Boolean);
       current.moves = T.find(parts, year.order);
+      // Which rows of the combined file came from a card statement.
+      current.onCard = new Set();
+      parts.filter((p) => Tax.onCard(p.name, p.result.items, p.card || p.result.stats.cardFlipped)).forEach(({ result: r }) => r.rows.forEach((row, i) => current.onCard.add(T.key(row[0], Math.round(r.items[i].amount * 100), r.sources[i]))));
       // A gap is only a gap within one account, so each account is checked on its own.
       year.accounts = current.moves.accounts.map((a) => ({ label: a.label, parts: a.files.map((i) => parts[i]) }));
       if (year.accounts.length < 2) year.accounts = [{ label: '', parts }];
@@ -1175,7 +1178,7 @@
 
   // ---- Bookkeeping: transfers, monthly summary, client questions, receipts ----
   // Everything here works on bank and card files, and what it finds is worked out again whenever the file is cleaned again.
-  const T = window.ImportoroTransfers, S = window.ImportoroSummary, Q = window.ImportoroQuestions, R = window.ImportoroReceipts;
+  const T = window.ImportoroTransfers, S = window.ImportoroSummary, Q = window.ImportoroQuestions, R = window.ImportoroReceipts, Tax = window.ImportoroContractors;
   const Cats = window.CleanSheetCategories;
   const isBankResult = (r) => !!(r && r.sources && r.items && r.headers.indexOf('Date') === 0);
   const plural = (n, one, many) => n.toLocaleString() + ' ' + (n === 1 ? one : many);
@@ -1209,7 +1212,7 @@
     const rules = usage().isPro ? corrections() : {};
     return r.rows.map((row, i) => {
       const x = r.items[i], rule = M.find(rules, r.sources[i]);
-      return { date: row[0], amount: x.amount, source: r.sources[i], name: row[r.nameCol], category: x.category, own: !!x.own, known: !!(x.answer || x.edited || (rule && (rule.name || rule[M.side(x.amount)]))) };
+      return { date: row[0], amount: x.amount, source: r.sources[i], name: row[r.nameCol], category: x.category, own: !!x.own, answer: x.answer || '', known: !!(x.answer || x.edited || (rule && (rule.name || rule[M.side(x.amount)]))) };
     });
   }
   // Money moved between the person's own accounts is neither spending nor income.
@@ -1254,7 +1257,7 @@
     if (r === lastResult) changed.forEach(showRow);
   }
   function renderBooks() {
-    renderTransfers(); renderSummary(); renderQuestions(); renderReceipts();
+    renderTransfers(); renderSummary(); renderContractors(); renderQuestions(); renderReceipts();
   }
   // Used after a change that touches the marks or answers, without cleaning the file again.
   function redecorate() {
@@ -1309,6 +1312,53 @@
     if (!monthly || !usage().isPro) return;
     printPage(S.report(monthly, $('sumMonth').value === '' ? null : +$('sumMonth').value, $('sumClient').value.trim(), today()), 'Money in and out report');
   });
+
+  // What each contractor was paid in a year.
+  let taxes = null;
+  function renderContractors() {
+    const sign = $('optSwap').checked ? -1 : 1, card = isBankResult(lastResult) && !current.onCard && Tax.onCard(current.name, lastResult.items, current.card || lastResult.stats.cardFlipped);
+    const rows = isBankResult(lastResult) ? rowsNow(lastResult).map((x) => Object.assign(x, { card: current.onCard ? current.onCard.has(T.key(x.date, Math.round(x.amount * 100) * sign, x.source)) : card })) : [];
+    taxes = rows.length ? Tax.build(rows, $('dateFormat').value) : null;
+    const show = !!taxes && taxes.years.length > 0;
+    $('taxBox').classList.toggle('hidden', !show);
+    if (!show) return;
+    const pro = usage().isPro, sel = $('taxYear'), was = sel.value;
+    sel.replaceChildren(...taxes.years.map((y) => new Option(y.year, y.year)));
+    // January's statement alone shouldn't hide the year being filed: start on the year with the most payments.
+    const most = taxes.years.reduce((a, b) => (b.people.length > a.people.length ? b : a));
+    sel.value = taxes.years.some((y) => String(y.year) === was) ? was : most.year;
+    const y = taxYear(), n = Tax.over(y, current.picks).length, max = Tax.dollars(Tax.limit(y.year));
+    $('taxHeadline').textContent = n ? plural(n, 'person or business was', 'people or businesses were') + ' paid ' + max + ' or more in ' + y.year + '.' : 'Nobody was paid ' + max + ' or more in ' + y.year + ' in these statements.';
+    $('taxPro').classList.toggle('hidden', !pro);
+    $('taxTable').replaceChildren();
+    const lost = y.unnamed ? plural(y.unnamed, 'payment doesn’t', 'payments don’t') + ' say who was paid (' + Y.money(y.unnamedCents) + ' in all). ' : '';
+    if (!pro) { $('taxMsg').replaceChildren(lost, proLink(), ' to see each name and total, ready to print.'); return; }
+    const maybe = Tax.unsure(y, current.picks).length;
+    $('taxMsg').textContent = [maybe ? plural(maybe, 'other was', 'others were') + ' paid that much too, but the bank doesn’t say what for. Tick the ones who did work for you.' : '',
+      lost ? lost + 'Use “Questions for your client” below to find out, and they’ll be added here.' : ''].filter(Boolean).join(' ');
+    const t = $('taxTable'), head = t.createTHead().insertRow(), body = t.createTBody(), ticked = new Set(Tax.chosen(y, current.picks));
+    ['Paid to', 'Payments', 'Total', 'Count it'].forEach((h) => { const th = document.createElement('th'); th.scope = 'col'; th.textContent = h; head.appendChild(th); });
+    y.people.slice(0, 200).forEach((p) => {
+      const tr = body.insertRow(), who = tr.insertCell(), small = document.createElement('small'), box = document.createElement('input');
+      tr.className = ticked.has(p) ? '' : 'off';
+      small.className = 'tax-note'; small.textContent = Tax.note(p, y.year);
+      who.append(p.name, small);
+      tr.insertCell().textContent = p.count || '';
+      tr.insertCell().textContent = Y.money(p.cents);
+      box.type = 'checkbox'; box.checked = ticked.has(p); box.disabled = !p.cents; box.setAttribute('aria-label', 'Count ' + p.name);
+      box.addEventListener('change', () => {
+        current.picks[p.key] = box.checked; renderContractors();
+        const again = [...$('taxTable').querySelectorAll('input')].find((b) => b.getAttribute('aria-label') === 'Count ' + p.name);
+        if (again) again.focus();
+      });
+      tr.insertCell().appendChild(box);
+    });
+    $('taxPrint').disabled = $('taxSave').disabled = !ticked.size;
+  }
+  const taxYear = () => taxes.years.find((y) => String(y.year) === $('taxYear').value);
+  $('taxYear').addEventListener('change', renderContractors);
+  $('taxPrint').addEventListener('click', () => { if (taxes && usage().isPro) printPage(Tax.report(taxYear(), current.picks, $('taxClient').value.trim(), today()), 'Contractor totals'); });
+  $('taxSave').addEventListener('click', () => { if (taxes && usage().isPro) saveCsv('_contractors_' + $('taxYear').value + '.csv', Tax.sheet(taxYear(), current.picks)); });
 
   // Payments nobody can identify, for the client to explain.
   const least = () => Math.max(0, parseFloat($('askLeast').value) || 0);

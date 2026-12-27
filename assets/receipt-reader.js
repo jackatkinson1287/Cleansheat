@@ -23,9 +23,10 @@ function tensor(g, w, h, mean, std) {
 }
 
 // Lines of print, each as a tilted box: centre, length, height and angle, in the photo's own pixels.
-async function findLines(det, img) {
+async function findLines(det, img, page) {
   const small = Math.min(img.width, img.height), long = Math.max(img.width, img.height);
-  const scale = Math.min(small < 736 ? 736 / small : Math.max(736 / small, 960 / long), 2400 / long);
+  // A statement page has far smaller print for its size than a receipt.
+  const scale = page ? 1920 / long : Math.min(small < 736 ? 736 / small : Math.max(736 / small, 960 / long), 2400 / long);
   const w = Math.max(32, Math.round(img.width * scale / 32) * 32), h = Math.max(32, Math.round(img.height * scale / 32) * 32);
   const [, g] = canvas(w, h); g.drawImage(img, 0, 0, w, h);
   const map = Object.values(await det.run({ [det.inputNames[0]]: tensor(g, w, h, [0.485, 0.456, 0.406], [0.229, 0.224, 0.225]) }))[0].data;
@@ -68,13 +69,14 @@ async function readLine(rec, letters, img, b) {
   g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#808080'; if (pad > w) g.fillRect(w, 0, pad - w, h);
   const out = Object.values(await rec.run({ [rec.inputNames[0]]: tensor(g, pad, h, [0.5, 0.5, 0.5], [0.5, 0.5, 0.5]) }))[0], [, steps, size] = out.dims;
   let text = '', last = 0, sure = 0, n = 0;
+  const at = [], how = []; // where each letter sits along the line, 0 to 1, and how sure the model is of it
   for (let t = 0; t < steps; t++) {
     let k = 0, best = -1;
     for (let c = 0; c < size; c++) { const v = out.data[t * size + c]; if (v > best) { best = v; k = c; } }
-    if (k && k !== last) { text += k - 1 < letters.length ? letters[k - 1] : ' '; sure += best; n++; }
+    if (k && k !== last) { const c = k - 1 < letters.length ? letters[k - 1] : ' '; text += c; for (let i = 0; i < c.length; i++) { at.push((t + 0.5) / steps * pad / w); how.push(best); } sure += best; n++; }
     last = k;
   }
-  return n && sure / n >= 0.5 ? text.trim() : '';
+  return n && sure / n >= 0.5 ? { text, at, how } : null;
 }
 
 /* Words on the same printed line go together, left to right, so "TOTAL" and its figure stay side by side. */
@@ -89,16 +91,28 @@ function layOut(words) {
   return lines.map((l) => l.sort((a, b) => a.x - b.x).map((b) => b.text).join('  ')).join('\n');
 }
 
+/* A line cut into words, each with its place on the page, in the shape the table finder expects. */
+function toWords(b, { text, at, how }) {
+  const cos = Math.cos(b.a), sin = Math.sin(b.a), half = b.len / Math.max(1, text.length) / 2, high = b.tall * 0.72, words = [];
+  for (const m of text.matchAll(/\S+/g)) {
+    const i = m.index, j = i + m[0].length - 1, u0 = (at[i] - 0.5) * b.len - half, u1 = (at[j] - 0.5) * b.len + half, u = (u0 + u1) / 2;
+    const y = b.y + u * sin;
+    words.push({ text: m[0], confidence: 100 * Math.min(...how.slice(i, j + 1)), bbox: { x0: b.x + u0 * cos, x1: b.x + u1 * cos, y0: y - high / 2, y1: y + high / 2 } });
+  }
+  const dx = b.len / 2 * cos, dy = b.len / 2 * sin, y = b.y + high / 2;
+  return { words, baseline: { x0: b.x - dx, x1: b.x + dx, y0: y - dy, y1: y + dy }, rowAttributes: { rowHeight: b.tall * 0.8 } };
+}
+
 self.onmessage = async (e) => {
-  const { id, img } = e.data;
+  const { id, img, page } = e.data;
   try {
     const { det, rec, letters } = await load();
-    const boxes = await findLines(det, img), words = [];
+    const boxes = await findLines(det, img, page), words = [], lines = [];
     for (const [i, b] of boxes.entries()) {
-      const text = await readLine(rec, letters, img, b);
-      if (text) words.push(Object.assign(b, { text }));
+      const line = await readLine(rec, letters, img, b);
+      if (line && line.text.trim()) { if (page) lines.push(toWords(b, line)); words.push(Object.assign(b, { text: line.text.trim() })); }
       if (i % 5 === 0) self.postMessage({ id, progress: (i + 1) / boxes.length });
     }
-    self.postMessage({ id, text: layOut(words) });
+    self.postMessage({ id, text: layOut(words), lines });
   } catch (err) { self.postMessage({ id, error: String(err && err.message || err) }); } finally { img.close(); }
 };

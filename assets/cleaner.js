@@ -487,6 +487,29 @@
     return { checked: best.ok.size + best.bad.size, ok: best.ok.size, bad: [...best.bad].sort((a, b) => a - b), unchecked: n - best.ok.size - best.bad.size, reverse: best.reverse, sign: best.sign };
   }
 
+  // A faxed page can lose most of its minus signs, and then no way of adding up fits. The balances still
+  // step by exactly the printed amounts, so when nearly all of them do, the steps say which way each one went.
+  function lostSigns(amounts, balances, opening) {
+    const n = amounts.length;
+    for (const reverse of [false, true]) {
+      const order = [...Array(n).keys()]; if (reverse) order.reverse();
+      let prev = reverse || opening == null ? null : opening, same = 0, seen = 0;
+      const ok = [], bad = [];
+      for (const i of order) {
+        const b = balances[i];
+        if (b === null || Number.isNaN(b)) { prev = null; continue; }
+        if (prev !== null) {
+          seen++;
+          if (Math.abs(Math.abs(b - prev) - Math.abs(amounts[i])) < 0.005) same++;
+          (Math.abs(prev + amounts[i] - b) < 0.005 ? ok : bad).push(i);
+        }
+        prev = b;
+      }
+      if (seen >= 5 && same >= seen * 0.7) return { checked: seen, ok: ok.length, bad: bad.sort((a, b) => a - b), unchecked: n - seen, reverse, sign: 1 };
+    }
+    return null;
+  }
+
   // When a photo or scan misreads a digit, the statement's own balances say what it should be.
   // Only fixes that change one digit (or a lost minus sign) are made, and only when the balances
   // on both sides of the row are themselves consistent. Returns [{ row, from, to }] and, for a
@@ -501,6 +524,7 @@
     const oneOff = (a, b) => {
       const x = Math.abs(a).toFixed(2), y = Math.abs(b).toFixed(2);
       if (Math.sign(a) !== Math.sign(b) && x === y) return true;      // minus sign lost
+      if (Math.abs(Math.abs(a) / 100 - Math.abs(b)) < 0.001) return true;  // decimal point lost
       if (Math.sign(a) !== Math.sign(b) || x.length !== y.length) return false;
       let d = 0; for (let k = 0; k < x.length; k++) if (x[k] !== y[k]) d++;
       return d === 1;
@@ -1235,6 +1259,7 @@
       opening = qbOpening;
       amounts = finalRows.map((r) => rowMeta.get(r).amt);
       let check = checkBalances(amounts, balances, opening);
+      if (!check && opt.repairAmounts) check = lostSigns(amounts, balances, opening);
       if (check && check.bad.length && opt.repairAmounts) {
         const fixes = repairWithBalances(amounts, balances, opening, check);
         {
@@ -1245,7 +1270,7 @@
             else { row[ci] = f.to > 0 ? formatMoney(f.to) : ''; row[di2] = f.to < 0 ? formatMoney(-f.to) : ''; }
           });
           stats.repaired = fixes;
-          check = checkBalances(amounts, balances, opening) || check;
+          check = checkBalances(amounts, balances, opening);
         }
       }
       stats.balanceCheck = check;
