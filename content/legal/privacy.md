@@ -1,0 +1,79 @@
+---
+title: Privacy policy
+url: /legal/privacy/
+meta_description: What Importoro does with your files and your information, who else is involved, how long things are kept, and how to ask us to delete them.
+---
+# Privacy policy
+
+Last updated: [TO FILL IN: date this goes live]
+
+## The short version
+
+- **Your files stay on your computer.** Bank statements, receipts and supplier files are opened and cleaned inside your browser. They are not sent to us or to anyone else, so we cannot see them, keep them or lose them.
+- **We don't sell your information and we don't show ads.** There are no advertising or cross-site tracking cookies.
+- **If you buy Pro, Stripe handles the payment.** We can see your name, email and subscription, but never your full card number.
+- **Questions or requests:** [support@importoro.com](mailto:support@importoro.com).
+
+## Who we are
+
+Importoro is run by [TO FILL IN: legal or registered business name], [TO FILL IN: business mailing address], Canada. We are responsible for the information described on this page. The person in charge of privacy can be reached at [support@importoro.com](mailto:support@importoro.com).
+
+## What we collect and why
+
+| What | When | Why |
+|---|---|---|
+| Name, email, billing details, subscription and payment history. For cards, only the last 4 digits, brand and expiry date | When you buy Pro. You give these to Stripe | To take payment, unlock Pro, send receipts and keep tax records |
+| The email and the last 4 card digits or invoice number you type into Log in | When you log in to Pro on another browser | To check with Stripe that the subscription is yours. We use them for that check and don't save them |
+| Your IP address, browser type and the pages requested | Every visit, as with any website | To deliver the site, keep it secure and limit repeated login attempts |
+| Page speed, page address, referring page, and general browser, device and country details | On most visits, through Cloudflare Web Analytics | To see how many people visit and whether pages load quickly |
+| Whatever you write to us | When you email support | To answer you and keep a record of the conversation |
+
+We don't collect the contents of the files you clean. Please don't email us a real bank statement. If you need help with a file, describe the problem or send a made-up example.
+
+If the information comes from outside Canada and the law there asks for a legal reason, ours are: carrying out our agreement with you (Pro and logging in), our legitimate interest in a site that is secure and works well (security, analytics and support), and legal duties (tax records).
+
+## Information about your own clients
+
+If you are a bookkeeper, your clients' files stay on your computer too. Names, corrections and settings you save are kept in your browser, not with us. You are still responsible for having your clients' permission to work with their records, and for keeping your own computer secure.
+
+## Who else is involved
+
+We use these companies to run Importoro. Each one only gets what it needs for its part.
+
+- **Cloudflare** hosts the site, protects it and measures page speed. [Cloudflare's privacy policy](https://www.cloudflare.com/privacypolicy/)
+- **Stripe** takes payments and runs the page where you manage or cancel Pro. [Stripe's privacy policy](https://stripe.com/privacy)
+- **Google Workspace** holds the emails you send us. [Google's privacy policy](https://policies.google.com/privacy)
+
+These companies may store or handle information outside Canada, including in the United States, where local laws apply and authorities there may be able to ask for it.
+
+We may also share information if the law requires it, or with a new owner if the business is sold. In that case this policy keeps applying until you are told otherwise.
+
+## Cookies and browser storage
+
+We only use cookies to keep Pro customers logged in, and your browser's own storage to remember your settings. The full list is on the [cookies page](/legal/cookies/).
+
+## How long things are kept
+
+- **Your files:** never kept by us.
+- **Settings saved in your browser:** until you clear them.
+- **Pro login:** the cookie lasts up to one year from your last check, or until your subscription ends.
+- **Payment and subscription records:** as long as tax and accounting law requires, which in Canada is generally six years after the tax year they relate to.
+- **Support emails:** as long as we need them to help you and to keep ordinary business records. You can ask us to delete yours sooner.
+
+## Your choices and rights
+
+You can ask us what information we have about you, ask for a copy, have mistakes corrected, have it deleted, or object to how we use it. Email [support@importoro.com](mailto:support@importoro.com). We will reply within 30 days and may need to confirm who you are first. Some payment records have to be kept by law even if you ask us to delete them.
+
+If you're not happy with our answer, you can complain to the [Office of the Privacy Commissioner of Canada](https://www.priv.gc.ca/en/report-a-concern/) or to the privacy authority where you live.
+
+## Security
+
+The best protection is that your files never reach us. The site is served over an encrypted connection, the Pro cookie is signed and can't be read by scripts on the page, and card details go straight to Stripe. No system is perfect. If a breach of information we hold creates a real risk of significant harm to you, we will tell you and the authorities as the law requires.
+
+## Children
+
+Importoro is a business tool and is not meant for anyone under 18.
+
+## Changes
+
+If we change this policy we will update the date at the top. If a change matters to Pro customers, we will email them before it takes effect.
