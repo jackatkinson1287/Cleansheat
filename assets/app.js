@@ -378,7 +378,7 @@
   let collector = null;
   function setFile(name, text, size, note, source) {
     if (collector) { collector({ name, text, size, note, source }); return; }
-    current = { name, text, note, figures: source && source.figures, ocr: !!(source && source.ocr), card: !!(source && source.card), unsure: (source && source.unsure) || [], parts: (source && source.parts) || null, failed: (source && source.failed) || [], moves: null, refused: new Set(), answers: {}, receipts: [], picks: {} };
+    current = { name, text, note, figures: source && source.figures, ocr: !!(source && source.ocr), card: !!(source && source.card), unsure: (source && source.unsure) || [], parts: (source && source.parts) || null, failed: (source && source.failed) || [], moves: null, refused: new Set(), answers: {}, receipts: [], picks: {}, books: null, keep: {} };
     older = null;
     $('optSwap').checked = $('optFees').checked = false;
     applySetup();
@@ -852,14 +852,14 @@
   }
 
   function download() {
-    if (!lastResult || !current) return;
+    if (!lastResult || !current || nothingNew()) return;
     const u = usage();
     // Downloading the same file again (say, after fixing a cell) doesn't use another free file.
     const fileKey = current.name + '|' + current.text.length;
     const again = store('cs_last') === fileKey;
     if (!u.isPro && u.remaining === 0 && !again) { renderPaywall(); return; }
     const name = clientPrefix() + current.name.replace(/\.(csv|tsv|txt|xlsx|xlsm|pdf|docx|jpe?g|png|heic|heif|webp|gif|tiff?|bmp)$/i, '') + '_cleaned.csv';
-    const csv = lastResult.edited ? C.serializeCSV([lastResult.headers].concat(lastResult.rows), lastResult.stats.lineEnding) : lastResult.csv;
+    const csv = csvOf(lastResult);
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -1063,10 +1063,12 @@
       qbo.msg.append(a, '. Your CSV download above is still free.');
       return;
     }
+    if (nothingNew()) return;
     if (current.typeChosen) store('io_qbo_type', qbo.type.value);
     store('io_qbo_acct', qbo.acct.value); store('io_qbo_cur', qbo.cur.value);
+    const fresh = newRows(lastResult);
     const make = (keep, type, number) => {
-      const only = (list) => (list && keep ? list.filter((_, i) => keep(i)) : list);
+      const only = (list) => (list && (keep || fresh) ? list.filter((_, i) => (!keep || keep(i)) && (!fresh || fresh(i))) : list);
       return window.ImportoroQBO.toQBO(lastResult.headers, only(lastResult.rows), {
         dateFormat: $('dateFormat').value, accountType: type, accountId: number, currency: qbo.cur.value, balances: only(lastResult.balances), sources: only(lastResult.sources),
       });
@@ -1090,6 +1092,7 @@
     let count = 0, skipped = from.filter((n) => n === -1).length;
     list.forEach((a, n) => {
       let out;
+      if (from.some((x) => x === n) && from.every((x, i) => x !== n || inBooks.out.has(i))) return; // all of it is in QuickBooks already
       try { out = make((i) => from[i] === n, a.type || 'CHECKING', a.number); } catch (e) { skipped += from.filter((x) => x === n).length; return; }
       count += out.count; skipped += out.skipped;
       const base = a.label.replace(/\.[a-z0-9]{2,5}$/i, '').replace(/[^\w -]+/g, '').trim() || 'account-' + (n + 1);
@@ -1200,7 +1203,7 @@
 
   // ---- Bookkeeping: transfers, monthly summary, client questions, receipts ----
   // Everything here works on bank and card files, and what it finds is worked out again whenever the file is cleaned again.
-  const T = window.ImportoroTransfers, S = window.ImportoroSummary, Q = window.ImportoroQuestions, R = window.ImportoroReceipts, Tax = window.ImportoroContractors;
+  const T = window.ImportoroTransfers, S = window.ImportoroSummary, Q = window.ImportoroQuestions, R = window.ImportoroReceipts, Tax = window.ImportoroContractors, In = window.ImportoroInBooks;
   const Cats = window.ImportoroCategories;
   const isBankResult = (r) => !!(r && r.sources && r.items && r.headers.indexOf('Date') === 0);
   const plural = (n, one, many) => n.toLocaleString() + ' ' + (n === 1 ? one : many);
@@ -1279,7 +1282,7 @@
     if (r === lastResult) changed.forEach(showRow);
   }
   function renderBooks() {
-    renderTransfers(); renderSummary(); renderContractors(); renderQuestions(); renderReceipts();
+    renderTransfers(); renderSummary(); renderContractors(); renderQuestions(); renderReceipts(); renderInBooks(); renderTodo();
   }
   // Used after a change that touches the marks or answers, without cleaning the file again.
   function redecorate() {
@@ -1357,7 +1360,7 @@
     if (!pro) { $('taxMsg').replaceChildren(lost, proLink(), ' to see each name and total, ready to print.'); return; }
     const maybe = Tax.unsure(y, current.picks).length;
     $('taxMsg').textContent = [maybe ? plural(maybe, 'other was', 'others were') + ' paid that much too, but the bank doesn’t say what for. Tick the ones who did work for you.' : '',
-      lost ? lost + 'Use “Questions for your client” below to find out, and they’ll be added here.' : ''].filter(Boolean).join(' ');
+      lost ? lost + 'Use “Questions for your client” to find out, and they’ll be added here.' : ''].filter(Boolean).join(' ');
     const t = $('taxTable'), head = t.createTHead().insertRow(), body = t.createTBody(), ticked = new Set(Tax.chosen(y, current.picks));
     ['Paid to', 'Payments', 'Total', 'Count it'].forEach((h) => { const th = document.createElement('th'); th.scope = 'col'; th.textContent = h; head.appendChild(th); });
     y.people.slice(0, 200).forEach((p) => {
@@ -1489,7 +1492,7 @@
           file.receipts.push({ name: f.name, bytes, text, read: R.read(text, $('dateFormat').value) });
         } catch (e) { bad.push(f.name); }
         if (current !== file) return; // a different statement was added
-        if (lastResult) renderReceipts();
+        if (lastResult) { renderReceipts(); renderTodo(); }
       }
     } finally { reading = false; $('recAdd').disabled = false; }
     if (!lastResult) return;
@@ -1506,6 +1509,168 @@
     files.push({ name: 'Payments without a receipt.csv', text: csv(missingRows(st)) });
     saveFile(clientPrefix() + current.name.replace(/\.[a-z0-9]{2,5}$/i, '') + '_receipts.zip', window.ImportoroZip.makeZip(files), 'application/zip');
   });
+
+  // ---- Already in QuickBooks ------------------------------------------------
+  // The statement is compared with the account's own list, and payments already there are left out of every download.
+  let inBooks = { found: [], out: new Set() };
+  const booksApp = () => (/^xero/.test($('qbLayout').value) ? 'Xero' : 'QuickBooks');
+  function renderInBooks(message) {
+    const show = isBankResult(lastResult) && lastResult.rows.length > 0, pro = usage().isPro;
+    inBooks = { found: [], out: new Set() };
+    $('bookBox').classList.toggle('hidden', !show);
+    if (show && pro && current.books) {
+      const order = $('dateFormat').value, rows = rowsNow(lastResult), ids = Q.refs(rows), from = lastResult.accounts && lastResult.accounts.from;
+      inBooks.found = In.match(rows.map((x, i) => ({ i, day: Y.dayOf(x.date, order), cents: Math.round((x.amount || 0) * 100), text: x.source, account: from ? from[i] + 1 : 0 })), current.books.entries)
+        .map((m) => { const id = ids[m.i]; return Object.assign(m, { id, row: rows[m.i], asked: !m.sure && current.keep[id] === undefined, out: current.keep[id] === undefined ? m.sure : !current.keep[id] }); });
+      inBooks.found.forEach((m) => { if (m.out) inBooks.out.add(m.i); });
+    }
+    const left = inBooks.out.size, all = show ? lastResult.rows.length : 0;
+    els.download.textContent = left ? 'Download the ' + plural(all - left, 'new row', 'new rows') + ' as CSV' : 'Download cleaned CSV';
+    if (!show) return;
+    document.querySelectorAll('.book-app').forEach((x) => { x.textContent = booksApp(); });
+    const asked = inBooks.found.filter((m) => m.asked).length, on = pro && current.books;
+    $('bookHeadline').textContent = !on ? '' : left ? plural(left, 'payment is', 'payments are') + ' already in ' + booksApp() + ', so ' + (left === 1 ? 'it’s' : 'they’re') + ' left out of your download.' : 'Nothing is left out of your download.';
+    $('bookHeadline').classList.toggle('good', !asked);
+    $('bookHow').classList.toggle('hidden', !!on);
+    $('bookPro').classList.toggle('hidden', !pro);
+    $('bookLoad').replaceChildren(on ? 'Use a different list' : 'Add the list from ' + booksApp());
+    const t = $('bookTable'); t.replaceChildren();
+    if (!pro) { $('bookMsg').replaceChildren(proLink(), ' to leave out payments you’ve already entered, so nothing is added twice.'); return; }
+    const notes = [message];
+    if (on) {
+      const b = current.books, days = rowsNow(lastResult).map((x) => Y.dayOf(x.date, $('dateFormat').value)).filter((d) => d !== null), last = days.reduce((a, d) => Math.max(a, d), -Infinity), first = days.reduce((a, d) => Math.min(a, d), Infinity);
+      if (asked) notes.push(plural(asked, 'payment has', 'payments have') + ' the same amount as one in ' + booksApp() + ', but the name or date doesn’t match. ' + (asked === 1 ? 'It stays' : 'They stay') + ' in your download unless you leave ' + (asked === 1 ? 'it' : 'them') + ' out.');
+      if (b.to < last - 5 || b.from > first + 5) notes.push('The list from ' + booksApp() + ' covers ' + Y.dayName(b.from) + ' to ' + Y.dayName(b.to) + '. If more has been entered outside those dates, export a longer list.');
+    }
+    $('bookMsg').replaceChildren(notes.filter(Boolean).join(' '));
+    if (!inBooks.found.length) return;
+    const head = t.createTHead().insertRow(), body = t.createTBody();
+    ['On the statement', 'In ' + booksApp(), 'Amount', ''].forEach((h) => { const th = document.createElement('th'); th.scope = 'col'; th.textContent = h; head.appendChild(th); });
+    const two = (tr, name, date) => { const small = document.createElement('small'); small.className = 'tax-note'; small.textContent = date; tr.insertCell().append(String(name).slice(0, 60), small); };
+    // Anything to decide comes first.
+    inBooks.found.slice().sort((a, b) => b.asked - a.asked).slice(0, 200).forEach((m) => {
+      const tr = body.insertRow(), cell = document.createElement('span');
+      tr.className = m.out ? 'off' : '';
+      two(tr, m.row.source, m.row.date); two(tr, m.entry.text, m.entry.date);
+      // A phone has no room for the second column, so it goes under the first.
+      const under = document.createElement('small'); under.className = 'tax-note book-match';
+      under.textContent = 'In ' + booksApp() + ': ' + m.entry.text.slice(0, 60) + ', ' + m.entry.date; tr.cells[0].append(under);
+      tr.insertCell().textContent = C.formatMoney(m.row.amount);
+      [['Leave out', false], ['Keep', true]].filter(([, keep]) => m.asked || keep === m.out).forEach(([label, keep]) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'link-btn'; b.textContent = label; b.setAttribute('aria-label', label + ': ' + m.row.source);
+        b.addEventListener('click', () => {
+          current.keep[m.id] = keep; renderInBooks();
+          const again = [...$('bookTable').querySelectorAll('button')].find((x) => x.getAttribute('aria-label').endsWith(': ' + m.row.source));
+          if (again) again.focus();
+        });
+        cell.append(b, ' ');
+      });
+      tr.insertCell().append(cell);
+    });
+    if (inBooks.found.length > 200) $('bookMsg').append(' Showing 200 of ' + inBooks.found.length.toLocaleString() + '.');
+  }
+  $('bookLoad').addEventListener('click', () => $('bookFile').click());
+  $('bookFile').addEventListener('change', async () => {
+    const f = $('bookFile').files[0]; $('bookFile').value = '';
+    if (!f || !isBankResult(lastResult) || collector || !usage().isPro) return;
+    const read = await readBeside(f);
+    if (!read) return;
+    const got = read.error ? read : In.read(C.parseCSV(read.text).rows, $('dateFormat').value);
+    if (!got.error) { current.books = got; current.keep = {}; }
+    renderInBooks(got.error || ''); renderTodo();
+  });
+  // The rows of one download that aren't in QuickBooks yet. The combined file knows its rows; one statement of it is matched by what the row says.
+  function newRows(r) {
+    if (!inBooks.out.size) return null;
+    if (r === lastResult) return (i) => !inBooks.out.has(i);
+    const sign = $('optSwap').checked ? -1 : 1, id = (x, i) => T.key(x.rows[i][0], Math.round(x.items[i].amount * 100) * sign, x.sources[i]), out = new Map(), stay = new Set();
+    lastResult.rows.forEach((_, i) => { const k = id(lastResult, i); if (inBooks.out.has(i)) out.set(k, (out.get(k) || 0) + 1); else stay.add(k); });
+    // The same payment on two cards, only one of them entered: this file can't tell which, so it keeps the row.
+    return (i) => { const k = id(r, i), n = out.get(k) || 0; if (!n || (stay.has(k) && lastResult.accounts)) return true; if (stay.has(k)) out.set(k, n - 1); return false; };
+  }
+  function csvOf(r) {
+    const keep = newRows(r);
+    if (!keep) return r.edited ? C.serializeCSV([r.headers].concat(r.rows), r.stats.lineEnding) : r.csv;
+    return C.serializeCSV([r.headers].concat(r.rows.filter((_, i) => keep(i))), r.stats.lineEnding);
+  }
+  // With nothing new to add, a file with only headings would look like a mistake.
+  function nothingNew() {
+    if (!lastResult || !lastResult.rows.length || inBooks.out.size < lastResult.rows.length) return false;
+    flash('Everything here is already in ' + booksApp() + ', so there’s nothing to download');
+    return true;
+  }
+
+  // ---- To-do list -----------------------------------------------------------
+  // One line for each bookkeeping tool: what needs attention, what's done, and the reports. A line opens its tool.
+  const TOOLS = { yearBox: yearLine, askBox: askLine, moveBox: moveLine, bookBox: bookLine, feeBox: feeLine, recBox: receiptLine, sumBox: () => ['extra', 'Money in and out, month by month'], taxBox: () => ['extra', 'What each contractor was paid'] };
+  const todo = { file: null, items: Object.keys(TOOLS).map((id, order) => {
+    const li = document.createElement('li'), button = document.createElement('button'), text = document.createElement('span'), title = document.createElement('b'), tool = document.createElement('small'), panel = document.createElement('div');
+    button.type = 'button'; button.setAttribute('aria-controls', id + 'Panel'); panel.id = id + 'Panel';
+    text.append(title, tool); button.append(text); panel.append($(id)); li.append(button, panel);
+    const item = { id, order, li, button, title, tool, panel, open: false };
+    button.addEventListener('click', (e) => { e.stopPropagation(); item.open = !item.open; renderTodo(); button.focus(); });
+    li.dataset.order = order; $('todoExtra').append(li);
+    return item;
+  }) };
+  function yearLine() {
+    const now = +$('yearAccount').value || 0, bad = [];
+    year.accounts.forEach((a, i) => { const r = i === now ? year.report : Y.check(a.parts, year.order); if (r.problems.length) bad.push({ label: a.label, problems: r.problems }); });
+    if (!bad.length) return ['done', year.accounts.length > 1 ? 'Every account passed the year check' : Y.headline(year.report)];
+    const all = bad.flatMap((a) => a.problems), gone = new Set();
+    all.filter((p) => p.kind === 'missing').forEach((p) => { for (let m = p.from; m <= p.to; m++) gone.add(m); }); // the same month missing in two accounts is one month
+    const title = gone.size === 1 ? Y.monthName([...gone][0]) + ' is missing' : gone.size ? gone.size + ' months are missing' : all.every((p) => p.kind === 'break') ? 'Balances don’t meet between statements' : plural(all.length, 'thing', 'things') + ' to check in your statements';
+    return ['now', title, bad.map((a) => a.label).filter(Boolean).join(', ')];
+  }
+  function askLine() {
+    const n = Q.list(rowsNow(lastResult)).length;
+    return n ? ['now', plural(n, 'payment needs', 'payments need') + ' an answer from your client'] : ['done', 'Every payment is explained'];
+  }
+  function moveLine() {
+    if (!usage().isPro) { const n = current.moves.pairs.length; return ['now', plural(n, 'transfer is', 'transfers are') + ' counted as income and spending']; }
+    const n = transfersKept().length;
+    return ['done', n ? plural(n, 'transfer', 'transfers') + ' left out of income and spending' : 'No transfers marked'];
+  }
+  function bookLine() {
+    if (!usage().isPro || !current.books) return ['extra', 'Skip what’s already in ' + booksApp()];
+    const asked = inBooks.found.filter((m) => m.asked).length, n = inBooks.out.size;
+    if (asked) return ['now', plural(asked, 'payment', 'payments') + ' might already be in ' + booksApp()];
+    return ['done', n ? plural(n, 'payment', 'payments') + ' already in ' + booksApp() + ' left out' : 'Nothing here is in ' + booksApp() + ' yet'];
+  }
+  function feeLine() {
+    return usage().isPro && $('optFees').checked ? ['done', 'Sales and fees are on separate lines'] : ['extra', 'List ' + C.formatMoney(lastResult.stats.fees.total) + ' in fees separately from sales'];
+  }
+  function receiptLine() {
+    const n = receiptState().missing.length;
+    if (!usage().isPro || !current.receipts.length) return ['extra', 'Match receipts to ' + plural(n, 'payment', 'payments')];
+    return n ? ['now', plural(n, 'payment has', 'payments have') + ' no receipt'] : ['done', 'Every payment that needs a receipt has one'];
+  }
+  function renderTodo() {
+    if (todo.file !== current) { todo.file = current; todo.items.forEach((x) => { x.open = false; }); $('todoMore').open = false; }
+    const lists = { now: $('todoNow'), done: $('todoDone'), extra: $('todoExtra') }, count = { now: 0, done: 0, extra: 0 };
+    todo.items.forEach((x) => {
+      const show = !!lastResult && !$(x.id).classList.contains('hidden');
+      x.li.classList.toggle('hidden', !show);
+      if (!show) x.open = false;
+      const [state, title, detail] = show ? TOOLS[x.id]() : ['extra', ''];
+      if (show) count[state]++;
+      x.title.textContent = title;
+      x.tool.textContent = $(x.id).querySelector('strong').textContent + (detail ? ' · ' + detail : '') + (usage().isPro ? '' : ' · Pro');
+      x.button.className = 'todo-item ' + state;
+      x.button.setAttribute('aria-expanded', x.open);
+      x.panel.classList.toggle('hidden', !x.open);
+      // A tool someone is using stays where it is until they close it.
+      if (x.open || x.li.parentNode === lists[state]) return;
+      lists[state].insertBefore(x.li, [...lists[state].children].find((y) => +y.dataset.order > x.order) || null);
+    });
+    const extras = todo.items.filter((x) => x.li.parentNode === lists.extra && !x.li.classList.contains('hidden')).length;
+    $('todoBox').classList.toggle('hidden', !(count.now + count.done + count.extra));
+    $('todoTitle').textContent = count.now ? 'To do (' + count.now + ')' : els.notices.querySelector('.warn') ? 'Nothing else needs your attention' : 'Nothing needs your attention';
+    $('todoMore').classList.toggle('hidden', !extras);
+    $('todoMoreCount').textContent = extras;
+  }
+  // Changes made inside a tool can finish its line.
+  ['change', 'click'].forEach((type) => $('todoBox').addEventListener(type, () => renderTodo()));
 
   // ---- Price changes --------------------------------------------------------
   // This month's supplier list next to an earlier one. The summary is free; the list and downloads are Pro.
@@ -1584,7 +1749,7 @@
   // ---- One cleaned file per statement, in a zip ---------------------------
   // Alongside the combined file: each statement cleaned on its own, with the same choices.
   function downloadZip() {
-    if (!lastResult || !current || !current.parts) return;
+    if (!lastResult || !current || !current.parts || nothingNew()) return;
     const u = usage();
     const fileKey = current.name + '|' + current.text.length;
     const again = store('cs_last') === fileKey;
@@ -1594,9 +1759,9 @@
     for (const p of current.parts) {
       let r; try { r = C.cleanCsv(p.text, Object.assign({}, opt, { card: isCard(p) })); } catch (e) { continue; }
       decorate(r);
-      if (r.rows.length) files.push({ name: p.name.replace(/\.[a-z0-9]{2,5}$/i, '') + '_cleaned.csv', text: r.csv });
+      if (r.rows.length) files.push({ name: p.name.replace(/\.[a-z0-9]{2,5}$/i, '') + '_cleaned.csv', text: csvOf(r) });
     }
-    const combined = lastResult.edited ? C.serializeCSV([lastResult.headers].concat(lastResult.rows), lastResult.stats.lineEnding) : lastResult.csv;
+    const combined = csvOf(lastResult);
     files.push({ name: 'all-' + current.parts.length + '-combined_cleaned.csv', text: combined });
     const name = clientPrefix() + 'importoro-' + current.parts.length + '-files.zip';
     const url = URL.createObjectURL(new Blob([window.ImportoroZip.makeZip(files)], { type: 'application/zip' }));
