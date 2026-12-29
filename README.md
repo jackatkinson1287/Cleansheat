@@ -7,7 +7,9 @@ Served by the `cleansheet` Cloudflare Worker. Files are never uploaded: all clea
 - `index.html` – the page
 - `assets/cleaner.js` – the cleaning engine (no DOM, also loads in Node for tests)
 - `assets/app.js` – page logic: file reading, preview, free limit, Pro log-in. **Stripe link and price settings are at the top.**
-- `worker/index.mjs` – the only server code: checks Pro subscriptions with Stripe
+- `worker/index.mjs` – the server code: checks Pro subscriptions with Stripe, and passes on help questions
+- `worker/help.mjs`, `worker/help-facts.mjs` – the help chat and what it knows. **Update the facts when prices or features change.**
+- `assets/help.js`, `assets/help.css`, `assets/mask.mjs` – the Help button and chat on every page
 - `assets/styles.css` – styles
 - `tests/` – tests and sample files (not served; see `.assetsignore`)
 
@@ -24,3 +26,7 @@ On each visit the page asks Stripe, through the Worker, whether the subscription
 Cleaning runs in the browser, so this stops sharing and lapsed subscriptions, not someone who edits the page's code.
 
 The Worker needs one secret, `STRIPE_KEY`: a restricted Stripe key with **read** access to Checkout Sessions, Customers, Subscriptions, Prices and PaymentMethods, and nothing else. Set it in Cloudflare under Workers > cleansheet > Settings > Variables and Secrets. Replacing it signs everyone out until they log in again.
+
+## Help chat
+The Help button sends the visitor's typed question, and nothing else from the page, to `/api/help`. Card, account and phone numbers and email addresses are blanked out in the browser first, and again in the Worker. Cloudflare Workers AI answers from `worker/help-facts.mjs`; the text isn't stored or logged.
+It uses the `AI` binding, so there is no key. An answer costs about 12 to 15 neurons and Cloudflare includes 10,000 a day. On the Workers Free plan the chat stops for the day when they're used up and offers support@importoro.com instead. On Workers Paid, extra use is billed at $0.011 per 1,000 neurons.

@@ -1,4 +1,4 @@
-/* Importoro's only server code: it answers "is this browser Pro?".
+/* Importoro's server code: it answers "is this browser Pro?", and passes help questions to help.mjs.
    Files never come here. Stripe is the single source of truth, so nothing about customers is stored:
    every check asks Stripe whether the subscription is still running, which also covers renewals,
    failed payments and cancellations without a webhook.
@@ -6,10 +6,13 @@
    POST /api/claim  { sessionId }     straight after checkout: unlocks the browser that paid
    POST /api/login  { email, proof }  another browser: email + last 4 card digits (or a receipt's invoice number)
    GET  /api/pro                      is the subscription in this browser's cookie still running?
+   POST /api/help   { messages }      the help chat (see help.mjs)
 
    Secret:  STRIPE_KEY      a restricted Stripe key with read-only access (see README)
    Vars:    STRIPE_PRODUCT  the Pro product
             MANAGE_URL      Stripe's customer portal login page, once it is switched on */
+
+import { help } from './help.mjs';
 
 const COOKIE = '__Host-importoro_pro';
 // Readable by the page, holds nothing: tells it that asking /api/pro is worthwhile, even after a browser clears local storage.
@@ -136,6 +139,11 @@ export default {
     const url = new URL(request.url);
     if (!url.pathname.startsWith('/api/')) return new Response('Not found', { status: 404 });
     try {
+      if (url.pathname === '/api/help' && request.method === 'POST') {
+        const origin = request.headers.get('Origin');
+        if (origin !== url.origin) return json({ error: 'forbidden' }, 403);
+        return await help(request, env);
+      }
       if (!env.STRIPE_KEY) return json({ error: 'not-configured' }, 503);
       if (url.pathname === '/api/pro' && request.method === 'GET') return await status(request, env);
       if (request.method === 'POST' && (url.pathname === '/api/claim' || url.pathname === '/api/login')) {
