@@ -2,7 +2,7 @@
    what happened, the problem it causes, what we changed, and how to fix it. */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
-  else root.CleanSheetMessages = factory();
+  else root.ImportoroMessages = root.CleanSheetMessages = factory(); // old name kept until open branches move over
 }(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 

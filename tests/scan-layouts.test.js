@@ -34,8 +34,8 @@ test('Photos and scans: every row matches the known answer', { skip: !chromium &
         const b64 = fs.readFileSync(path.join(FX, meta.file)).toString('base64');
         const res = await page.evaluate(async ([b64, meta]) => {
           const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-          const pdf = meta.file.endsWith('.pdf') ? await CleanSheetDocs.readScannedPdf(bytes) : await CleanSheetDocs.readImage(new Blob([bytes]));
-          const r = CleanSheet.cleanCsv(CleanSheet.serializeCSV(pdf.rows), { preset: meta.preset, dateFormat: meta.dateFormat || 'MDY', qbLayout: '3', repairAmounts: true, card: pdf.card });
+          const pdf = meta.file.endsWith('.pdf') ? await ImportoroDocs.readScannedPdf(bytes) : await ImportoroDocs.readImage(new Blob([bytes]));
+          const r = Importoro.cleanCsv(Importoro.serializeCSV(pdf.rows), { preset: meta.preset, dateFormat: meta.dateFormat || 'MDY', qbLayout: '3', repairAmounts: true, card: pdf.card });
           return { rows: r.rows, warnings: r.stats.warnings, bc: r.stats.balanceCheck };
         }, [b64, meta]);
         // The card statement prints charges as positive numbers; they come out as money out.

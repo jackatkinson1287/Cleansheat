@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
-const SITE = 'https://cleansheet.cleansheet.workers.dev';
+const SITE = 'https://importoro.com';
 const SECTIONS = {
   tools: { label: 'Tools', hub: 'Tools' },
   banks: { label: 'Bank guides', hub: 'Bank statement guides' },
@@ -25,7 +25,7 @@ function frontMatter(src) {
 
 // Links to the live tool become relative, so pages work on previews and on a future domain.
 function localHref(href) {
-  return href.replace(/^https:\/\/cleansheet\.cleansheet\.workers\.dev/, '') || '/';
+  return href.replace(/^https:\/\/importoro\.com/, '') || '/';
 }
 
 function inline(text) {
@@ -186,7 +186,7 @@ function build() {
     const lines = body.split('\n');
     let ctaLabel = p.meta.cta || '';
     const kept = lines.filter((l) => {
-      const m = /^\s*\[([^\]]+)\]\((https:\/\/cleansheet\.cleansheet\.workers\.dev)?\/\?[^)]*\)\s*$/.exec(l);
+      const m = /^\s*\[([^\]]+)\]\((https:\/\/importoro\.com)?\/\?[^)]*\)\s*$/.exec(l);
       if (m) { ctaLabel = ctaLabel || m[1]; return false; }
       return true;
     });

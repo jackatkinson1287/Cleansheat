@@ -29,6 +29,6 @@ Drop the file (or several months at once, up to 24) into Importoro with QuickBoo
 
 Older months only available as PDF statements work too. Files never leave your browser. First 3 files each month are free.
 
-[Clean my Wells Fargo file](https://cleansheet.cleansheet.workers.dev/?preset=quickbooks&layout=3&categories=1&utm_source=seo&utm_medium=bank-page&utm_campaign=wells-fargo-quickbooks#tool)
+[Clean my Wells Fargo file](https://importoro.com/?preset=quickbooks&layout=3&categories=1&utm_source=seo&utm_medium=bank-page&utm_campaign=wells-fargo-quickbooks#tool)
 
 Source: [Wells Fargo CSV format, beancount.io](https://beancount.io/tools/csv-to-beancount/wells-fargo.md)

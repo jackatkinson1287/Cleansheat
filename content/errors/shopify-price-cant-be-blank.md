@@ -27,7 +27,7 @@ Either a row really has no price, or the price is written in a way Shopify can't
 
 Importoro strips currency signs and commas and writes every price as a plain number with two decimals, so $1,029.00 becomes 1029.00. Your file never leaves your browser, and there's no sign-up. Your first 3 files each month are free.
 
-[Clean my file free](https://cleansheet.cleansheet.workers.dev/?preset=shopify&utm_source=seo&utm_medium=fix-page&utm_campaign=shopify-price-cant-be-blank#tool)
+[Clean my file free](https://importoro.com/?preset=shopify&utm_source=seo&utm_medium=fix-page&utm_campaign=shopify-price-cant-be-blank#tool)
 
 ## Related
 
