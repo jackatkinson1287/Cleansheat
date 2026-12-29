@@ -91,6 +91,7 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
     });
 
     await t.test('sample file shows a preview without using a free file', async () => {
+      await page.click('label[for=p-shopify]');
       await page.click('#sampleBtn');
       await page.waitForSelector('#result:not(.hidden)');
       const headers = await page.$$eval('#preview th:not(.rownum)', (ths) => ths.map((th) => th.textContent));
@@ -154,6 +155,7 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
       const ctx = await browser.newContext({ locale: 'en-CA' });
       const q = await ctx.newPage();
       await q.goto(base);
+      await q.click('label[for=p-shopify]');
       await q.click('#sampleBtn');
       await q.waitForSelector('#result:not(.hidden)');
       assert.ok(await q.isHidden('#qboBox'), 'not offered for Shopify files');
@@ -201,8 +203,9 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
       await q.fill('#setupName', 'Chase card');
       await q.click('#setupForm button');
       await q.waitForFunction(() => document.getElementById('setupText').textContent.includes('Saved as “Chase card”'));
-      // A new visit, with everything back to the defaults.
+      // A new visit: switch to Shopify first, so the saved setup has to bring back QuickBooks and its layout.
       await q.reload();
+      await q.click('label[for=p-shopify]');
       assert.equal(await q.isChecked('#p-shopify'), true);
       await q.setInputFiles('#fileInput', file);
       await q.waitForSelector('#result:not(.hidden)');
@@ -811,6 +814,7 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
       const rename = async (row, text) => { const td = p.locator('#preview tbody tr').nth(row).locator('td').nth(2); await td.click(); await td.fill(text); await td.press('Enter'); };
       const addClient = async (n) => { await p.click('#clientNew'); await p.fill('#clientName', n); await p.press('#clientName', 'Enter'); };
       await p.goto(base);
+      await p.click('label[for=p-shopify]');
       assert.ok(await p.isHidden('#clientBar'), 'only for bank files');
       await p.click('label[for=p-quickbooks]');
       await p.click('#clientNew');
@@ -887,6 +891,7 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
       const errs = []; p.on('pageerror', (e) => errs.push(e.message));
       const list = (name, rows) => ({ name, mimeType: 'text/csv', buffer: Buffer.from('Item SKU,Product Name,Retail Price\n' + rows.join('\n')) });
       await p.goto(base);
+      await p.click('label[for=p-shopify]');
       await p.setInputFiles('#fileInput', list('december.csv', ['m-1,Mug,$12.00', 'p-1,Plate,$180.00', 'b-1,Bowl,$5.00', 's-1,Spoon,$3.00']));
       await p.waitForSelector('#priceBox:not(.hidden)');
       await p.setInputFiles('#priceFile', list('november.csv', ['m-1,Mug,$10.00', 'p-1,Plate,$18.00', 'b-1,Bowl,$5.00', 'f-1,Fork,$2.00']));

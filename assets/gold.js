@@ -14,8 +14,9 @@
     let seen = false; try { seen = sessionStorage.getItem('io-seen') === '1'; sessionStorage.setItem('io-seen', '1'); } catch (e) {}
     if (seen || !theater()) loader.remove();
     else {
-      const go = () => { loader.classList.add('gone'); setTimeout(() => loader.remove(), 950); };
-      setTimeout(go, 2050);
+      // A short gold flash, then the page: the whole intro is over in under half a second.
+      const go = () => { loader.classList.add('gone'); setTimeout(() => loader.remove(), 300); };
+      setTimeout(go, 120);
       loader.addEventListener('click', go);
     }
   }
@@ -271,7 +272,7 @@
     assay.classList.add('raw');
     async function run() {
       running = true;
-      if (first && document.getElementById('gl-loader')) await wait(1900);
+      if (first && document.getElementById('gl-loader')) await wait(450);
       while (onScreen) {
         assay.classList.remove('stamped'); rows.forEach((r) => r.classList.remove('done')); assay.classList.add('raw');
         await wait(1100);

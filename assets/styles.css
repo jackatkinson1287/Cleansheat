@@ -506,8 +506,8 @@ details.changes .map-list { margin-top: 6px; }
 @property --gl-hole { syntax: '<percentage>'; inherits: false; initial-value: 0%; }
 #gl-loader { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; cursor: pointer; background: radial-gradient(520px 360px at 50% 44%, #151b38 0, #070a14 72%);
   -webkit-mask: radial-gradient(circle at 50% 44%, transparent var(--gl-hole), #000 calc(var(--gl-hole) + .5%)); mask: radial-gradient(circle at 50% 44%, transparent var(--gl-hole), #000 calc(var(--gl-hole) + .5%)); }
-#gl-loader.gone { animation: gl-open .9s cubic-bezier(.16,1,.3,1) forwards; pointer-events: none; }
-#gl-loader.gone .gl-lwrap { animation: gl-recede .5s cubic-bezier(.16,1,.3,1) forwards; }
+#gl-loader.gone { animation: gl-open .28s cubic-bezier(.16,1,.3,1) forwards; pointer-events: none; }
+#gl-loader.gone .gl-lwrap { animation: gl-recede .25s cubic-bezier(.16,1,.3,1) forwards; }
 @keyframes gl-open { to { --gl-hole: 150%; } }
 @keyframes gl-recede { to { transform: translateY(-4%) scale(.92); opacity: 0; } }
 .gl-skip #gl-loader { display: none; }

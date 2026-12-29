@@ -102,6 +102,7 @@
     els.badge.className = u.isPro ? 'badge pro' : 'badge';
     document.querySelectorAll('.go-pro').forEach((b) => b.classList.toggle('hidden', u.isPro && !(b.id === 'navLogin' && manageUrl)));
     if ($('navLogin')) $('navLogin').textContent = u.isPro && manageUrl ? 'Manage plan' : 'Log in';
+    if ($('navMenuLogin')) { $('navMenuLogin').textContent = u.isPro && manageUrl ? 'Manage plan' : 'Log in'; $('navMenuLogin').classList.toggle('hidden', u.isPro && !manageUrl); }
     els.unlockWrap.classList.toggle('hidden', u.isPro);
     renderClients();
     if (lastResult) { renderPaywall(); renderYear(); renderMemory(); renderPrices(); redecorate(); }
@@ -193,6 +194,8 @@
     $('swapWrap').classList.toggle('hidden', p !== 'quickbooks');
     $('clientBar').classList.toggle('hidden', p !== 'quickbooks');
     $('taxWrap').classList.toggle('hidden', !(p === 'quickbooks' && $('qbLayout').value === 'xero-coded'));
+    // The example beside the tool shows the kind of file this mode is for.
+    document.querySelectorAll('.empty-state .demo').forEach((d) => d.classList.toggle('hidden', d.dataset.for !== (p === 'quickbooks' ? 'quickbooks' : 'shopify')));
   }
 
   // ---- Files ------------------------------------------------------------
@@ -388,7 +391,7 @@
     const G = window.ImportoroGold;
     if (!G || !G.theater()) { run(); return; }
     const finish = () => { run(); if (lastResult) G.done(els.chips); else G.cancel(); };
-    if (G.active()) finish(); else G.dig(name).then(finish);
+    finish(); // a quick file shows at once; the miner is only out while a slow read is still going
   }
 
   let loadingNow = false;
@@ -1781,7 +1784,8 @@
     a.target = '_blank';
     a.rel = 'noopener';
   });
-  document.querySelectorAll('input[name=preset]').forEach((r) => r.addEventListener('change', () => { renderPreset(); run(); }));
+  // Remember the last mode, so a bookkeeper or a seller comes back to the one they use.
+  document.querySelectorAll('input[name=preset]').forEach((r) => r.addEventListener('change', () => { plainStore('io_mode', preset()); renderPreset(); run(); }));
   $('qbLayout').addEventListener('change', renderPreset);
   ['optTrim', 'optDedupe', 'optEmpty', 'optQbOnly', 'optCategories', 'optExtras', 'optSwap', 'taxRate', 'dateFormat', 'qbLayout'].forEach((id) => $(id).addEventListener('change', run));
 
@@ -1881,6 +1885,16 @@
     if (usage().isPro && manageUrl) window.open(manageUrl, '_blank', 'noopener');
     else openLogin();
   });
+  // Phone menu: the header has room only for the logo and Start free.
+  const menuBtn = $('navMenuBtn'), menu = $('navMenu');
+  if (menuBtn) {
+    const setMenu = (open) => { menu.classList.toggle('hidden', !open); menuBtn.setAttribute('aria-expanded', String(open)); };
+    menuBtn.addEventListener('click', (e) => { e.stopPropagation(); setMenu(menu.classList.contains('hidden')); });
+    menu.addEventListener('click', (e) => { if (e.target.closest('a, button')) setMenu(false); });
+    document.addEventListener('click', (e) => { if (!e.target.closest('.nav-menu')) setMenu(false); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !menu.classList.contains('hidden')) { setMenu(false); menuBtn.focus(); } });
+    $('navMenuLogin').addEventListener('click', () => { if (navLogin) navLogin.click(); });
+  }
   els.unlockForm.addEventListener('submit', login);
   // Checkout opens in its own tab. When that tab unlocks Pro, unlock the one with the file in it too.
   window.addEventListener('storage', (e) => {
@@ -1916,7 +1930,8 @@
   // Landing pages link here set up for one job: ?preset=quickbooks&layout=xero-coded&categories=1#tool
   (function applyLinkSettings() {
     const ps = params.get('preset'), lay = params.get('layout'), cat = params.get('categories');
-    const radio = ps && document.querySelector('input[name=preset][value="' + ps.replace(/[^a-z]/g, '') + '"]');
+    const mode = ps || plainStore('io_mode');
+    const radio = mode && document.querySelector('input[name=preset][value="' + String(mode).replace(/[^a-z]/g, '') + '"]');
     if (radio) radio.checked = true;
     if (lay && [...$('qbLayout').options].some((o) => o.value === lay)) $('qbLayout').value = lay;
     if (cat === '1') $('optCategories').checked = true;
