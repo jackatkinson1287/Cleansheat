@@ -13,7 +13,7 @@ These terms are an agreement between you and [TO FILL IN: legal or registered bu
 
 - Pro costs US$10 a month and renews every month until you cancel.
 - You can cancel online at any time and keep Pro until the end of the month you paid for.
-- Email us within 14 days of your first Pro payment and we'll refund it.
+- Payments aren't refunded, unless you were charged by mistake or the law gives you a right to a refund.
 - Importoro prepares files. It doesn't give accounting or tax advice. Check the preview before you import anything.
 
 ## What Importoro does
@@ -37,8 +37,9 @@ Click Manage plan on the site and choose cancel, or email [support@importoro.com
 
 ## Refunds
 
-- **First payment:** email [support@importoro.com](mailto:support@importoro.com) within 14 days of your first Pro payment and we'll refund it in full. You don't have to give a reason.
-- **Later payments:** these aren't normally refunded, because you can cancel before each renewal. If you were charged by mistake, tell us and we'll put it right.
+Pro payments aren't refunded, including for part of a month. You can cancel at any time and keep Pro until the end of the month you paid for. If you'd like to try Importoro first, the free version cleans 3 files a month.
+
+If you were charged by mistake, email [support@importoro.com](mailto:support@importoro.com) and we'll refund it.
 
 Refunds go back to the way you paid. Nothing here takes away refund or cancellation rights the law gives you where you live.
 
