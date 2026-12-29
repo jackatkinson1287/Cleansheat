@@ -1402,7 +1402,7 @@
     if (!pro) { $('billMsg').replaceChildren(proLink(), ' to see each bill, what it costs over a year, and what went up, stopped or might be paid twice.'); return; }
     $('billMsg').textContent = list.length > 200 ? 'Showing the first 200. The spreadsheet has them all.' : '';
     const t = $('billTable'), head = t.createTHead().insertRow(), body = t.createTBody();
-    ['Paid to', 'Last charge', 'Amount', 'Over a year'].forEach((h) => { const th = document.createElement('th'); th.scope = 'col'; th.textContent = h; head.appendChild(th); });
+    ['Paid to', 'Last charge', 'Amount', 'A year'].forEach((h) => { const th = document.createElement('th'); th.scope = 'col'; th.textContent = h; head.appendChild(th); });
     list.slice(0, 200).forEach((b) => {
       const tr = body.insertRow(), who = tr.insertCell();
       tr.className = b.stopped ? 'off' : '';
