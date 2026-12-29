@@ -291,6 +291,27 @@ select option { background: #0f1424; }
 .book-table select { max-width: 230px; height: 34px; padding: 0 8px; border-radius: 8px; border: 1px solid var(--line-2); background: #0b0f1d; color: var(--ink); font: 13px var(--font); }
 #recSaves .link-btn { display: block; }
 @media (max-width: 560px) { .book-table td:nth-child(2), .book-table th:nth-child(2) { display: none; } .book-table select { max-width: 150px; } .book-table td:first-child { min-width: 0; } }
+#bookTable th:nth-child(2), #bookTable td:nth-child(2) { text-align: left; white-space: normal; overflow-wrap: anywhere; }
+.book-match { display: none; margin-top: 3px; }
+@media (max-width: 560px) { .book-match { display: block; } #bookTable td:last-child span { display: grid; gap: 2px; justify-items: end; } }
+#bookTable .link-btn { padding: 6px 0; }
+
+/* To-do list: one line for each bookkeeping tool, which opens the tool itself */
+.todo { margin: 12px 0; padding: 14px 16px; border: 1px solid var(--line-2); border-radius: 14px; background: rgba(255,255,255,.02); }
+.todo-title { display: block; margin-bottom: 6px; font-size: 15px; }
+.todo ul { margin: 0; padding: 0; list-style: none; }
+.todo li { border-top: 1px solid var(--line); }
+.todo-item { display: flex; align-items: center; gap: 11px; width: 100%; padding: 11px 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.todo-item::before { content: ""; flex: none; width: 9px; height: 9px; margin: 0 3px; border-radius: 50%; background: var(--muted); }
+.todo-item::after { content: ""; flex: none; width: 7px; height: 7px; margin: 0 4px 0 auto; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.todo-item[aria-expanded=true]::after { transform: rotate(225deg); }
+.todo-item b { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.todo-item small { display: block; color: var(--muted); font-size: 12.5px; }
+.todo-item:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.todo-item.now::before { background: var(--warn); }
+.todo-item.done::before { content: "✓"; width: 15px; height: auto; margin: 0; background: none; color: var(--ok); font-weight: 700; }
+.todo .year-box { margin: 0; padding: 2px 0 14px; border: 0; background: none; }
+.todo summary { padding: 11px 0; border-top: 1px solid var(--line); color: var(--ink-2); font-size: 14px; font-weight: 600; cursor: pointer; }
 
 /* Unlock */
 .unlock-form { display: flex; gap: 8px; margin-top: 10px; }

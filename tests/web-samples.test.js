@@ -80,3 +80,13 @@ test('Shopify: a decimal comma that split the price is put back', () => {
   assert.equal(row[r.headers.indexOf('SKU')], 'T-2');
   assert.ok(row.includes('https://x.com/b.jpg') && row.includes('draft'));
 });
+
+test('dates with French, Spanish, Dutch and German months are read', () => {
+  const r = C.cleanCsv('Date,Description,Amount\n02 janv. 2026,A,-1.00\n14 févr. 2026,B,-1.00\n3 août 2026,C,-1.00\n5 juil. 2026,D,-1.00\n7 juin 2026,E,-1.00\n1 mei 2026,F,-1.00\n2 dic 2026,G,-1.00\n9 mai 2026,H,-1.00\n', { preset: 'quickbooks', sort: false });
+  assert.deepEqual(r.rows.map((x) => x[0]).sort(), ['01/02/2026', '02/14/2026', '05/01/2026', '05/09/2026', '06/07/2026', '07/05/2026', '08/03/2026', '12/02/2026']);
+});
+
+test('a line with a real figure is kept even when its date is missing', () => {
+  const r = C.cleanCsv('Date,Description,Amount\n01/05/2026,Rent,-900.00\n???,Lunch,-9.00\n01/07/2026,Taxi,-12.00 pending\n,MAIN BRANCH,Page two\n', { preset: 'quickbooks' });
+  assert.deepEqual(r.rows.map((x) => x[1]), ['Rent', 'Lunch', 'Taxi']);
+});

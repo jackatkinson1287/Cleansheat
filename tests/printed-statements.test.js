@@ -76,6 +76,26 @@ tracer:[`<h2>Old National Bank</h2><p>Statement Date January 31, 2026</p>`+
  sec('DEPOSITS AND OTHER CREDITS',[['DATE','DESCRIPTION','TRACER','AMOUNT'],['01-05','ACH DEPOSIT','7001234','500.00'],['','ACME INC PAYROLL','',''],['01-09','DEPOSIT','7005678','200.00']],'60px 1fr 100px 90px')+
  sec('OTHER WITHDRAWALS',[['DATE','DESCRIPTION','TRACER','AMOUNT'],['01-06','DEBIT CARD PURCHASE','7001111','45.00'],['','SHELL OIL EVANSVILLE IN','',''],['01-08','DEBIT CARD PURCHASE','7002222','15.00'],['','STAPLES 1234','','']],'60px 1fr 100px 90px'),
  [['01/05/2026',500],['01/09/2026',200],['01/06/2026',-45],['01/08/2026',-15]]],
+// Layouts from published sample statements (Bankstatemently's and AgamiAI's open test sets), with made-up transactions.
+watermark:[`<div style="position:fixed;top:120px;left:60px;font-size:34px;color:#ddd;transform:rotate(-35deg);transform-origin:left">SAMPLE COPY NOT A REAL STATEMENT</div><h2>Liberty Bank</h2><p>January 1, 2026 to January 31, 2026</p>`+
+ sec('Account activity',[['Date','Description','Withdrawals','Deposits','Balance'],['01/05/2026','PAYROLL ACME','','500.00','1,500.00'],['01/06/2026','SHELL OIL','45.00','','1,455.00'],['01/08/2026','STAPLES','15.00','','1,440.00'],['01/09/2026','STRIPE','','200.00','1,640.00'],['01/12/2026','RENT','900.00','','740.00']],'80px 1fr 90px 90px 90px'),
+ [['01/05/2026',500],['01/06/2026',-45],['01/08/2026',-15],['01/09/2026',200],['01/12/2026',-900]]],
+cardCoverPages:[`<h2>Liberty Card</h2><p>Minimum Payment Due $35.00</p><p>Payment Due Date 10/24/2025</p><p>Opening/Closing Date 09/01/2025 - 09/30/2025</p><p>Statement date 09/30/2025. Offer ends 01/2026.</p>`+
+ sec('Account summary',Array.from({length:30},(_,i)=>['Summary item number '+i,'see your agreement','$'+(i+1)+'.00']),'220px 1fr 90px')+
+ `<div style="break-before:page"></div>`+
+ sec('ACCOUNT ACTIVITY',[['Post Date','Trans Date','Merchant Name or Transaction Description','$ Amount'],['09/01','09/01','UBER TRIP','31.56'],['','','Uber trip receipt 1234','0.00'],['09/07','09/07','WHOLE FOODS MARKET','1,124.43'],['','','Store 441 self-checkout','0.00'],['09/12','09/11','REWARDS REDEMPTION','-13.84'],['','','Rewards credit ref 8841','0.00'],['09/13','09/13','STAPLES','28.13']],'80px 80px 1fr 90px')+
+ sec('INTEREST CHARGES',[['Purchases','','25.99%(v)(d)','- 0 -'],['Cash Advances','','28.99%(v)(d)','- 0 -']],'80px 80px 1fr 90px'),
+ [['09/01/2025',-31.56],['09/07/2025',-1124.43],['09/12/2025',13.84],['09/13/2025',-28.13]]],
+rupees:[`<h2>Bank of Somewhere</h2><p>01/01/2026 to 31/01/2026</p>`+
+ sec('Statement of account',[['Date','Particulars','Branch','Debit','Credit','Balance'],['05/01/2026','NEFT ACME LTD','7892','','Rs. 1,028,496.88','Rs. 1,038,496.88'],['06/01/2026','CHQ PAID RENT','7892','Rs. 23,702.04','','Rs. 1,014,794.84'],['18/01/2026','UPI GROCER','7892','Rs. 55.89','','Rs. 1,014,738.95'],['19/01/2026','CASH','7892','Rs. 500.00','','Rs. 1,014,238.95']],'80px 1fr 60px 110px 110px 120px'),
+ [['01/05/2026',1028496.88],['01/06/2026',-23702.04],['01/18/2026',-55.89],['01/19/2026',-500]]],
+frenchCanadian:[`<h2>Relevé bancaire</h2><p>1 janvier 2026 - 28 février 2026</p>`+
+ sec('Détails des opérations',[['Date','Détails','Retraits ($)','Dépôts ($)','Solde ($)'],['02 janv.','DEPOT PAIE','','1 200,45 $','2 200,45 $'],['05 janv.','PHARMACIE','23,62 $','','2 176,83 $'],['12 janv.','HYDRO','188,27 $','','1 988,56 $'],['03 févr.','LOYER','900,00 $','','1 088,56 $'],['09 févr.','DEPOT PAIE','','1 200,45 $','2 289,01 $']],'80px 1fr 90px 90px 100px'),
+ [['01/02/2026',1200.45],['01/05/2026',-23.62],['01/12/2026',-188.27],['02/03/2026',-900],['02/09/2026',1200.45]]],
+bilingualPages:[`<h2>Silk Road Banking</h2><p>30/09/2025</p>`+[[['1 Sep','Faster payment','','153.01','42,426.99'],['2 Sep','Transfer to landlord','','1,932.00','40,494.99'],['5 Sep','Deposit','298.25','','40,793.24']],[['14 Sep','Faster payment','','181.62','40,611.62'],['17 Sep','Card payment','','728.04','39,883.58'],['19 Sep','Deposit','235.54','','40,119.12']]].map((rows,i)=>
+ (i?'<div style="break-before:page"></div>':'')+`<div class=g style="grid-template-columns:240px 200px 1fr"><span>3989-6676-7323</span><span>MAIN BRANCH</span><span>30/09/2025</span></div>`+
+ sec('HKD Current Account',[['Date','Transaction Details','Deposit','Withdrawal','Balance']].concat(rows),'60px 1fr 90px 90px 90px')).join(''),
+ [['09/01/2025',-153.01],['09/02/2025',-1932],['09/05/2025',298.25],['09/14/2025',-181.62],['09/17/2025',-728.04],['09/19/2025',235.54]]],
 };
 
 test('printed statements: dates, amounts and money in or out are right', { skip: !chromium && 'Playwright not installed', timeout: 120000 }, async (t) => {

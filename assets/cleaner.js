@@ -163,6 +163,7 @@
     if (!s) return null;
     let negative = false;
     if (/^\(.*\)$/.test(s)) { negative = true; s = s.slice(1, -1); }
+    s = s.replace(/^([-+(]?)\s*Rs\.?\s*(?=[-\d])/i, '$1'); // Rs. 1,234.56
     if (/\b(DR|DB)\.?$/i.test(s)) { negative = true; s = s.replace(/\s*(DR|DB)\.?$/i, ''); }
     s = s.replace(/\s*CR\.?$/i, '');
     s = s.replace(/^([-+]?)\s*(?:US|CA|AU|NZ|HK|SG?|C|A)(?=\$)/i, '$1').replace(/^([-+]?)\s*[A-Z]{3}\s*/, '$1').replace(/\s*[A-Z]{3}$/, '').replace(/[$£€¥₹\s']/g, '');
@@ -188,6 +189,13 @@
   /* ---------- Dates ---------- */
 
   const MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12 };
+  // The same months as French, Spanish, Dutch and German banks write them. A Canadian bank can print "02 janv. 2025".
+  const OTHER_MONTHS = { janv: 1, janvier: 1, ene: 1, enero: 1, januari: 1, fev: 2, fevr: 2, fevrier: 2, febrero: 2, mars: 3, mrt: 3, maart: 3, marz: 3, maerz: 3, marzo: 3, avr: 4, avril: 4, abr: 4, abril: 4,
+    mai: 5, mei: 5, mayo: 5, juin: 6, junio: 6, juil: 7, juillet: 7, julio: 7, aout: 8, ago: 8, agosto: 8, augustus: 8, septembre: 9, septiembre: 9, okt: 10, oktober: 10, octobre: 10, octubre: 10, dez: 12, dezember: 12, dic: 12, diciembre: 12, decembre: 12 };
+  function monthNumber(word) {
+    const w = word.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    return OTHER_MONTHS[w] || MONTHS[w.slice(0, 3)];
+  }
   const WEEKDAY = /\b(mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)(day|nesday|sday|urday)?\b\.?,?/gi;
 
   function fullYear(y) {
@@ -220,12 +228,12 @@
       if (b > 12) return validDate(y, a, b);
       return order === 'DMY' ? validDate(y, b, a) : validDate(y, a, b);
     }
-    if ((m = s.match(/^(\d{1,2})[-\s/.]+([A-Za-z]{3,9})\.?[-\s/.,]+(\d{2}|\d{4})$/))) {
-      const mon = MONTHS[m[2].toLowerCase().slice(0, 3)];
+    if ((m = s.match(/^(\d{1,2})[-\s/.]+([A-Za-zÀ-ÿ]{3,10})\.?[-\s/.,]+(\d{2}|\d{4})$/))) {
+      const mon = monthNumber(m[2]);
       return mon ? validDate(fullYear(m[3]), mon, +m[1]) : null;
     }
-    if ((m = s.match(/^([A-Za-z]{3,9})\.?[-\s/.]+(\d{1,2})(st|nd|rd|th)?,?[-\s/.]+(\d{2}|\d{4})$/i))) {
-      const mon = MONTHS[m[1].toLowerCase().slice(0, 3)];
+    if ((m = s.match(/^([A-Za-zÀ-ÿ]{3,10})\.?[-\s/.]+(\d{1,2})(st|nd|rd|th)?,?[-\s/.]+(\d{2}|\d{4})$/i))) {
+      const mon = monthNumber(m[1]);
       return mon ? validDate(fullYear(m[4]), mon, +m[2]) : null;
     }
     if ((m = s.match(/^(\d{5})(\.\d+)?$/))) { // Excel serial date
@@ -329,8 +337,8 @@
     ['Amount', ['amount', 'transaction amount', 'amt', 'net amount', 'net total', 'total collected', 'amount total', 'total', 'value', 'net sales', 'amount usd', 'amount cad', 'amount eur', 'amount gbp',
       'cad', 'usd', 'eur', 'gbp', 'aud',
       'bedrag', 'bedrag eur', 'betrag', 'betrag eur', 'umsatz', 'montant', 'montant eur', 'importe', 'importo']],
-    ['Debit', ['debit', 'debits', 'debit amount', 'withdrawal', 'withdrawals', 'withdrawal amount', 'money out', 'paid out', 'payments', 'charges', 'soll', 'debet', 'af', 'cargo', 'uscite']],
-    ['Credit', ['credit', 'credits', 'credit amount', 'deposit', 'deposits', 'deposit amount', 'money in', 'paid in', 'receipts', 'haben', 'bij', 'abono', 'entrate']]
+    ['Debit', ['debit', 'debits', 'debit amount', 'withdrawal', 'withdrawals', 'withdrawal amount', 'money out', 'paid out', 'payments', 'charges', 'retrait', 'retraits', 'cheques et debits', 'soll', 'debet', 'af', 'cargo', 'uscite']],
+    ['Credit', ['credit', 'credits', 'credit amount', 'deposit', 'deposits', 'deposit amount', 'money in', 'paid in', 'receipts', 'depot', 'depots', 'depots et credits', 'haben', 'bij', 'abono', 'entrate']]
   ];
 
   /** For each role, find the best matching column index (earlier synonyms win). */
@@ -772,10 +780,15 @@
         return roleTable.filter(([, syns]) => syns.some((s) => ks.includes(s))).length;
       };
       let best = 0, bestScore = score(parsed[0]);
-      for (let i = 1; i < Math.min(parsed.length, 25); i++) {
-        const sc = score(parsed[i]);
-        if (sc > bestScore && sc >= 2) { best = i; bestScore = sc; }
-      }
+      const look = (from, to) => {
+        for (let i = from; i < Math.min(parsed.length, to); i++) {
+          const sc = score(parsed[i]);
+          if (sc > bestScore && sc >= 2) { best = i; bestScore = sc; }
+        }
+      };
+      look(1, 25);
+      // A card statement can open with two pages of summaries and small print before its transactions.
+      if (bestScore < 2) look(25, 250);
       if (best > 0) {
         parsed.splice(0, best);
         stats.notes.push('Skipped ' + best + ' summary line' + (best > 1 ? 's' : '') + ' above the real header row.');
@@ -1173,7 +1186,7 @@
       const netCheck = opt.splitFees && bi !== -1 ? checkBalances(dated.map((r) => readAmount(r).amount || 0), dated.map((r) => parseAmount(r[bi])), null) : null;
       let lastDate = '', carried = 0, noAmount = 0, smallPrint = 0;
       const otherDates = keys.map((k, i) => i).filter((i) => i !== di && /^(started|transaction|trans|posted|post|posting|payment|created) date$/.test(keys[i]));
-      let skipped = 0, opening = null, seenTxn = false;
+      let skipped = 0, opening = null, seenTxn = false, seenDated = false;
       outRows = body.flatMap((r) => {
         const cell = (i) => (i === undefined ? '' : cleanText(r[i] == null ? '' : r[i], true));
         // Balance and total lines are not transactions: QuickBooks would import them as money moving.
@@ -1201,7 +1214,7 @@
         // Printed statements show the date once and leave it blank for the day's other transactions.
         if (!date && hasAmount && lastDate) { date = lastDate; carried++; }
         if (date) {
-          if (parseDate(date, order)) lastDate = date;
+          if (parseDate(date, order)) { lastDate = date; seenDated = true; }
           const p = parseDate(date, order);
           if (p) { const f = formatDate(p, opt.dateFormat); if (f !== date) stats.datesFixed++; date = f; }
           else badDates++;
@@ -1210,6 +1223,13 @@
         const got = readAmount(r);
         // The bank's name and address printed again on the next page: words where both the date and the amount go.
         if (got.bad && /[A-Za-z]{3}/.test(got.text) && di !== undefined && /[A-Za-z]{3,}.* /.test(date) && !parseDate(date, order)) { badDates--; smallPrint++; return []; }
+        // Page furniture inside a printed table (a branch name, "Page 2 of 5", an interest rate box): no date of its
+        // own, and nothing in the amount's place that could be money. A row with a figure in it is always kept.
+        if (!parseDate(cell(di), order) && !otherDates.some((i) => parseDate(cell(i), order)) && seenDated &&
+            ((got.bad && !/\d[.,]\d{2}(?!\d)/.test(got.text)) || (got.amount === 0 && cell(di) && !/\d/.test(cell(di))) || (!hasAmount && !cell(di) && /\d/.test(dsc) && !/[A-Za-z]/.test(dsc) && Number.isFinite(parseAmount(dsc))))) {
+          if (cell(di)) badDates--; else if (hasAmount && date) carried--;
+          smallPrint++; return [];
+        }
         badAmounts += got.bad;
         if (got.amount === null && !got.bad && date && desc) noAmount++;
         const rawAmountText = got.text;

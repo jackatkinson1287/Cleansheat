@@ -53,6 +53,11 @@ function serve() {
   });
 }
 
+// Opens every line of the to-do list, so the tools inside can be used.
+const openTools = async (p) => {
+  await p.waitForSelector('#todoBox:not(.hidden)');
+  await p.evaluate(() => { document.getElementById('todoMore').open = true; document.querySelectorAll('#todoBox li:not(.hidden) .todo-item[aria-expanded=false]').forEach((b) => b.click()); });
+};
 test('site works end to end in a real browser', { skip: !chromium && 'Playwright not installed', timeout: 120000 }, async (t) => {
   const server = await serve();
   const base = 'http://127.0.0.1:' + server.address().port + '/';
@@ -395,7 +400,7 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
       await p.goto(base);
       await p.click('label[for=p-quickbooks]');
       await p.setInputFiles('#fileInput', files.filter((_, i) => i !== 6));
-      await p.waitForSelector('#yearBox:not(.hidden)');
+      await openTools(p);
       assert.equal(await p.textContent('#yearHeadline'), '2 things to check');
       assert.deepEqual(await p.$$eval('#yearMonths .missing b', (b) => b.map((x) => x.textContent)), ['Jul 2026']);
       assert.equal(await p.locator('#yearProblems li').count(), 0);
@@ -1040,7 +1045,7 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
       const month = (m, a, f) => ({ name: 'paypal-' + m + '.csv', mimeType: 'text/csv', buffer: Buffer.from('Date,Name,Type,Status,Currency,Gross,Fee,Net,Transaction ID\n0' + m + '/05/2026,Joe Buyer,Website Payment,Completed,USD,' + a + ',-' + f + ',' + (a - f).toFixed(2) + ',A' + m + '\n0' + m + '/09/2026,Ann Buyer,Website Payment,Completed,USD,50.00,-2.00,48.00,B' + m + '\n') });
       const amounts = () => p.$$eval('#preview tbody tr', (rs) => rs.map((r) => r.cells[3].textContent));
       await p.setInputFiles('#fileInput', month(1, 100, 3.2));
-      await p.waitForSelector('#feeBox:not(.hidden)');
+      await openTools(p);
       assert.match(await p.textContent('#feeHeadline'), /5\.20 in fees was taken out of 2 payments/);
       assert.deepEqual(await amounts(), ['96.80', '48.00']);
       await p.click('#optFees');
@@ -1056,6 +1061,7 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
 
       await p.setInputFiles('#fileInput', [month(1, 100, 3.2), month(2, 200, 6.4)]);
       await p.waitForFunction(() => /13\.60 in fees/.test(document.getElementById('feeHeadline').textContent));
+      await openTools(p);
       if (!(await p.isChecked('#optFees'))) await p.click('#optFees');
       await p.waitForFunction(() => document.querySelectorAll('#preview tbody tr').length === 8);
       assert.deepEqual(await amounts(), ['100.00', '-3.20', '50.00', '-2.00', '200.00', '-6.40', '50.00', '-2.00']);
