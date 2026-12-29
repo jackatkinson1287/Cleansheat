@@ -173,6 +173,42 @@ test('bookkeeping features work in a real browser', { skip: !chromium && 'Playwr
       if (SHOTS) { const r = await q.context().newPage(); await r.setContent(html); await r.pdf({ path: path.join(SHOTS, 'contractor-totals.pdf'), format: 'Letter' }); await r.close(); }
       await q.context().close();
     });
+    await t.test('repeating bills: the count is free, and Pro lists, downloads and prints them for the client', async () => {
+      const mm = (m) => String(m).padStart(2, '0'), months = (from, to, f) => Array.from({ length: to - from + 1 }, (_, i) => f(mm(from + i), from + i)).join('\n');
+      const bank = csv('checking-2026.csv', 'Date,Description,Amount\n' + months(1, 12, (m, n) => `${m}/01/2026,Client payment,${2000 + n}.00\n${m}/03/2026,ADOBE 408-536-6000 CA,-${n < 6 ? 54.99 : 59.99}\n${m}/10/2026,Online transfer to savings,-500.00` + (n < 7 ? `\n${m}/12/2026,DROPBOX*8841,-11.99` : '') + `\n${m}/28/2026,STAPLES #${n},-${10 + n * 13}.20`) + '\n');
+      const savings = csv('savings-2026.csv', 'Date,Description,Amount\n' + months(1, 12, (m) => `${m}/11/2026,Transfer from checking,500.00\n${m}/28/2026,Interest paid,1.25`) + '\n');
+      const f = await open(false);
+      await f.setInputFiles('#fileInput', [bank, savings]); await openTools(f);
+      assert.equal(await f.textContent('#billHeadline'), '2 repeating bills found.');
+      assert.ok(await f.isHidden('#billPro') && !(await f.textContent('#billBox')).includes('Adobe'));
+      assert.match(await f.getAttribute('#billMsg a', 'href'), /^https:\/\/buy\.stripe\.com\//);
+      await shot(f, '#billBox', 'bills-free'); await f.context().close();
+
+      const q = await open(true);
+      await q.setInputFiles('#fileInput', [bank, savings]); await openTools(q);
+      assert.ok((await q.$$eval('#todoExtra li:not(.hidden) .todo-item', (l) => l.map((x) => x.textContent))).includes('2 repeating bills foundRepeating bills · 2 worth checking'));
+      const table = await q.$$eval('#billTable tbody tr', (l) => l.map((r) => [r.cells[0].firstChild.textContent, r.cells[1].textContent, r.cells[2].textContent, r.cells[3].textContent, [...r.querySelectorAll('.bill-flag')].map((x) => x.textContent).join()]));
+      assert.deepEqual(table, [['Adobe', '12/03/2026', '59.99', '719.88', 'Up from 54.99 in June 2026'], ['Dropbox', '06/12/2026', '11.99', 'Stopped', 'Stopped: nothing after Jun 12, 2026']]);
+      await q.fill('#billClient', 'Maple & Co');
+      await shot(q, '#billBox', 'bills');
+      const out = await save(q, '#billSave');
+      assert.match(out.name, /_repeating_bills\.csv$/);
+      assert.match(out.data.toString(), /Adobe,Every month,59\.99,12\/03\/2026,719\.88,[^\n]*,12,Up from 54\.99 in June 2026/);
+      await q.click('#billPrint'); await q.waitForFunction(() => window.printed);
+      const html = await q.evaluate(() => window.printed);
+      assert.match(html, /Repeating bills: Maple &amp; Co[\s\S]*Adobe[\s\S]*Stopped[\s\S]*Dropbox/);
+      if (SHOTS) { const r = await q.context().newPage(); await r.setContent(html); await r.pdf({ path: path.join(SHOTS, 'repeating-bills.pdf'), format: 'Letter' }); await r.close(); }
+      // The client folder fills in the name, and another file starts a new list.
+      await q.click('#clientNew'); await q.fill('#clientName', 'Oak Dental'); await q.press('#clientName', 'Enter');
+      assert.equal(await q.inputValue('#billClient'), 'Oak Dental');
+      await q.setInputFiles('#fileInput', [checking]);
+      await q.waitForSelector('#billBox', { state: 'hidden' });
+      await q.context().close();
+      const phone = await open(true, { width: 375, height: 800 });
+      await phone.setInputFiles('#fileInput', [bank, savings]); await openTools(phone);
+      assert.ok(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await shot(phone, '#billBox', 'bills-phone'); await phone.context().close();
+    });
     await t.test('questions go out, answers come back and stay when settings change', async () => {
       assert.match(await p.textContent('#askHeadline'), /3 payments aren’t clear/);
       await p.fill('#askLeast', '100');
