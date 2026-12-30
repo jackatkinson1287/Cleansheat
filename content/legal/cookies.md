@@ -5,7 +5,7 @@ meta_description: The two cookies Importoro uses for Pro customers, what it save
 ---
 # Cookies and browser storage
 
-Last updated: [TO FILL IN: date this goes live]
+Last updated: December 30, 2026
 
 Importoro has no advertising cookies and no cookies that follow you to other websites. If you use the free version, we don't set any cookies at all. That is why you don't see a cookie banner.
 

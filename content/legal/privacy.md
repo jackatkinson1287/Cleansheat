@@ -5,7 +5,7 @@ meta_description: What Importoro does with your files and your information, who 
 ---
 # Privacy policy
 
-Last updated: [TO FILL IN: date this goes live]
+Last updated: December 30, 2026
 
 ## The short version
 
@@ -16,7 +16,7 @@ Last updated: [TO FILL IN: date this goes live]
 
 ## Who we are
 
-Importoro is a business based in Nova Scotia, Canada. Our mailing address is P.O. Box 811, Barrington Passage, Nova Scotia [TO FILL IN: postal code], Canada. We are responsible for the information described on this page. The person in charge of privacy can be reached at [support@importoro.com](mailto:support@importoro.com).
+Importoro is a business based in Nova Scotia, Canada. Our mailing address is P.O. Box 811, Barrington Passage, Nova Scotia B0W 1G0, Canada. We are responsible for the information described on this page. The person in charge of privacy can be reached at [support@importoro.com](mailto:support@importoro.com).
 
 ## What we collect and why
 
@@ -70,9 +70,9 @@ We only use cookies to keep Pro customers logged in, and your browser's own stor
 
 ## Your choices and rights
 
-You can ask us what information we have about you, ask for a copy, have mistakes corrected, have it deleted, or object to how we use it. Email [support@importoro.com](mailto:support@importoro.com). We will reply within 30 days and may need to confirm who you are first. Some payment records have to be kept by law even if you ask us to delete them.
+You can ask us what information we have about you, ask for a copy (also in a form you can take to another service), have mistakes corrected, have it deleted, ask us to limit how we use it, or object to how we use it. We won't treat you differently for asking, and we don't make automated decisions about you that have legal or similar effects. Email [support@importoro.com](mailto:support@importoro.com). We will reply within 30 days and may need to confirm who you are first. Some payment records have to be kept by law even if you ask us to delete them.
 
-If you're not happy with our answer, you can complain to the [Office of the Privacy Commissioner of Canada](https://www.priv.gc.ca/en/report-a-concern/) or to the privacy authority where you live.
+If you're not happy with our answer, you can complain to the [Office of the Privacy Commissioner of Canada](https://www.priv.gc.ca/en/report-a-concern/) or to the privacy authority where you live, such as your national data protection authority in the EU or the Information Commissioner's Office in the UK.
 
 ## Security
 

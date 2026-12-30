@@ -5,9 +5,9 @@ meta_description: The agreement for using Importoro, including what Pro costs, h
 ---
 # Terms of service
 
-Last updated: [TO FILL IN: date this goes live]
+Last updated: December 30, 2026
 
-These terms are an agreement between you and Importoro, P.O. Box 811, Barrington Passage, Nova Scotia [TO FILL IN: postal code], Canada ("Importoro", "we"). By using importoro.com or buying Pro, you agree to them. If you use Importoro for a business, you confirm you're allowed to agree on its behalf.
+These terms are an agreement between you and Importoro, P.O. Box 811, Barrington Passage, Nova Scotia B0W 1G0, Canada ("Importoro", "we"). By using importoro.com or buying Pro, you agree to them. If you use Importoro for a business, you confirm you're allowed to agree on its behalf.
 
 ## The short version
 
@@ -28,7 +28,7 @@ The free version lets you clean 3 files a month. Pro removes that limit and adds
 
 - Pro is **US$10 per month**, plus any tax that applies. Stripe takes the payment.
 - Your subscription **renews automatically every month**, and your payment method is charged each time, until you cancel.
-- If the price goes up, we will email you at least 30 days before it applies to you, so you can cancel first.
+- If the price goes up, we will email you 30 days before it applies to you, with how to cancel, so you can cancel first.
 - If a payment fails, Stripe may try again. Pro stops if it still can't be collected.
 
 ## How to cancel
@@ -40,6 +40,8 @@ Click Manage plan on the site and choose cancel, or email [support@importoro.com
 Pro payments aren't refunded, including for part of a month. You can cancel at any time and keep Pro until the end of the month you paid for. If you'd like to try Importoro first, the free version cleans 3 files a month.
 
 If you were charged by mistake, email [support@importoro.com](mailto:support@importoro.com) and we'll refund it.
+
+**If you're a consumer in the EU, the EEA or the UK**, the law gives you 14 days from the day you subscribe to change your mind, without giving a reason. Email [support@importoro.com](mailto:support@importoro.com?subject=Withdraw%20from%20my%20contract) with your name and the email you paid with, and say you're withdrawing. We'll confirm by email that we got it and refund you within 14 days. If you asked for Pro to start straight away, we may keep the part that covers the days before you told us, where the law allows it. This doesn't apply if you bought Pro for your business.
 
 Refunds go back to the way you paid. Nothing here takes away refund or cancellation rights the law gives you where you live.
 
@@ -80,7 +82,7 @@ Some places don't allow limits like these, and some rights can't be waived, espe
 
 ## Law and disputes
 
-If something goes wrong, email us first and give us 30 days to fix it. These terms follow the laws of the Province of Nova Scotia and the laws of Canada that apply there, and its courts will hear any dispute. If you're a consumer, you keep the protections and courts of the place where you live.
+If something goes wrong, email us first and give us 30 days to fix it. These terms follow the laws of the Province of Nova Scotia and the laws of Canada that apply there, and its courts will hear any dispute. If any part of these terms can't be enforced, the rest still applies. If you're a consumer, you keep the protections and courts of the place where you live.
 
 ## Changes
 
