@@ -33,6 +33,7 @@ These are kept on your computer by your browser. They are not sent to us.
 | The kind of file you start with | `io_mode` | So Importoro opens the way you left it |
 | Client names you add, and the client you have open | `io_clients`, `io_client` | To keep each client's settings separate |
 | Whether you've already seen the opening animation | `io-seen` | So it doesn't play on every page. Cleared when you close the tab |
+| A copy of Importoro's own pages and code, about 5 MB, and up to about 42 MB more if you clean photos or scans | `importoro-1` | So Importoro opens without internet. Your files are never part of it |
 
 If you share a computer, clear these when you finish.
 

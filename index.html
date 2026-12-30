@@ -20,6 +20,7 @@
   <meta name="twitter:image" content="https://importoro.com/assets/og.png" />
   <link rel="canonical" href="https://importoro.com/" />
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
+  <link rel="manifest" href="/manifest.webmanifest" />
   <meta name="theme-color" content="#070a14" />
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
   <script>try{if(sessionStorage.getItem('io-seen')==='1'||(navigator.webdriver&&!window.__goldTheater)||matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.classList.add('gl-skip')}catch(e){}</script>
@@ -822,5 +823,6 @@
   <script src="/assets/account.js"></script>
   <script src="/assets/app.js"></script>
   <script type="module" src="/assets/help.js"></script>
+  <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));</script>
 </body>
 </html>

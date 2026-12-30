@@ -12,6 +12,10 @@ Served by the `cleansheet` Cloudflare Worker. Files are never uploaded: all clea
 - `assets/help.js`, `assets/help.css`, `assets/mask.mjs` – the Help button and chat on every page
 - `assets/styles.css` – styles
 - `tests/` – tests and sample files (not served; see `.assetsignore`)
+- `manifest.webmanifest`, `sw.js`, `assets/icons/` – make the site installable and able to open without internet
+
+## Installable app and offline use
+`sw.js` keeps the page and its code in the browser. Online, files still come from the server and refresh the kept copy, so a release needs no change there. Two exceptions, both checked or noted in the file: add new `assets/` files to its `CORE` list (`tests/offline.test.js` fails if one is missing), and raise the number in `CACHE` when pdf.js or a photo reader is replaced (and in `content/legal/cookies.md`).
 
 ## Tests
 ```
