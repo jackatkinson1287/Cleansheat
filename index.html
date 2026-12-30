@@ -310,6 +310,7 @@
                 <strong>You’ve used your 3 free files this month.</strong>
                 Your cleaned file is ready. Go Pro to download it now and clean unlimited files, or come back next month.
                 <a class="btn btn-primary btn-block js-checkout" href="#pricing" target="_blank" rel="noopener">Unlock unlimited for $10/month</a>
+                <p class="renew-note">Renews every month until you cancel. <a href="/legal/terms/">Terms</a></p>
               </div>
               <button id="downloadBtn" class="btn btn-primary btn-block" type="button">Download cleaned CSV</button>
               <button id="zipBtn" class="link-btn zip-btn hidden" type="button">Or download each file cleaned separately (.zip)</button>
@@ -619,6 +620,7 @@
           <div class="pro-foot">
             <a class="btn btn-primary btn-lg js-checkout" href="#pricing" target="_blank" rel="noopener">Get Pro for $10/month<svg class="btn-ic" width="18" height="18" aria-hidden="true"><use href="#i-arrow"/></svg></a>
             <p>Instant unlock after checkout. Cancel anytime.</p>
+            <p class="renew-note">US$10 is charged today and every month until you cancel. Cancel online anytime. Payments aren’t refunded. By subscribing you agree to the <a href="/legal/terms/">terms</a>.</p>
           </div>
         </div>
       </div>
@@ -635,7 +637,7 @@
         <details><summary>Which QuickBooks format does it create?</summary><p>QuickBooks Online’s bank upload accepts either 3 columns (Date, Description, Amount, with money out as negative numbers) or 4 columns (Date, Description, Credit, Debit). Importoro can produce either, with every date in the one format you choose. For Xero, pick “Xero: Date, Payee, Amount” under Import into.</p></details>
         <details><summary>Can I combine several statements into one file?</summary><p>Yes. Choose or drop several files at once (up to 24), even a mix of CSV, Excel, PDF and photos. Importoro cleans each one, lines up the columns, puts bank statements in date order and removes transactions that appear in two overlapping statements. Two identical purchases on the same day are kept, because the running balance shows they’re real.</p></details>
         <details><summary>Can it tell me if a client’s statement is missing?</summary><p>Yes. Drop in all the statements at once (up to 24 files); if they come from more than one account, each account is checked on its own. The year check shows which months have no transactions, and compares each statement’s closing balance with the next one’s opening balance, so a gap shows up even when a month looks covered. Everyone sees the months and how many things need checking. Pro lists each problem and gives you a one-page report to keep or send to your client.</p></details>
-        <details><summary>Can it add up what I paid each contractor for 1099 forms?</summary><p>Yes, with Pro. Add a year of bank statements and Importoro adds up what each person or business was paid, for example “Sam’s Plumbing, $4,200”, and shows who reached the IRS amount: $2,000 for payments made in 2026, $600 before that. Tick or untick anyone, then print the list or download it as a spreadsheet with a column for W-9s. It works from the bank’s descriptions, so check it before you file. It doesn’t fill in or send the forms.</p></details>
+        <details><summary>Can it add up what I paid each contractor for 1099 forms?</summary><p>Yes, with Pro. Add a year of bank statements and Importoro adds up what each person or business was paid, for example “Sam’s Plumbing, $4,200”, and shows who reached the IRS amount: $2,000 for payments made in 2026, $600 before that. Tick or untick anyone, then print the list or download it as a spreadsheet with a column for W-9s. It works from the bank’s descriptions, so check it before you file. It doesn’t fill in or send the forms. <a href="/tools/1099-contractor-totals-from-bank-statements/">See who needs a 1099 and when it’s due</a>.</p></details>
         <details><summary>Can it find subscriptions and other repeating bills?</summary><p>Yes. Add a few months of bank or card statements and Importoro finds the payments that come back every week, every 2 weeks, every month, every 3 months or every year. It lists each one with its usual amount, last date and cost over a year, for example “Adobe, every month, 59.99, up from 54.99 in June”. It also points out bills that are new, stopped, missed a payment or might be paid twice. Bills that change a lot, like electricity, may be missing.</p></details>
         <details><summary>Can it match my receipts to my bank statement?</summary><p>Yes, with Pro. Clean a bank or card statement, then add photos or PDFs of your receipts (up to 100). Importoro reads the total, date and shop on each one and finds the payment for the same amount around the same day. You can pick a different payment if a match is wrong. Then download the receipts named by date and shop, and a list of the payments with no receipt. Your receipts are read on your device and never uploaded.</p></details>
         <details><summary>Will sizes and colours import as variants in Shopify?</summary><p>Yes. Columns like Size, Colour or Material become Shopify options, and rows with the same product name share a URL handle, so a T-shirt in three sizes imports as one product with three variants instead of three separate products. If two rows have the same product and the same options, Importoro tells you before Shopify rejects them.</p></details>
@@ -692,14 +694,15 @@
       </nav>
       <nav class="foot-links" aria-label="Popular guides">
         <h2 class="foot-h">Popular guides</h2>
-        <a href="/tools/categorize-bank-transactions/">Categorize bank transactions</a><a href="/tools/bank-statement-to-xero/">Bank statement to Xero</a><a href="/banks/chase-statement-to-quickbooks/">Chase to QuickBooks</a><a href="/fix/shopify-options-are-not-unique/">Shopify “options are not unique”</a>
+        <a href="/tools/categorize-bank-transactions/">Categorize bank transactions</a><a href="/tools/bank-statement-to-xero/">Bank statement to Xero</a><a href="/tools/1099-contractor-totals-from-bank-statements/">1099 contractor totals</a><a href="/banks/chase-statement-to-quickbooks/">Chase to QuickBooks</a><a href="/fix/shopify-options-are-not-unique/">Shopify “options are not unique”</a>
       </nav>
       <div class="legal">
-        <h2 class="foot-h">Privacy policy &amp; terms</h2>
-        <p><b>Local-only processing.</b> Importoro reads and cleans your files (CSV, Excel, PDF, Word and photos) entirely in your browser’s memory. File contents are never uploaded to, stored on or logged by any server. Your free-file count, saved setups, saved corrections and client names are kept in your browser’s local storage. If you have Pro, a cookie remembers your subscription so we can check with Stripe that it’s active.</p>
+        <h2 class="foot-h">Privacy &amp; terms</h2>
+        <p><b>Your files stay with you.</b> Files are cleaned in your browser and never uploaded. Your settings and client names are saved in your browser. Only Pro uses cookies, to keep you logged in. We measure visits and page speed without cookies.</p>
         <p><b>Help chat.</b> Questions you type in the help chat are sent to Cloudflare’s AI, which writes the answer. If you have Pro, it’s also told whether your plan is active and when it renews. Your files are never sent, and we don’t save the chat. The exception is a payment problem: a copy of that chat is emailed to our support inbox so a person can help, with your email address if you choose to leave it. Please don’t type card or bank details in the chat.</p>
-        <p><b>Billing.</b> Pro is an optional subscription of $10 per month, processed by Stripe. We never see your card details. You can cancel anytime and keep Pro until the end of the period you paid for.</p>
-        <p><b>No warranty.</b> Importoro is provided as is. Always review the preview and keep your original file. Shopify, QuickBooks and Xero are trademarks of their respective owners; Importoro is not affiliated with them.</p>
+        <p><b>Billing.</b> Pro is US$10 per month through Stripe and renews until you cancel. Cancel anytime and keep Pro until the end of the period you paid for.</p>
+        <p><b>Check your results.</b> Importoro is provided as is. Always review the preview and keep your original file. Shopify, QuickBooks and Xero are trademarks of their respective owners; Importoro is not affiliated with them.</p>
+        <p><a href="/legal/privacy/">Privacy policy</a> · <a href="/legal/cookies/">Cookies</a> · <a href="/legal/terms/">Terms of service</a></p>
       </div>
     </div>
   </footer>
@@ -804,6 +807,7 @@
   <script src="/assets/messages.js"></script>
   <script src="/assets/qbo.js"></script>
   <script src="/assets/yearcheck.js"></script>
+  <script src="/assets/order.js"></script>
   <script src="/assets/transfers.js"></script>
   <script src="/assets/summary.js"></script>
   <script src="/assets/questions.js"></script>

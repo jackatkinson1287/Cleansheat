@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://importoro.com/</loc><lastmod>2026-12-30</lastmod></url>
+  <url><loc>https://importoro.com/legal/cookies/</loc><lastmod>2026-12-30</lastmod></url>
+  <url><loc>https://importoro.com/legal/privacy/</loc><lastmod>2026-12-30</lastmod></url>
+  <url><loc>https://importoro.com/legal/terms/</loc><lastmod>2026-12-30</lastmod></url>
+  <url><loc>https://importoro.com/tools/1099-contractor-totals-from-bank-statements/</loc><lastmod>2026-12-30</lastmod></url>
   <url><loc>https://importoro.com/tools/bank-statement-to-xero/</loc><lastmod>2026-12-30</lastmod></url>
   <url><loc>https://importoro.com/tools/categorize-bank-transactions/</loc><lastmod>2026-12-30</lastmod></url>
   <url><loc>https://importoro.com/banks/american-express-statement-to-quickbooks/</loc><lastmod>2026-12-30</lastmod></url>

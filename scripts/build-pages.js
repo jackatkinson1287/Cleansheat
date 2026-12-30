@@ -150,7 +150,7 @@ ${bodyHtml}
     <div class="wrap">
       <a class="logo" href="/"><svg width="22" height="22"><use href="#logo"/></svg><b>Import<span>oro</span></b></a>
       <p>Import-ready CSVs for Shopify, QuickBooks and Xero, cleaned privately in your browser. Importoro is an independent tool and is not affiliated with Shopify, Intuit or Xero.</p>
-      <p><a href="/guides/">All guides</a> · <a href="/#pricing">Pricing</a> · <a href="/#privacy">Privacy &amp; terms</a></p>
+      <p><a href="/guides/">All guides</a> · <a href="/#pricing">Pricing</a> · <a href="/legal/privacy/">Privacy</a> · <a href="/legal/cookies/">Cookies</a> · <a href="/legal/terms/">Terms</a></p>
     </div>
   </footer>
   <script type="module" src="/assets/help.js"></script>
@@ -186,6 +186,19 @@ function build() {
   for (const u of previous) { let d = path.join(ROOT, u); while (d !== ROOT && fs.existsSync(d) && !fs.readdirSync(d).length) { fs.rmdirSync(d); d = path.dirname(d); } }
 
   const written = [];
+  // Policy pages: plain text with a link row, no tool button and not listed as guides.
+  const legal = fs.readdirSync(path.join(ROOT, 'content', 'legal')).filter((f) => f.endsWith('.md')).sort().map((f) => frontMatter(fs.readFileSync(path.join(ROOT, 'content', 'legal', f), 'utf8')));
+  for (const { meta, body } of legal) {
+    if (!/^\/legal\/[a-z0-9-]+\/$/.test(meta.url)) throw new Error('legal url must look like /legal/slug/, got ' + meta.url);
+    const crumbs = [{ name: 'Importoro', url: '/' }, { name: meta.title, url: meta.url }];
+    const others = legal.filter((q) => q.meta !== meta).map((q) => '<a href="' + q.meta.url + '">' + esc(q.meta.title) + '</a>').join(' · ');
+    const out = path.join(ROOT, meta.url, 'index.html');
+    fs.mkdirSync(path.dirname(out), { recursive: true });
+    fs.writeFileSync(out, layout({ title: meta.title + ' | Importoro', description: meta.meta_description, url: meta.url, crumbs,
+      bodyHtml: markdown(body) + '\n<p>See also: ' + others + '</p>',
+      jsonld: { '@context': 'https://schema.org', '@type': 'WebPage', name: meta.title, description: meta.meta_description, url: SITE + meta.url } }));
+    written.push(meta.url);
+  }
   for (const p of pages) {
     const href = toolHref(p.meta, p.section, p.slug);
     // Draft "Related" lists are plain text; replace them with real links to pages in the same section.

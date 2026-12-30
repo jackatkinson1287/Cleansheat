@@ -767,3 +767,6 @@ section + section::after { content: ""; position: absolute; left: 50%; top: 0; w
 .nav-login { white-space: nowrap; }
 @media (max-width: 620px) { .nav > .wrap { gap: 10px; } .nav .btn-sm { padding-left: 13px; padding-right: 13px; } }
 @media (max-width: 415px) { .nav .badge ~ .btn-sm { flex: none; } .nav:has(.badge) .logo b { display: none; } }
+.renew-note { font-size: 13px; color: var(--muted); margin: 10px 0 0; text-align: center; }
+.renew-note a, footer .legal a { color: var(--ink-2); }
+@media (max-width: 640px) { .lp-table td { min-width: 170px; } }
