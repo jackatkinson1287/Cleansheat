@@ -562,6 +562,23 @@
     return fixes;
   }
 
+  /* Shopify rows with no product name that aren't a size or colour of the product above them.
+     A row belongs to a product when it shares the product's handle, or when it follows it and both say which option they are. */
+  function unnamedRows(headers, rows) {
+    const keys = headers.map(headerKey), at = assignRoles(keys, SHOPIFY_ROLES).indexOf, ti = at.Title, hi = at['URL handle'];
+    if (ti === undefined) return rows.map(() => false);
+    const text = (r, i) => (i === undefined ? '' : String(r[i] == null ? '' : r[i]).trim());
+    const opts = keys.map((k, i) => (/^option ?\d value$/.test(k) ? i : -1)).filter((i) => i !== -1);
+    const named = new Set(rows.filter((r) => text(r, ti)).map((r) => text(r, hi)));
+    let above = false; // the row above is a product with options
+    return rows.map((r) => {
+      const h = text(r, hi), option = opts.some((i) => text(r, i));
+      const missing = !text(r, ti) && (h ? !named.has(h) : !(above && option));
+      above = option && !missing;
+      return missing;
+    });
+  }
+
   /* ---------- Shopify extras ----------
      The fields Shopify fills in badly or not at all: a URL handle for every product, a search-engine
      title and description, tidy tags, and image links Shopify can actually download. */
@@ -577,14 +594,16 @@
     const cut = (s, n) => { if (s.length <= n) return s; const t = s.slice(0, n - 1); const sp = t.lastIndexOf(' '); return (sp > n * 0.6 ? t.slice(0, sp) : t).replace(/[\s,.;:–-]+$/, '') + '…'; };
     const add = (name) => { headers.push(name); rows.forEach((r) => r.push('')); return headers.length - 1; };
 
-    // 1. URL handles: fill the blanks. A row with no title belongs to the product above it (a variant).
+    // 1. URL handles: fill the blanks. A size or colour with no title belongs to the product above it.
     let hi = col(['url handle', 'handle', 'product handle', 'slug']);
     let filled = 0;
     if (hi !== -1) {
       const used = new Set(rows.map((r) => r[hi]).filter(Boolean));
+      const unnamed = unnamedRows(headers, rows);
       let last = '', lastTitle = '';
-      rows.forEach((r) => {
+      rows.forEach((r, i) => {
         const t = String(r[ti] || '').trim();
+        if (unnamed[i]) { last = lastTitle = ''; return; }
         if (r[hi]) { last = r[hi]; lastTitle = t; return; }
         if (!t || t === lastTitle) { if (last) { r[hi] = last; filled++; } return; }
         let h = slugify(t) || 'product', n = 2;
@@ -595,7 +614,7 @@
     }
     // The first row of each product carries the product-level fields; variant rows leave them blank.
     const firstOfProduct = rows.map((r, i) => {
-      if (hi !== -1) return i === 0 || r[hi] !== rows[i - 1][hi];
+      if (hi !== -1) return i === 0 || !r[hi] || r[hi] !== rows[i - 1][hi];
       return !!String(r[ti] || '').trim();
     });
 
@@ -654,7 +673,7 @@
           if (gd) u = 'https://drive.google.com/uc?export=view&id=' + gd[1];
         }
         if (u !== orig) { r[ii] = u; fixed++; }
-        if (!/^https?:\/\/[^\s/]+\.[^\s/]+\/\S+$/i.test(u)) bad.push(i + 2);
+        if (!/^https?:\/\/[^\s/]+\.[^\s/]+\/\S+$/i.test(u)) bad.push(i + 1); // the number the preview shows
       });
       if (fixed) stats.notes.push('Repaired ' + plural(fixed, 'image link', 'image links') + ' (missing https://, spaces, or Dropbox and Google Drive share links) so Shopify can download them.');
       if (bad.length) stats.warnings.push(plural(bad.length, 'image link isn’t', 'image links aren’t') + ' a web address Shopify can download (row' + (bad.length > 1 ? 's ' : ' ') + bad.slice(0, 5).join(', ') + (bad.length > 5 ? ', …' : '') + ').');
@@ -742,23 +761,45 @@
     }
     if (hi === -1) {
       headers.push('URL handle'); hi = headers.length - 1;
+      const unnamed = unnamedRows(headers, rows);
       let last = '';
-      rows.forEach((r) => { const t = String(r[ti] || '').trim(); last = t ? slugify(t) : last; r.push(last); });
+      rows.forEach((r, i) => { const t = String(r[ti] || '').trim(); last = t ? slugify(t) : unnamed[i] ? '' : last; r.push(last); });
       const grouped = repeated.length;
       if (grouped) stats.notes.push('Grouped rows with the same product name into ' + plural(grouped, 'product', 'products') + ' with variants, by giving them a shared URL handle.');
     }
     // 3. Two rows of one product with the same options can't both be imported.
     const optCols = headers.map((h, i) => (/^Option\d value$/.test(h) ? i : -1)).filter((i) => i !== -1);
     if (optCols.length) {
-      const seen = new Map(); let clash = 0; const examples = [];
+      const seen = new Map(), names = new Map(); let clash = 0; const examples = [];
       rows.forEach((r) => {
+        if (!r[hi]) return; // no name: pointed out on its own
+        if (r[ti] && !names.has(r[hi])) names.set(r[hi], r[ti]);
         const k = r[hi] + '|' + optCols.map((i) => String(r[i] || '').toLowerCase()).join('|');
-        if (seen.has(k)) { clash++; if (examples.length < 2) examples.push(r[ti] + ' (' + optCols.map((i) => r[i]).filter(Boolean).join(' / ') + ')'); } else seen.set(k, true);
+        if (seen.has(k)) { clash++; if (examples.length < 2) examples.push('“' + (r[ti] || names.get(r[hi]) || r[hi]) + '” ' + (optCols.map((i) => r[i]).filter(Boolean).join(' / ') || 'with no size or colour')); } else seen.set(k, true);
       });
       if (clash) stats.warnings.push(plural(clash, 'row repeats', 'rows repeat') + ' the same options as another row of the same product (' + examples.join(', ') + '). Shopify rejects duplicate variants.');
     }
   }
 
+
+  /* "Anything else" files: a bank can print its name above the column names. Those lines have far fewer cells
+     than the table, and the real column names are words sitting above dates, numbers or email addresses. */
+  function skipTitleLines(parsed, stats) {
+    const count = (r) => r.filter((c) => cleanText(c, true) !== '').length;
+    const sizes = {};
+    parsed.slice(0, 60).forEach((r) => { const n = count(r); if (n) sizes[n] = (sizes[n] || 0) + 1; });
+    const usual = Object.keys(sizes).map(Number).sort((a, b) => sizes[b] - sizes[a] || b - a)[0];
+    if (!(usual >= 3) || count(parsed[0]) > usual / 2) return;
+    const value = (c) => { const v = cleanText(c == null ? '' : c, true); return v !== '' && (/@/.test(v) || /^[+()\d\s.-]{6,}$/.test(v) || !!parseDate(v, 'MDY') || typeof parseAmount(v) === 'number' && !Number.isNaN(parseAmount(v))); };
+    const at = parsed.slice(0, 25).findIndex((r) => count(r) >= usual - 1 && count(r) > usual / 2);
+    const head = at > 0 ? parsed[at] : [], under = at > 0 ? parsed.slice(at + 1, at + 31) : [];
+    const first = cleanText(parsed[0].find((c) => cleanText(c, true) !== ''), true).slice(0, 60);
+    if (head.length && !head.some(value) && head.some((c, i) => cleanText(c, true) !== '' && under.some((r) => value(r[i])))) {
+      const n = parsed.slice(0, at).filter(count).length;
+      parsed.splice(0, at);
+      stats.notes.push('Skipped ' + plural(n, 'title line', 'title lines') + ' above the column names, starting with “' + first + '”.');
+    } else stats.warnings.push('The first line, “' + first + '”, was used as the column names, but the rows under it have more columns. Check the headings in the preview.');
+  }
 
   function cleanCsv(text, userOptions) {
     const opt = Object.assign({}, DEFAULTS, userOptions || {});
@@ -773,6 +814,7 @@
     // Some banks put a summary block above the real header row. Find the row that looks most like a header.
     const rowMeta = new WeakMap();
     let qbOpening = null, qbClosing = null;
+    if (opt.preset !== 'quickbooks' && opt.preset !== 'shopify') skipTitleLines(parsed, stats);
     const roleTable = opt.preset === 'quickbooks' ? QB_ROLES : opt.preset === 'shopify' ? SHOPIFY_ROLES : null;
     if (roleTable && parsed.length > 1) {
       const score = (r) => {
@@ -1310,6 +1352,8 @@
     if (opt.preset === 'shopify' && opt.extras) shopifyExtras(headers, finalRows, stats);
 
     if (opt.preset === 'shopify') {
+      const unnamed = unnamedRows(headers, finalRows).map((x, i) => (x ? i + 1 : 0)).filter(Boolean), n = unnamed.length;
+      if (n) stats.warnings.unshift(plural(n, 'product has', 'products have') + ' no name (row' + (n > 1 ? 's ' : ' ') + unnamed.slice(0, 5).join(', ') + (n > 5 ? ', …' : '') + '). Shopify needs a Title for every product.');
       const si = headers.findIndex((h, i) => assignRoles([headerKey(h)], SHOPIFY_ROLES).roleOf[0] === 'SKU');
       if (si !== -1) {
         const counts = {};

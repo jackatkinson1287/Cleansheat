@@ -166,7 +166,10 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
       await q.click('#qboBtn');
       await q.waitForFunction(() => document.getElementById('qboMsg').textContent.includes('part of Pro'));
       assert.match(await q.getAttribute('#qboMsg a', 'href'), /^https:\/\/buy\.stripe\.com\//);
+      const only = () => q.$eval('#optQbOnly', (x) => x.closest('label').textContent.trim());
+      assert.match(await only(), /^Keep only QuickBooks columns/);
       await q.selectOption('#qbLayout', 'xero');
+      assert.match(await only(), /^Keep only Xero columns/);
       await q.waitForSelector('#qboBox.hidden', { state: 'attached' });
       await q.selectOption('#qbLayout', '3');
       await q.waitForSelector('#qboBox:not(.hidden)');
