@@ -26,11 +26,18 @@ Importoro is run by [TO FILL IN: legal or registered business name], [TO FILL IN
 | The email and the last 4 card digits or invoice number you type into Log in | When you log in to Pro on another browser | To check with Stripe that the subscription is yours. We use them for that check and don't save them |
 | Your IP address, browser type and the pages requested | Every visit, as with any website | To deliver the site, keep it secure and limit repeated login attempts |
 | Page speed, page address, referring page, and general browser, device and country details | On most visits, through Cloudflare Web Analytics | To see how many people visit and whether pages load quickly |
+| What you type in the help chat. If you're logged in to Pro, also whether your plan is running and when it renews | When you use the help chat | So an AI model run by Cloudflare can write the answer. We don't save the chat, except for payment problems (see below) |
 | Whatever you write to us | When you email support | To answer you and keep a record of the conversation |
 
 We don't collect the contents of the files you clean. Please don't email us a real bank statement. If you need help with a file, describe the problem or send a made-up example.
 
 If the information comes from outside Canada and the law there asks for a legal reason, ours are: carrying out our agreement with you (Pro and logging in), our legitimate interest in a site that is secure and works well (security, analytics and support), and legal duties (tax records).
+
+## The help chat
+
+The help chat is answered by AI, so it can be wrong. Your files are never sent to it, and it can't see your card details. Email addresses and long numbers are blanked out of what you type, but please don't type card or bank details anyway.
+
+If the chat is about a payment problem, such as a wrong charge or a refund, a copy of it is emailed to our support inbox so a person can help. The copy includes your email address only if you choose to leave it. We keep these emails like any other support email.
 
 ## Information about your own clients
 
@@ -40,9 +47,9 @@ If you are a bookkeeper, your clients' files stay on your computer too. Names, c
 
 We use these companies to run Importoro. Each one only gets what it needs for its part.
 
-- **Cloudflare** hosts the site, protects it and measures page speed. [Cloudflare's privacy policy](https://www.cloudflare.com/privacypolicy/)
+- **Cloudflare** hosts the site, protects it, measures page speed, runs the AI model behind the help chat and delivers the chat's payment problem emails to us. [Cloudflare's privacy policy](https://www.cloudflare.com/privacypolicy/)
 - **Stripe** takes payments and runs the page where you manage or cancel Pro. [Stripe's privacy policy](https://stripe.com/privacy)
-- **Google Workspace** holds the emails you send us. [Google's privacy policy](https://policies.google.com/privacy)
+- **Google Workspace** holds the emails you send us and those payment problem emails. [Google's privacy policy](https://policies.google.com/privacy)
 
 These companies may store or handle information outside Canada, including in the United States, where local laws apply and authorities there may be able to ask for it.
 
@@ -58,6 +65,7 @@ We only use cookies to keep Pro customers logged in, and your browser's own stor
 - **Settings saved in your browser:** until you clear them.
 - **Pro login:** the cookie lasts up to one year from your last check, or until your subscription ends.
 - **Payment and subscription records:** as long as tax and accounting law requires, which in Canada is generally six years after the tax year they relate to.
+- **Help chats:** not saved by us, apart from the payment problem emails above.
 - **Support emails:** as long as we need them to help you and to keep ordinary business records. You can ask us to delete yours sooner.
 
 ## Your choices and rights

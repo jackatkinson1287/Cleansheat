@@ -51,7 +51,7 @@ Importoro reads files that come in thousands of layouts, including scans. It can
 - keep your original file
 - have a backup, or know how to undo the import, in the program you're importing into
 
-Importoro does not provide accounting, tax, legal or financial advice. Category suggestions, contractor totals and summaries are a starting point for you or your accountant to review.
+Importoro does not provide accounting, tax, legal or financial advice. Category suggestions, contractor totals and summaries are a starting point for you or your accountant to review. The help chat is answered by AI and can be wrong. It can't change these terms or promise a refund.
 
 ## Your files
 
