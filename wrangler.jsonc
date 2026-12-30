@@ -14,9 +14,16 @@
     // The help chat emails money problems here. The address has to be verified in Cloudflare (Email Service > Destination addresses).
     "ALERT_TO": "support@importoro.com",
     // Sent from the free workers.dev address, so importoro.com's own email settings stay as they are.
-    "ALERT_FROM": "help-chat@cleansheet.workers.dev"
+    "ALERT_FROM": "help-chat@cleansheet.workers.dev",
+    // Sign-up and password codes come from here, so a reply reaches the support inbox.
+    "MAIL_FROM": "support@importoro.com"
   },
-  "send_email": [{ "name": "ALERT_EMAIL", "allowed_destination_addresses": ["support@importoro.com"] }],
+  "send_email": [
+    { "name": "ALERT_EMAIL", "allowed_destination_addresses": ["support@importoro.com"] },
+    { "name": "EMAIL", "allowed_sender_addresses": ["support@importoro.com"] }
+  ],
+  // Customer accounts (worker/accounts.mjs, tables in worker/schema.sql). Accounts need DB, EMAIL and MAIL_FROM.
+  "d1_databases": [{ "binding": "DB", "database_name": "importoro-accounts", "database_id": "6ff00a59-eb0d-4ca7-8c07-4d4c76a44a8a" }],
   // Slows down guessing at the last 4 card digits when logging in.
   // HELP_LIMIT is per visitor and HELP_TOTAL_LIMIT is for everyone together, so nobody can use up the help chat for others. Both count per Cloudflare location.
   "ratelimits": [
@@ -32,9 +39,15 @@
   // Previews have no Stripe key, so they show Pro as unavailable rather than touching real customers.
   "previews": {
     "ai": { "binding": "AI" },
-    "vars": { "ALERT_TO": "support@importoro.com", "ALERT_FROM": "help-chat@cleansheet.workers.dev" },
-    "send_email": [{ "name": "ALERT_EMAIL", "allowed_destination_addresses": ["support@importoro.com"] }],
+    "vars": { "ALERT_TO": "support@importoro.com", "ALERT_FROM": "help-chat@cleansheet.workers.dev", "MAIL_FROM": "support@importoro.com" },
+    // Previews use a separate test database and can only email codes to the support inbox.
+    "send_email": [
+      { "name": "ALERT_EMAIL", "allowed_destination_addresses": ["support@importoro.com"] },
+      { "name": "EMAIL", "allowed_destination_addresses": ["support@importoro.com"], "allowed_sender_addresses": ["support@importoro.com"] }
+    ],
+    "d1_databases": [{ "binding": "DB", "database_name": "importoro-accounts-test", "database_id": "ae5f5634-14ab-4f25-84c4-cec1112c7499" }],
     "ratelimits": [
+      { "name": "LOGIN_LIMIT", "namespace_id": "4201", "simple": { "limit": 5, "period": 60 } },
       { "name": "HELP_LIMIT", "namespace_id": "4202", "simple": { "limit": 6, "period": 60 } },
       { "name": "HELP_TOTAL_LIMIT", "namespace_id": "4203", "simple": { "limit": 30, "period": 60 } },
       { "name": "ALERT_LIMIT", "namespace_id": "4204", "simple": { "limit": 5, "period": 60 } }
