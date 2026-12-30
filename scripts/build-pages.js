@@ -127,8 +127,14 @@ function layout({ title, description, url, bodyHtml, crumbs, jsonld }) {
   <nav class="nav lp-nav" aria-label="Main">
     <div class="wrap nav-inner">
       <a class="logo" href="/" aria-label="Importoro home"><svg width="28" height="28"><use href="#logo"/></svg><b>Import<span>oro</span></b></a>
-      <div class="nav-links"><a href="/#features">Features</a><a href="/#pricing">Pricing</a><a href="/guides/">Guides</a></div>
       <a class="btn btn-primary btn-sm" href="/#tool">Start free</a>
+    </div>
+    <div class="tabs-row">
+      <div class="wrap">
+        <div class="tabs" aria-label="Sections">
+          <a href="/#tool">Clean a file</a><a href="/#features">Features</a><a href="/#how">How it works</a><a href="/#pricing">Pricing</a><a href="/#faq">FAQ</a><a href="/guides/" aria-current="page">Guides</a>
+        </div>
+      </div>
     </div>
   </nav>
   <main id="main" class="lp">

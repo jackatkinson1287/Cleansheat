@@ -1,5 +1,5 @@
 // The top of the page and the tool start with bookkeepers: bank mode first, remembered, a matching example,
-// no long intro, results at once for a quick file, and a menu on phones. Run with:
+// no long intro, results at once for a quick file, and tabs under the header on every page. Run with:
 //   node --test tests/bookkeeper-first.test.js
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -94,29 +94,46 @@ test('bookkeeper-first top of the page', { skip: !chromium && 'Playwright not in
     await ctx.close();
   });
 
-  await t.test('phone menu opens at 375 px with every link', async () => {
+  const TABS = ['Clean a file', 'Features', 'How it works', 'Pricing', 'FAQ', 'Guides'];
+  const tabNames = (p) => p.$$eval('.tabs a', (els) => els.map((e) => e.textContent.trim()));
+
+  await t.test('tabs sit right under the header on every page, on a phone too', async () => {
+    for (const vp of [{ width: 375, height: 740 }, { width: 1280, height: 900 }]) {
+      const ctx = await browser.newContext({ viewport: vp }); const p = await ctx.newPage();
+      for (const url of ['', 'guides/', 'fix/shopify-price-cant-be-blank/', 'banks/chase-statement-to-quickbooks/']) {
+        await p.goto(base + url);
+        assert.deepEqual(await tabNames(p), TABS, url);
+        assert.equal(await shown(p, '.tabs'), true, url + ' at ' + vp.width);
+        const top = await p.$eval('.tabs', (el) => el.getBoundingClientRect().top);
+        assert.ok(top < 90, url + ': tabs start ' + top + 'px down');
+        assert.equal(await p.evaluate(() => document.documentElement.scrollWidth), vp.width, url + ': no sideways scroll');
+        if (url) assert.equal(await p.getAttribute('.tabs a[href="/guides/"]', 'aria-current'), 'page');
+      }
+      await ctx.close();
+    }
+  });
+
+  await t.test('tabs stay at the top and light up the part of the page you are on', async () => {
     const ctx = await browser.newContext({ viewport: { width: 375, height: 740 } }); const p = await ctx.newPage();
     await p.goto(base);
-    assert.equal(await shown(p, '#navMenuBtn'), true);
-    assert.equal(await shown(p, '#navMenu'), false);
-    await p.click('#navMenuBtn');
-    assert.equal(await p.getAttribute('#navMenuBtn', 'aria-expanded'), 'true');
-    const items = (await p.$$eval('#navMenu a, #navMenu button', (els) => els.map((e) => e.textContent.trim())));
-    assert.deepEqual(items, ['Features', 'Pricing', 'FAQ', 'Guides', 'Log in']);
-    assert.equal(await p.evaluate(() => document.documentElement.scrollWidth), 375);
-    await p.click('#navMenuLogin');
-    assert.equal(await shown(p, '#navMenu'), false);
-    assert.equal(await p.isVisible('#unlockForm'), true, 'Log in opens the Pro log-in form');
-    await p.click('#navMenuBtn'); await p.keyboard.press('Escape');
-    assert.equal(await shown(p, '#navMenu'), false);
+    await p.click('.tabs a[data-tab=pricing]');
+    await p.waitForFunction(() => document.querySelector('.tabs a.on') && document.querySelector('.tabs a.on').dataset.tab === 'pricing', null, { timeout: 4000 });
+    const r = await p.evaluate(() => ({ tabs: document.querySelector('.tabs').getBoundingClientRect().bottom, head: document.querySelector('#pricing .sec-head, #pricing h2').getBoundingClientRect().top }));
+    assert.ok(r.tabs >= 0 && r.tabs < 140, 'tabs still at the top');
+    assert.ok(r.head >= r.tabs - 2, 'the Pricing heading is not hidden under the tabs');
+    const tab = await p.$eval('.tabs a.on', (el) => { const t = el.getBoundingClientRect(), s = el.parentElement.getBoundingClientRect(); return t.left >= s.left - 1 && t.right <= s.right + 1; });
+    assert.ok(tab, 'the lit tab is scrolled into view');
+    await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(300);
+    assert.equal(await p.$('.tabs a.on'), null, 'nothing lit at the very top');
     await ctx.close();
   });
 
-  await t.test('desktop keeps its links and has no menu button', async () => {
-    const p = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  await t.test('Log in stays in the header on a phone', async () => {
+    const ctx = await browser.newContext({ viewport: { width: 375, height: 740 } }); const p = await ctx.newPage();
     await p.goto(base);
-    assert.equal(await shown(p, '#navMenuBtn'), false);
-    assert.equal(await shown(p, '.nav-links'), true);
-    await p.close();
+    assert.equal(await shown(p, '#navLogin'), true);
+    await p.click('#navLogin');
+    assert.equal(await p.isVisible('#unlockForm'), true, 'Log in opens the Pro log-in form');
+    await ctx.close();
   });
 });

@@ -102,7 +102,6 @@
     els.badge.className = u.isPro ? 'badge pro' : 'badge';
     document.querySelectorAll('.go-pro').forEach((b) => b.classList.toggle('hidden', u.isPro && !(b.id === 'navLogin' && manageUrl)));
     if ($('navLogin')) $('navLogin').textContent = u.isPro && manageUrl ? 'Manage plan' : 'Log in';
-    if ($('navMenuLogin')) { $('navMenuLogin').textContent = u.isPro && manageUrl ? 'Manage plan' : 'Log in'; $('navMenuLogin').classList.toggle('hidden', u.isPro && !manageUrl); }
     els.unlockWrap.classList.toggle('hidden', u.isPro);
     renderClients();
     if (lastResult) { renderPaywall(); renderYear(); renderMemory(); renderPrices(); redecorate(); }
@@ -1918,15 +1917,20 @@
     if (usage().isPro && manageUrl) window.open(manageUrl, '_blank', 'noopener');
     else openLogin();
   });
-  // Phone menu: the header has room only for the logo and Start free.
-  const menuBtn = $('navMenuBtn'), menu = $('navMenu');
-  if (menuBtn) {
-    const setMenu = (open) => { menu.classList.toggle('hidden', !open); menuBtn.setAttribute('aria-expanded', String(open)); };
-    menuBtn.addEventListener('click', (e) => { e.stopPropagation(); setMenu(menu.classList.contains('hidden')); });
-    menu.addEventListener('click', (e) => { if (e.target.closest('a, button')) setMenu(false); });
-    document.addEventListener('click', (e) => { if (!e.target.closest('.nav-menu')) setMenu(false); });
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !menu.classList.contains('hidden')) { setMenu(false); menuBtn.focus(); } });
-    $('navMenuLogin').addEventListener('click', () => { if (navLogin) navLogin.click(); });
+  // Tabs under the header: light up the part of the page being read, and keep that tab in view on a phone.
+  const tabs = $('tabs');
+  if (tabs && 'IntersectionObserver' in window) {
+    const links = [...tabs.querySelectorAll('a[data-tab]')];
+    const seen = new Map();
+    const mark = () => {
+      let best = null;
+      links.forEach((l) => { const r = seen.get(l.dataset.tab); if (r && r.top < innerHeight * 0.45 && r.bottom > 140 && (!best || r.top > best.r.top)) best = { l, r }; });
+      links.forEach((l) => { const on = !!best && l === best.l; l.classList.toggle('on', on); if (on) l.setAttribute('aria-current', 'location'); else l.removeAttribute('aria-current'); });
+      if (best && tabs.scrollWidth > tabs.clientWidth) { const x = best.l.offsetLeft - (tabs.clientWidth - best.l.offsetWidth) / 2; tabs.scrollTo({ left: Math.max(0, x), behavior: 'smooth' }); }
+    };
+    const io = new IntersectionObserver((es) => { es.forEach((e) => seen.set(e.target.id, e.isIntersecting ? e.boundingClientRect : null)); mark(); }, { threshold: [0, 0.25, 0.5, 0.75, 1], rootMargin: '-120px 0px 0px 0px' });
+    links.forEach((l) => { const t = $(l.dataset.tab); if (t) io.observe(t); });
+    addEventListener('scroll', () => { links.forEach((l) => { const t = $(l.dataset.tab); if (t && seen.get(l.dataset.tab)) seen.set(l.dataset.tab, t.getBoundingClientRect()); }); mark(); }, { passive: true });
   }
   els.unlockForm.addEventListener('submit', login);
   // Checkout opens in its own tab. When that tab unlocks Pro, unlock the one with the file in it too.
