@@ -1385,7 +1385,7 @@
   $('taxPrint').addEventListener('click', () => { if (taxes && usage().isPro) printPage(Tax.report(taxYear(), current.picks, $('taxClient').value.trim(), today()), 'Contractor totals'); });
   $('taxSave').addEventListener('click', () => { if (taxes && usage().isPro) saveCsv('_contractors_' + $('taxYear').value + '.csv', Tax.sheet(taxYear(), current.picks)); });
 
-  // Bills that come back every week, month or year. The count is free; the list is Pro.
+  // Bills that come back every week, month or year. Free for everyone.
   let bills = { bills: [], yearly: 0 };
   function renderBills() {
     const bank = isBankResult(lastResult), rows = bank ? rowsNow(lastResult) : [], from = bank && lastResult.accounts && lastResult.accounts.from;
@@ -1393,13 +1393,11 @@
     const sign = $('optSwap').checked ? -1 : 1, moved = usage().isPro ? new Map() : T.marks(transfersKept());
     rows.forEach((x, i) => { x.account = from ? from[i] : 0; if (moved.size && moved.has(T.key(x.date, Math.round(x.amount * 100) * sign, x.source))) x.own = true; });
     bills = Bills.build(rows, $('dateFormat').value);
-    const list = bills.bills, on = list.filter((b) => !b.stopped).length, pro = usage().isPro;
+    const list = bills.bills, on = list.filter((b) => !b.stopped).length;
     $('billBox').classList.toggle('hidden', !list.length);
     $('billTable').replaceChildren();
     if (!list.length) return;
-    $('billHeadline').textContent = plural(list.length, 'repeating bill', 'repeating bills') + ' found' + (pro && on ? ', about ' + Y.money(bills.yearly) + ' over a year' : '') + '.';
-    $('billPro').classList.toggle('hidden', !pro);
-    if (!pro) { $('billMsg').replaceChildren(proLink(), ' to see each bill, what it costs over a year, and what went up, stopped or might be paid twice.'); return; }
+    $('billHeadline').textContent = plural(list.length, 'repeating bill', 'repeating bills') + ' found' + (on ? ', about ' + Y.money(bills.yearly) + ' over a year' : '') + '.';
     $('billMsg').textContent = list.length > 200 ? 'Showing the first 200. The spreadsheet has them all.' : '';
     const t = $('billTable'), head = t.createTHead().insertRow(), body = t.createTBody();
     ['Paid to', 'Last charge', 'Amount', 'A year'].forEach((h) => { const th = document.createElement('th'); th.scope = 'col'; th.textContent = h; head.appendChild(th); });
@@ -1413,8 +1411,8 @@
       tr.insertCell().textContent = b.stopped ? 'Stopped' : Y.money(b.yearly);
     });
   }
-  $('billPrint').addEventListener('click', () => { if (bills.bills.length && usage().isPro) printPage(Bills.report(bills, $('billClient').value.trim(), today()), 'Repeating bills'); });
-  $('billSave').addEventListener('click', () => { if (bills.bills.length && usage().isPro) saveCsv('_repeating_bills.csv', Bills.sheet(bills)); });
+  $('billPrint').addEventListener('click', () => { if (bills.bills.length) printPage(Bills.report(bills, $('billClient').value.trim(), today()), 'Repeating bills'); });
+  $('billSave').addEventListener('click', () => { if (bills.bills.length) saveCsv('_repeating_bills.csv', Bills.sheet(bills)); });
 
   // Payments nobody can identify, for the client to explain.
   const least = () => Math.max(0, parseFloat($('askLeast').value) || 0);
@@ -1673,7 +1671,7 @@
   }
   function billLine() {
     const n = Bills.checks(bills);
-    return ['extra', plural(bills.bills.length, 'repeating bill', 'repeating bills') + ' found', usage().isPro && n ? n + ' worth checking' : ''];
+    return ['extra', plural(bills.bills.length, 'repeating bill', 'repeating bills') + ' found', n ? n + ' worth checking' : ''];
   }
   function receiptLine() {
     const n = receiptState().missing.length;
@@ -1690,7 +1688,7 @@
       const [state, title, detail] = show ? TOOLS[x.id]() : ['extra', ''];
       if (show) count[state]++;
       x.title.textContent = title;
-      x.tool.textContent = $(x.id).querySelector('strong').textContent + (detail ? ' · ' + detail : '') + (usage().isPro ? '' : ' · Pro');
+      x.tool.textContent = $(x.id).querySelector('strong').textContent + (detail ? ' · ' + detail : '') + (usage().isPro || !$(x.id).querySelector('.pro-tag') ? '' : ' · Pro');
       x.button.className = 'todo-item ' + state;
       x.button.setAttribute('aria-expanded', x.open);
       x.panel.classList.toggle('hidden', !x.open);
