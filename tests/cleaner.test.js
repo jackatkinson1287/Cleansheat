@@ -233,3 +233,18 @@ test('a one-digit misread is corrected from the balances, a misread balance is t
   assert.deepEqual(bal.stats.repaired || [], []);
   assert.deepEqual(bal.stats.balanceCheck.bad, []);
 });
+
+test('General: title lines above the column names are skipped, and said so', () => {
+  const r = C.cleanCsv('ACME CREDIT UNION - Account Statement\nAccount,1234\nDate,Description,Debit,Credit,Balance\n09/01/2026,Coffee,4.50,,100\n09/02/2026,Pay,,50,150\n', { preset: 'general' });
+  assert.deepEqual(r.headers, ['Date', 'Description', 'Debit', 'Credit', 'Balance']);
+  assert.equal(r.rows.length, 2);
+  assert.ok(r.stats.notes.some((n) => /^Skipped 2 title lines.*ACME CREDIT UNION/.test(n)));
+});
+
+test('General: when the column names aren’t clear, every line is kept and a warning says so', () => {
+  const r = C.cleanCsv('Name,,\nAnn,Lee,Paris\nBob,Ray,Rome\n', { preset: 'general' });
+  assert.equal(r.rows.length, 2);
+  assert.ok(r.stats.warnings.some((w) => /^The first line, “Name”, was used as the column names/.test(w)));
+  const plain = C.cleanCsv('Name,Email,City\nAnn,a@x.com,Paris\n', { preset: 'general' });
+  assert.deepEqual([plain.stats.warnings, plain.headers], [[], ['Name', 'Email', 'City']]);
+});
