@@ -75,10 +75,17 @@ export function linkCustomer(env, user, customer) {
 }
 
 // ---- Email -----------------------------------------------------------------------
+// A complete, plain message that says who it's from: bare codes from a new domain tend to land in junk. Link only to our own site.
+const SITE = 'https://importoro.com', POST = 'P.O. Box 811, Barrington Passage, Nova Scotia B0W 1G0, Canada';
 function send(env, to, subject, lines) {
-  const html = '<div style="font:16px/1.5 -apple-system,Segoe UI,Arial,sans-serif;color:#111827">' +
-    lines.map((l) => (/^\d{6}$/.test(l) ? `<p style="font-size:30px;font-weight:700;letter-spacing:6px;margin:20px 0">${l}</p>` : `<p>${l}</p>`)).join('') + '</div>';
-  return env.EMAIL.send({ from: { email: env.MAIL_FROM, name: 'Importoro' }, to, subject, text: lines.join('\n\n'), html });
+  const why = 'Importoro turns bank statements and supplier files into clean files for QuickBooks, Xero and Shopify. You got this email because this address was entered at importoro.com.';
+  const help = 'Questions? Reply to this email and a person will answer.';
+  const text = ['Hello,', ...lines, help, 'Importoro\n' + SITE, why, POST].join('\n\n');
+  const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${subject}</title></head>` +
+    '<body style="margin:0;padding:24px;background:#ffffff"><div style="max-width:520px;font:16px/1.5 -apple-system,Segoe UI,Arial,sans-serif;color:#111827"><p>Hello,</p>' +
+    [...lines, help].map((l) => (/^\d{6}$/.test(l) ? `<p style="font-size:30px;font-weight:700;letter-spacing:6px;margin:20px 0">${l}</p>` : `<p>${l}</p>`)).join('') +
+    `<p>Importoro<br><a href="${SITE}">importoro.com</a></p><p style="font-size:13px;color:#4b5563">${why}<br>${POST}</p></div></body></html>`;
+  return env.EMAIL.send({ from: { email: env.MAIL_FROM, name: 'Importoro' }, replyTo: env.MAIL_FROM, to, subject, text, html });
 }
 const minutes = CODE_SECONDS / 60;
 
@@ -132,7 +139,7 @@ export async function accountRoute(request, env, ctx, route, body, pro) {
       await send(env, email, 'You already have an Importoro account', ['Someone, probably you, tried to create an Importoro account with this email address. You already have one.',
         'Log in with your password, or choose “Forgot password?” to set a new one.', 'If this wasn’t you, you can ignore this email.']);
     } else {
-      await send(env, email, c.code + ' is your Importoro code', ['Enter this code to finish creating your Importoro account:', c.code, `It works for ${minutes} minutes. If you didn’t ask for it, you can ignore this email.`]);
+      await send(env, email, 'Your Importoro code: ' + c.code, ['Enter this code to finish creating your Importoro account:', c.code, `It works for ${minutes} minutes. If you didn’t ask for it, you can ignore this email.`]);
     }
     return json({ ok: true, ticket: c.ticket });
   }
@@ -142,7 +149,7 @@ export async function accountRoute(request, env, ctx, route, body, pro) {
     const c = await newCode(env, email, user ? 'reset' : 'none');
     if (!c) return no('too-many-codes', 429);
     // Sent after answering, so the time taken doesn't say whether an account exists.
-    if (user) ctx.waitUntil(send(env, email, c.code + ' is your Importoro code', ['Enter this code to choose a new Importoro password:', c.code, `It works for ${minutes} minutes. If you didn’t ask for it, you can ignore this email. Your password hasn’t changed.`])
+    if (user) ctx.waitUntil(send(env, email, 'Your Importoro code: ' + c.code, ['Enter this code to choose a new Importoro password:', c.code, `It works for ${minutes} minutes. If you didn’t ask for it, you can ignore this email. Your password hasn’t changed.`])
       .catch((e) => console.error('Reset email failed:', e.message)));
     return json({ ok: true, ticket: c.ticket });
   }
