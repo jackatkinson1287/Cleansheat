@@ -910,7 +910,7 @@
     clientId = id;
     try { if (id) sessionStorage.setItem('io_client', id); else sessionStorage.removeItem('io_client'); } catch (e) { /* storage blocked */ }
     renderClients(); loadQbo();
-    $('yearClient').value = $('sumClient').value = client() ? client().name : '';
+    $('yearClient').value = $('sumClient').value = $('billClient').value = client() ? client().name : '';
     if (!current || preset() !== 'quickbooks') return;
     const edited = lastResult && lastResult.edited;
     applySetup(); run();
@@ -953,7 +953,7 @@
       $('clientRename').value = client() ? client().name : ''; return;
     }
     all[clientId].name = name; saveClients(all); renderClients();
-    $('yearClient').value = $('sumClient').value = name;
+    $('yearClient').value = $('sumClient').value = $('billClient').value = name;
     clientMessage('Renamed to ' + name + '.');
   });
   // Two clicks to delete, and the last one can be undone.
@@ -1222,7 +1222,7 @@
 
   // ---- Bookkeeping: transfers, monthly summary, client questions, receipts ----
   // Everything here works on bank and card files, and what it finds is worked out again whenever the file is cleaned again.
-  const T = window.ImportoroTransfers, S = window.ImportoroSummary, Q = window.ImportoroQuestions, R = window.ImportoroReceipts, Tax = window.ImportoroContractors, In = window.ImportoroInBooks;
+  const T = window.ImportoroTransfers, S = window.ImportoroSummary, Q = window.ImportoroQuestions, R = window.ImportoroReceipts, Tax = window.ImportoroContractors, In = window.ImportoroInBooks, Bills = window.ImportoroRecurring;
   const Cats = window.ImportoroCategories;
   const isBankResult = (r) => !!(r && r.sources && r.items && r.headers.indexOf('Date') === 0);
   const plural = (n, one, many) => n.toLocaleString() + ' ' + (n === 1 ? one : many);
@@ -1301,7 +1301,7 @@
     if (r === lastResult) changed.forEach(showRow);
   }
   function renderBooks() {
-    renderTransfers(); renderSummary(); renderContractors(); renderQuestions(); renderReceipts(); renderInBooks(); renderTodo();
+    renderTransfers(); renderSummary(); renderContractors(); renderBills(); renderQuestions(); renderReceipts(); renderInBooks(); renderTodo();
   }
   // Used after a change that touches the marks or answers, without cleaning the file again.
   function redecorate() {
@@ -1403,6 +1403,35 @@
   $('taxYear').addEventListener('change', renderContractors);
   $('taxPrint').addEventListener('click', () => { if (taxes && usage().isPro) printPage(Tax.report(taxYear(), current.picks, $('taxClient').value.trim(), today()), 'Contractor totals'); });
   $('taxSave').addEventListener('click', () => { if (taxes && usage().isPro) saveCsv('_contractors_' + $('taxYear').value + '.csv', Tax.sheet(taxYear(), current.picks)); });
+
+  // Bills that come back every week, month or year. Free for everyone.
+  let bills = { bills: [], yearly: 0 };
+  function renderBills() {
+    const bank = isBankResult(lastResult), rows = bank ? rowsNow(lastResult) : [], from = bank && lastResult.accounts && lastResult.accounts.from;
+    // Transfers are only marked for Pro, but nobody's own transfers are bills.
+    const sign = $('optSwap').checked ? -1 : 1, moved = usage().isPro ? new Map() : T.marks(transfersKept());
+    rows.forEach((x, i) => { x.account = from ? from[i] : 0; if (moved.size && moved.has(T.key(x.date, Math.round(x.amount * 100) * sign, x.source))) x.own = true; });
+    bills = Bills.build(rows, $('dateFormat').value);
+    const list = bills.bills, on = list.filter((b) => !b.stopped).length;
+    $('billBox').classList.toggle('hidden', !list.length);
+    $('billTable').replaceChildren();
+    if (!list.length) return;
+    $('billHeadline').textContent = plural(list.length, 'repeating bill', 'repeating bills') + ' found' + (on ? ', about ' + Y.money(bills.yearly) + ' over a year' : '') + '.';
+    $('billMsg').textContent = list.length > 200 ? 'Showing the first 200. The spreadsheet has them all.' : '';
+    const t = $('billTable'), head = t.createTHead().insertRow(), body = t.createTBody();
+    ['Paid to', 'Last charge', 'Amount', 'A year'].forEach((h) => { const th = document.createElement('th'); th.scope = 'col'; th.textContent = h; head.appendChild(th); });
+    list.slice(0, 200).forEach((b) => {
+      const tr = body.insertRow(), who = tr.insertCell();
+      tr.className = b.stopped ? 'off' : '';
+      who.append(b.name);
+      [[b.every, b.category].filter(Boolean).join(' · '), ...b.flags.map((f) => f.text)].forEach((text, i) => { const small = document.createElement('small'); small.className = 'tax-note' + (i ? ' bill-flag' : ''); small.textContent = text; who.append(small); });
+      tr.insertCell().textContent = b.lastDate;
+      tr.insertCell().textContent = (b.about ? 'about ' : '') + Y.money(b.cents);
+      tr.insertCell().textContent = b.stopped ? 'Stopped' : Y.money(b.yearly);
+    });
+  }
+  $('billPrint').addEventListener('click', () => { if (bills.bills.length) printPage(Bills.report(bills, $('billClient').value.trim(), today()), 'Repeating bills'); });
+  $('billSave').addEventListener('click', () => { if (bills.bills.length) saveCsv('_repeating_bills.csv', Bills.sheet(bills)); });
 
   // Payments nobody can identify, for the client to explain.
   const least = () => Math.max(0, parseFloat($('askLeast').value) || 0);
@@ -1622,7 +1651,7 @@
 
   // ---- To-do list -----------------------------------------------------------
   // One line for each bookkeeping tool: what needs attention, what's done, and the reports. A line opens its tool.
-  const TOOLS = { yearBox: yearLine, askBox: askLine, moveBox: moveLine, bookBox: bookLine, feeBox: feeLine, recBox: receiptLine, sumBox: () => ['extra', 'Money in and out, month by month'], taxBox: () => ['extra', 'What each contractor was paid'] };
+  const TOOLS = { yearBox: yearLine, askBox: askLine, moveBox: moveLine, bookBox: bookLine, feeBox: feeLine, recBox: receiptLine, sumBox: () => ['extra', 'Money in and out, month by month'], taxBox: () => ['extra', 'What each contractor was paid'], billBox: billLine };
   const todo = { file: null, items: Object.keys(TOOLS).map((id, order) => {
     const li = document.createElement('li'), button = document.createElement('button'), text = document.createElement('span'), title = document.createElement('b'), tool = document.createElement('small'), panel = document.createElement('div');
     button.type = 'button'; button.setAttribute('aria-controls', id + 'Panel'); panel.id = id + 'Panel';
@@ -1659,6 +1688,10 @@
   function feeLine() {
     return usage().isPro && $('optFees').checked ? ['done', 'Sales and fees are on separate lines'] : ['extra', 'List ' + C.formatMoney(lastResult.stats.fees.total) + ' in fees separately from sales'];
   }
+  function billLine() {
+    const n = Bills.checks(bills);
+    return ['extra', plural(bills.bills.length, 'repeating bill', 'repeating bills') + ' found', n ? n + ' worth checking' : ''];
+  }
   function receiptLine() {
     const n = receiptState().missing.length;
     if (!usage().isPro || !current.receipts.length) return ['extra', 'Match receipts to ' + plural(n, 'payment', 'payments')];
@@ -1674,7 +1707,7 @@
       const [state, title, detail] = show ? TOOLS[x.id]() : ['extra', ''];
       if (show) count[state]++;
       x.title.textContent = title;
-      x.tool.textContent = $(x.id).querySelector('strong').textContent + (detail ? ' · ' + detail : '') + (usage().isPro ? '' : ' · Pro');
+      x.tool.textContent = $(x.id).querySelector('strong').textContent + (detail ? ' · ' + detail : '') + (usage().isPro || !$(x.id).querySelector('.pro-tag') ? '' : ' · Pro');
       x.button.className = 'todo-item ' + state;
       x.button.setAttribute('aria-expanded', x.open);
       x.panel.classList.toggle('hidden', !x.open);
@@ -1946,7 +1979,7 @@
   }());
   renderPreset();
   renderPlan();
-  $('yearClient').value = $('sumClient').value = client() ? client().name : '';
+  $('yearClient').value = $('sumClient').value = $('billClient').value = client() ? client().name : '';
   if (params.get('session_id')) claimPurchase(params.get('session_id'));
   else refreshPro();
   account.restore();
