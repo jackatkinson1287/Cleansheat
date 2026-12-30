@@ -103,6 +103,7 @@ test('bookkeeper-first top of the page', { skip: !chromium && 'Playwright not in
     assert.equal(await p.getAttribute('#navMenuBtn', 'aria-expanded'), 'true');
     const items = (await p.$$eval('#navMenu a, #navMenu button', (els) => els.map((e) => e.textContent.trim())));
     assert.deepEqual(items, ['Features', 'Pricing', 'FAQ', 'Guides', 'Log in']);
+    assert.equal(await p.textContent('#navMenuPlan'), 'Free: 3 files left this month', 'the menu shows the free-files count');
     assert.equal(await p.evaluate(() => document.documentElement.scrollWidth), 375);
     await p.click('#navMenuLogin');
     assert.equal(await shown(p, '#navMenu'), false);
