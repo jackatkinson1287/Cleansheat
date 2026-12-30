@@ -113,3 +113,20 @@ test('100,000 payments are checked quickly', () => {
   const t = Date.now(); B.build(big, 'MDY');
   assert.ok(Date.now() - t < 4000, Date.now() - t + ' ms');
 });
+
+test('a price rise and a stopped bill show up on a statement of a few months', () => {
+  const up = build(life(), monthly('SPOTIFY USA', (m) => (m < 11 ? 10.99 : 12.99), 9, 12, 14));
+  assert.deepEqual([up.bills.length, up.bills[0].cents, up.bills[0].count, kinds(up.bills[0])], [1, 1299, 4, ['up', 'new']]);
+  for (const rise of [10, 11, 12]) { // 1 charge at the old price then 3, 2 or 1 at the new one
+    const r = build(life(), monthly('SPOTIFY USA', (m) => (m < rise ? 10.99 : 12.99), rise === 12 ? 10 : rise - 1, 12, 14));
+    assert.ok(kinds(r.bills[0]).includes('up'), 'price rise in month ' + rise);
+  }
+  const gone = build(life(), monthly('PLANET FITNESS', 24.99, 9, 10, 17));
+  assert.equal(gone.bills.length, 1);
+  assert.ok(kinds(gone.bills[0]).includes('stopped'));
+});
+
+test('two or three payments to a shop or supplier are still not called a bill', () => {
+  assert.equal(build(life(), monthly('BRIGHT SIGNS LLC', 250, 9, 10, 17)).bills.length, 0);
+  assert.equal(build(life(), monthly('CORNER CAFE', (m) => 8 + m, 9, 12, 17)).bills.length, 0);
+});

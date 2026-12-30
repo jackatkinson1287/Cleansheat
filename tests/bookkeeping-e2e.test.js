@@ -180,8 +180,12 @@ test('bookkeeping features work in a real browser', { skip: !chromium && 'Playwr
       // Free and Pro visitors get the same list, download and printed page.
       for (const pro of [false, true]) {
         const q = await open(pro);
-        await q.setInputFiles('#fileInput', [bank, savings]); await openTools(q);
-        assert.ok((await q.$$eval('#todoExtra li:not(.hidden) .todo-item', (l) => l.map((x) => x.textContent))).includes('2 repeating bills foundRepeating bills · 2 worth checking'));
+        await q.setInputFiles('#fileInput', [bank, savings]);
+        // In plain sight, not inside the closed "Reports and extras".
+        const line = q.locator('#todoDone .todo-item', { hasText: 'Repeating bills' });
+        await line.waitFor({ state: 'visible' });
+        assert.equal(await line.textContent(), '2 repeating bills foundRepeating bills · 2 worth checking' + (pro ? '' : ' · Free'));
+        await openTools(q);
         assert.match(await q.textContent('#billHeadline'), /^2 repeating bills found, about 719\.88 over a year\.$/);
         assert.equal(await q.$('#billBox .pro-tag, #billBox a'), null);
         const table = await q.$$eval('#billTable tbody tr', (l) => l.map((r) => [r.cells[0].firstChild.textContent, r.cells[1].textContent, r.cells[2].textContent, r.cells[3].textContent, [...r.querySelectorAll('.bill-flag')].map((x) => x.textContent).join()]));
