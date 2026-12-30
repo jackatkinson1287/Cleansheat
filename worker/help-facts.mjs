@@ -41,7 +41,8 @@ HOW TO USE IT
 1. Choose where the file is going: Shopify, QuickBooks (or Xero), or "Anything else" for a general clean.
 2. Drop, paste or choose the file.
 3. Check the preview, then download. Click any cell in the preview to correct it first.
-- Works in the browser on a computer, tablet or phone. There is no app to download.
+- Works in the browser on a computer, tablet or phone. Nothing has to be installed.
+- Optional: it can be installed as an app with its own icon. In Chrome or Edge on a computer, click the install icon in the address bar. In Safari on a Mac (macOS 14 or later), choose File, then Add to Dock. Once installed, or after one visit, it also opens and cleans files without internet. Logging in, the help chat and the first photo or scan need internet.
 - Always keep the original file and check the preview before importing.
 
 PRIVACY

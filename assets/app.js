@@ -1879,6 +1879,12 @@
     if (e.dataTransfer.files[0]) { loadFiles(e.dataTransfer.files); $('tool').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
   });
   els.input.addEventListener('change', () => { loadFiles(els.input.files); els.input.value = ''; });
+  // "Open with Importoro" on a file, when it's installed as an app.
+  if ('launchQueue' in window) window.launchQueue.setConsumer(async (launch) => {
+    if (!launch.files || !launch.files.length) return;
+    try { await loadFiles(await Promise.all(launch.files.map((f) => f.getFile()))); } catch (e) { showError('Your browser could not read that file. Try saving it again as CSV.'); }
+    $('tool').scrollIntoView({ block: 'start' });
+  });
   els.download.addEventListener('click', download);
 
   function trySample(p) {
