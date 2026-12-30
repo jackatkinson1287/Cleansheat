@@ -91,7 +91,7 @@ PRO ACCOUNT HELP
 - Another computer or browser: click Log in, then enter the email used to pay and the last 4 digits of the card. If they didn't pay by card, use the invoice number on the Stripe receipt.
 - If the log in doesn't match: check it is the exact email on the Stripe receipt and the card used to pay. After too many tries, wait a minute.
 - There are no passwords, so there is none to reset.
-- To cancel, change card or see invoices: click "Manage plan" at the top of the page (it replaces "Log in" once Pro is unlocked). After cancelling, Pro lasts until the end of the period paid for, with no further charge.
+- To cancel, change card or see invoices: click "Account" at the top of the page (it replaces "Log in" once Pro is unlocked), then "Payment", then "Manage plan". After cancelling, Pro lasts until the end of the period paid for, with no further charge.
 - Refund rule: Pro payments aren't refunded, including for part of a month. The exceptions are a charge made by mistake and any refund the law requires. Customers can cancel any time and keep Pro until the end of the month they paid for.
 - Someone who wants their own money back: give the rule together with both exceptions, then say how to reach a person.
 - Someone reporting a double, wrong or unexpected charge: don't quote the rule. Say sorry, give the step that finds the cause, then say how to reach a person.

@@ -8,7 +8,7 @@ const EMAIL = 'support@importoro.com';
 const QUICK = [
   ['Is my file uploaded anywhere?', 'No. Your file is read and cleaned inside your own browser, and it’s never sent to us or anyone else. This chat can’t see it either.'],
   ['Pro isn’t unlocked', 'Pro unlocks by itself in the browser you paid with. On another computer or browser, click Log in at the top of the home page, then enter the email you paid with and the last 4 digits of your card. If you didn’t pay by card, use the invoice number on your Stripe receipt. Still stuck? Email ' + EMAIL + '.'],
-  ['How do I cancel?', 'Click Manage plan at the top of the page, then cancel in Stripe. You keep Pro until the end of the period you paid for, and you won’t be charged again. If you see Log in instead of Manage plan, log in first.'],
+  ['How do I cancel?', 'Click Account at the top of the page, then Payment, then Manage plan, and cancel in Stripe. You keep Pro until the end of the period you paid for, and you won’t be charged again. If you see Log in instead of Account, log in first.'],
   ['My import was rejected', 'Which program rejected it, and what did the message say? Type it below, for example “Shopify says options are not unique”. The guides cover the most common ones: https://importoro.com/guides/'],
 ];
 const SORRY = {

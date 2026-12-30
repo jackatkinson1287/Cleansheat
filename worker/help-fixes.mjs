@@ -55,9 +55,9 @@ PRO AND PAYMENT PROBLEMS, IN THE ORDER TO TRY
 - "Those details don't match a Pro subscription": try another email they may have used, check for typing mistakes, and use the invoice number from the Stripe receipt.
 - "This checkout link has already been used": click Log in instead.
 - "Too many tries": wait a minute.
-- Pro stopped working: log in again. If the subscription ended or the card failed, open "Manage plan" to check it.
-- Card declined or payment failed: open "Manage plan" and update the card, or ask the bank. Stripe tries again by itself, and Pro keeps working while it does.
+- Pro stopped working: log in again. If the subscription ended or the card failed, open Account, Payment, "Manage plan" to check it.
+- Card declined or payment failed: open Account, Payment, "Manage plan" and update the card, or ask the bank. Stripe tries again by itself, and Pro keeps working while it does.
 - Charged after cancelling, or angry about a charge: say sorry first. Then check in "Manage plan" that it shows as cancelled, and compare the date of the charge with the date they cancelled.
 - Charged twice: a common cause is paying again with a second email instead of logging in, which makes two subscriptions. 1) Search their inboxes for two Stripe receipts sent to different emails. 2) Log in on Importoro with the extra email and cancel that one in "Manage plan". 3) Ask a person to check the extra charge.
-- Invoice or receipt: open "Manage plan", where all invoices can be downloaded.
+- Invoice or receipt: open Account, Payment, "Manage plan", where all invoices can be downloaded.
 `;

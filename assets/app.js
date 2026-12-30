@@ -79,14 +79,15 @@
     const data = await res.json();
     if (typeof data.pro !== 'boolean') throw new Error('unavailable');
     if (data.pro) setManageUrl(data.manageUrl);
+    if (data.accounts) accountsOn = true;
     return data;
   }
-  let manageUrl = '';
+  let manageUrl = '', accountsOn = false;
   function setManageUrl(url) { manageUrl = /^https:\/\/billing\.stripe\.com\//.test(url || '') ? url : ''; }
   // Only browsers that have been Pro ask the server; everyone else makes no request at all.
   async function refreshPro() {
     let hint = false;
-    try { hint = document.cookie.includes('importoro_pro_hint=1'); } catch (e) { /* cookies blocked */ }
+    try { hint = /importoro_(pro|account)_hint=1/.test(document.cookie); } catch (e) { /* cookies blocked */ }
     if (!proSeen && !hint) return;
     try { setPro((await api('pro')).pro); } catch (e) { /* offline or Stripe is down: the grace period covers it */ }
   }
@@ -102,8 +103,8 @@
     els.badge.className = u.isPro ? 'badge pro' : 'badge';
     els.badge.dataset.short = u.isPro ? 'Pro' : u.remaining + ' free left';
     if ($('navMenuPlan')) { $('navMenuPlan').textContent = els.badge.textContent; $('navMenuPlan').classList.toggle('pro', u.isPro); }
-    document.querySelectorAll('.go-pro').forEach((b) => b.classList.toggle('hidden', u.isPro && !(b.id === 'navLogin' && manageUrl)));
-    if ($('navLogin')) $('navLogin').textContent = u.isPro && manageUrl ? 'Manage plan' : 'Log in';
+    document.querySelectorAll('.go-pro').forEach((b) => b.classList.toggle('hidden', u.isPro));
+    if ($('navLogin')) $('navLogin').textContent = account.email() || u.isPro ? 'Account' : 'Log in';
     els.unlockWrap.classList.toggle('hidden', u.isPro);
     renderClients();
     if (lastResult) { renderPaywall(); renderYear(); renderMemory(); renderPrices(); redecorate(); }
@@ -121,7 +122,11 @@
         if (r.pro) {
           history.replaceState(null, '', location.pathname);
           setPro(true);
-          const d = $('welcome');
+          const d = $('welcome'), offer = accountsOn && !account.email();
+          $('welcomeLogin').classList.toggle('hidden', accountsOn);
+          $('welcomeSignup').classList.toggle('hidden', !offer);
+          $('welcomeSignupBtn').classList.toggle('hidden', !offer);
+          $('welcomeOk').className = 'btn btn-lg btn-block ' + (offer ? 'btn-secondary' : 'btn-primary');
           if (typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open', '');
           return;
         }
@@ -142,22 +147,32 @@
     'slow-down': 'Too many tries. Wait a minute, then try again.',
     invalid: 'Enter the email you paid with and the last 4 digits of your card.',
   };
-  function loginMessage(text) { els.unlockMsg.textContent = text; els.unlockMsg.style.color = text ? '#fca5a5' : ''; }
-  function openLogin() {
-    $('tool').scrollIntoView({ behavior: 'smooth', block: 'start' });
-    els.unlockForm.classList.remove('hidden');
-    setTimeout(() => els.loginEmail.focus({ preventScroll: true }), 400);
-  }
+  function loginMessage(text) { els.unlockMsg.textContent = text; }
+  function openLogin() { account.open('card'); }
   async function login(e) {
     e.preventDefault();
     const btn = els.unlockForm.querySelector('button');
     btn.disabled = true; loginMessage('');
     try {
       const r = await api('login', { email: els.loginEmail.value, proof: els.loginProof.value });
-      if (r.pro) { els.unlockForm.reset(); setPro(true); flash('Welcome back. Pro is unlocked in this browser.'); }
+      if (r.pro) { els.unlockForm.reset(); setPro(true); account.close(); flash('Welcome back. Pro is unlocked in this browser.'); }
       else loginMessage(LOGIN_ERRORS[r.reason] || LOGIN_ERRORS['no-match']);
     } catch (err) { loginMessage('We couldn’t reach Stripe to check your subscription. Try again in a minute.'); }
     btn.disabled = false;
+  }
+
+  const account = window.ImportoroAccount.create({
+    flash, setPro, renderPlan, setManageUrl,
+    isPro: () => proActive(), manageUrl: () => manageUrl, filesLeft: () => usage().remaining,
+    mode: () => plainStore('io_mode') || preset(),
+    // Kept for next time, and used now unless a file is open.
+    setMode(mode) { plainStore('io_mode', mode); if (!current) { $('p-' + mode).checked = true; renderPreset(); } },
+    saved: savedHere, clearSaved, backup: saveBackup,
+  });
+  const KINDS = { shopify: 'Shopify', quickbooks: 'QuickBooks', general: 'General' };
+  function remember(rows, kind) {
+    if (Object.values(SAMPLES).some((s) => s.text === current.text)) return;
+    account.record({ name: current.name, rows, kind: kind || (preset() === 'quickbooks' && /^xero/.test($('qbLayout').value) ? 'Xero' : KINDS[preset()]) });
   }
 
   function flash(msg) {
@@ -883,6 +898,7 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     if (!u.isPro && !again) { store('cs_count', String(u.count + 1)); store('cs_last', fileKey); }
     renderPlan();
+    remember(lastResult.rows.length);
     flash('Downloaded ' + name);
   }
 
@@ -965,14 +981,24 @@
     clientMessage(c.name + ' deleted. ', undo);
   });
   function generalSettings() { const g = {}; K.SCOPED.forEach((k) => { const v = plainStore(k); if (v !== null) g[k] = v; }); return g; }
-  $('clientBackup').addEventListener('click', () => {
+  // What this browser remembers, for the sidebar's Settings.
+  function savedHere() {
+    const all = clients(), sets = [generalSettings(), ...Object.values(all).map((c) => c.data)];
+    const count = (k) => sets.reduce((n, d) => { try { return n + Object.values(JSON.parse(d[k] || '{}')).filter(Boolean).length; } catch (e) { return n; } }, 0);
+    return { clients: Object.keys(all).length, corrections: count('io_corrections'), setups: count('io_setups'), codes: count('cs_codes') };
+  }
+  function clearSaved() {
+    try { [...K.SCOPED, 'io_clients'].forEach((k) => localStorage.removeItem(k)); } catch (e) { /* storage blocked */ }
+    clientMessage(); chooseClient('');
+  }
+  function saveBackup() {
     const url = URL.createObjectURL(new Blob([K.backup(clients(), generalSettings())], { type: 'application/json' }));
     const a = document.createElement('a');
     a.href = url; a.download = 'importoro-settings-' + new Date().toISOString().slice(0, 10) + '.json';
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    clientMessage('Backup saved to your downloads. It holds your settings, not your bank files.');
-  });
+  }
+  $('clientBackup').addEventListener('click', () => { saveBackup(); clientMessage('Backup saved to your downloads. It holds your settings, not your bank files.'); });
   $('clientRestore').addEventListener('click', () => $('clientFile').click());
   $('clientFile').addEventListener('change', async () => {
     const f = $('clientFile').files[0]; $('clientFile').value = '';
@@ -1100,6 +1126,7 @@
     qbo.msg.textContent = out.count.toLocaleString() + ' transactions saved to ' + name + '.' +
       (out.skipped ? ' ' + out.skipped + ' row' + (out.skipped > 1 ? 's' : '') + ' without a readable date or amount ' + (out.skipped > 1 ? 'were' : 'was') + ' left out.' : '') +
       ' In QuickBooks, go to Transactions, then Bank transactions, then Upload transactions.';
+    remember(out.count, 'QuickBooks .QBO');
     flash('Downloaded ' + name);
   }
   function downloadEachQbo(make) {
@@ -1821,6 +1848,7 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     if (!u.isPro && !again) { store('cs_count', String(u.count + 1)); store('cs_last', fileKey); }
     renderPlan();
+    remember(lastResult.rows.length);
     flash('Downloaded ' + name + ': ' + (files.length - 1) + ' cleaned files and the combined one');
   }
   $('zipBtn').addEventListener('click', downloadZip);
@@ -1926,12 +1954,10 @@
     $('tool').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }));
 
-  els.unlockToggle.addEventListener('click', () => { els.unlockForm.classList.toggle('hidden'); els.loginEmail.focus(); });
-  const navLogin = $('navLogin');
-  if (navLogin) navLogin.addEventListener('click', () => {
-    if (usage().isPro && manageUrl) window.open(manageUrl, '_blank', 'noopener');
-    else openLogin();
-  });
+  els.unlockToggle.addEventListener('click', () => account.open('login'));
+  if ($('footAccount')) $('footAccount').addEventListener('click', (e) => { e.preventDefault(); account.open(); });
+  $('welcomeSignupBtn').addEventListener('click', () => setTimeout(() => account.open('signup')));
+  if ($('navLogin')) $('navLogin').addEventListener('click', () => account.open());
   // Tabs under the header: light up the part of the page being read, and keep that tab in view on a phone.
   const tabs = $('tabs');
   if (tabs && 'IntersectionObserver' in window) {
@@ -1993,4 +2019,7 @@
   $('yearClient').value = $('sumClient').value = $('billClient').value = client() ? client().name : '';
   if (params.get('session_id')) claimPurchase(params.get('session_id'));
   else refreshPro();
+  account.restore();
+  // The other pages link here with ?account to open the sidebar.
+  if (params.has('account')) { history.replaceState(null, '', location.pathname); account.open(params.get('account')); }
 })();

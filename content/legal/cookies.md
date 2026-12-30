@@ -28,6 +28,7 @@ These are kept on your computer by your browser. They are not sent to us.
 | When Pro was last confirmed | `io_pro_seen` | So Pro keeps working for a short time if the check can't be reached |
 | Your saved setups, corrections and account codes | `io_setups`, `io_corrections`, `cs_codes` | So you don't have to enter them again next month |
 | The account type, last digits of the account number (4 at most) and currency you type for .QBO files | `io_qbo_type`, `io_qbo_acct`, `io_qbo_cur` | So the next .QBO file goes to the same account |
+| The kind of file you start with | `io_mode` | So Importoro opens the way you left it |
 | Client names you add, and the client you have open | `io_clients`, `io_client` | To keep each client's settings separate |
 | Whether you've already seen the opening animation | `io-seen` | So it doesn't play on every page. Cleared when you close the tab |
 

@@ -137,7 +137,7 @@ test('bookkeeper-first top of the page', { skip: !chromium && 'Playwright not in
     const fits = await p.$$eval('.nav > .wrap > *', (els) => els.every((e) => { const r = e.getBoundingClientRect(); return r.width === 0 || (r.left >= 0 && r.right <= innerWidth); }));
     assert.ok(fits, 'everything in the header fits at 375 px');
     await p.click('#navLogin');
-    assert.equal(await p.isVisible('#unlockForm'), true, 'Log in opens the Pro log-in form');
+    await p.waitForSelector('#unlockForm', { state: 'visible', timeout: 5000 }); // Log in opens the sidebar
     await ctx.close();
   });
 });

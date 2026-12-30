@@ -33,7 +33,7 @@ The free version lets you clean 3 files a month. Pro removes that limit and adds
 
 ## How to cancel
 
-Click Manage plan on the site and choose cancel, or email [support@importoro.com](mailto:support@importoro.com). You won't be charged again, and Pro keeps working until the end of the month you already paid for.
+Click Account at the top of the site, then Payment, then Manage plan, and choose cancel, or email [support@importoro.com](mailto:support@importoro.com). You won't be charged again, and Pro keeps working until the end of the month you already paid for.
 
 ## Refunds
 
