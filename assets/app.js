@@ -100,6 +100,8 @@
     const u = usage();
     els.badge.textContent = u.isPro ? 'Pro · Unlimited' : 'Free: ' + u.remaining + ' file' + (u.remaining === 1 ? '' : 's') + ' left this month';
     els.badge.className = u.isPro ? 'badge pro' : 'badge';
+    els.badge.dataset.short = u.isPro ? 'Pro' : u.remaining + ' free left';
+    if ($('navMenuPlan')) { $('navMenuPlan').textContent = els.badge.textContent; $('navMenuPlan').classList.toggle('pro', u.isPro); }
     document.querySelectorAll('.go-pro').forEach((b) => b.classList.toggle('hidden', u.isPro && !(b.id === 'navLogin' && manageUrl)));
     if ($('navLogin')) $('navLogin').textContent = u.isPro && manageUrl ? 'Manage plan' : 'Log in';
     els.unlockWrap.classList.toggle('hidden', u.isPro);
