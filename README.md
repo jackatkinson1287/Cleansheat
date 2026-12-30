@@ -28,11 +28,13 @@ Cleaning runs in the browser, so this stops sharing and lapsed subscriptions, no
 The Worker needs one secret, `STRIPE_KEY`: a restricted Stripe key with **read** access to Checkout Sessions, Customers, Subscriptions, Prices and PaymentMethods, and nothing else. Set it in Cloudflare under Workers > cleansheet > Settings > Variables and Secrets. Replacing it signs everyone out until they log in again.
 
 ## Accounts
-Optional for customers. They sign up with an email and password, confirm with a 6-digit code sent by email, and then have Pro on every browser they log in to, plus a history of the files they cleaned (date, file name, type and number of rows, never the file). The code is in `worker/accounts.mjs` and `assets/account.js`; the tables are in `worker/schema.sql`.
+Optional for customers. They sign up with an email and password, confirm with a 6-digit code sent by email, and then have Pro on every browser they log in to, plus a history of the files they cleaned (date, file name, type and number of rows, never the file), which they can switch off or clear. The code is in `worker/accounts.mjs` and `assets/account.js`; the tables are in `worker/schema.sql`.
 
 An account gets Pro when the subscription was bought or proven while signed in, or when its confirmed email matches a paying Stripe customer.
 
-Accounts stay hidden until the Worker has all three settings below. Until then "Log in" asks for the email and card someone paid with.
+Everything opens in one sidebar from "Log in" or "Account" in the header (`/?account` opens it from other pages): account, log in, create account, payment, history and settings. Payment and settings work without an account.
+
+Accounts stay hidden until the Worker has all three settings below. Until then the sidebar leaves out Create account and History, and "Log in" asks for the email and card someone paid with.
 1. Onboard the domain in Cloudflare under Compute > Email Service. Emailing customers needs the Workers Paid plan, which also gives password hashing the processor time it needs.
 2. Create the database: `wrangler d1 create importoro-accounts`, then `wrangler d1 execute importoro-accounts --remote --file worker/schema.sql`.
 3. Add to `wrangler.jsonc`:

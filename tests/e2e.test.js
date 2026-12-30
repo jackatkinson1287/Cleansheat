@@ -32,7 +32,7 @@ async function answerApi(req, res) {
 }
 async function logIn(page, email = 'pat@example.com', proof = '4242') {
   if (await page.isHidden('#unlockForm')) await page.click('#unlockToggle');
-  await page.waitForSelector('#unlockForm:not(.hidden)');
+  await page.waitForSelector('#unlockForm', { state: 'visible' });
   await page.fill('#loginEmail', email);
   await page.fill('#loginProof', proof);
   await page.click('#unlockForm button');
@@ -255,7 +255,13 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
       await p2.click('#welcome button[value=ok]');
       assert.ok(await p2.isHidden('#welcome'));
       await proBadge(work);
-      assert.equal(await p2.textContent('#navLogin'), 'Manage plan');
+      await p2.click('#navLogin');
+      await p2.waitForSelector('#payManage:not(.hidden)');
+      assert.equal(await p2.getAttribute('#payManage', 'href'), 'https://billing.stripe.com/p/login/test');
+      await p2.waitForFunction(() => document.getElementById('payText').textContent.includes('$10 per month'));
+      assert.equal(await p2.$$eval('#accountMenu button', (b) => b.map((x) => x.textContent).join()), 'Payment,Settings', 'accounts are off');
+      await p2.keyboard.press('Escape');
+      assert.ok(await p2.isHidden('#account'));
 
       // Still Pro after the browser clears local storage, as Safari does after a week away.
       await p2.evaluate(() => localStorage.clear());
@@ -310,7 +316,6 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
       await p.fill('#acCode', acc.code('sam@example.com'));
       await p.click('#accountSubmit');
       await p.waitForSelector('#accountHome:not(.hidden)');
-      await p.waitForFunction(() => document.getElementById('accountHistory').textContent.includes('Nothing yet'));
       assert.equal(await p.textContent('#accountEmail'), 'sam@example.com');
       assert.match(await p.textContent('#accountPlan'), /^Pro/);
       await p.click('#accountClose');
@@ -324,9 +329,24 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
       await p.waitForFunction(() => document.getElementById('fileChip').textContent.includes('chase'));
       await Promise.all([p.waitForEvent('download'), p.waitForResponse(/account\/history/), p.click('#downloadBtn')]);
       await p.click('#navLogin');
+      await p.click('#accountMenu button:has-text("History")');
       await p.waitForFunction(() => document.querySelectorAll('#accountHistory div').length === 1, null, { timeout: 5000 });
       assert.match(await p.textContent('#accountHistory'), /qb-chase-style\.csv.*QuickBooks\d+ rows/);
       await shot(p, 'account-home');
+      // Settings: the start mode is kept, and history can be switched off.
+      await p.click('#accountMenu button:has-text("Settings")');
+      await p.check('[name=acctMode][value=shopify]');
+      assert.equal(await p.evaluate(() => localStorage.getItem('io_mode')), 'shopify');
+      await p.check('[name=acctMode][value=quickbooks]');
+      await shot(p, 'account-settings');
+      await p.click('#setKeep');
+      await p.waitForFunction(() => document.getElementById('accountSaid').textContent.includes('won’t be listed'));
+      assert.equal(acc.db.prepare('SELECT keep_history k FROM users').get().k, 0);
+      await p.click('#setKeep');
+      await p.waitForFunction(() => document.getElementById('accountSaid').textContent.includes('from now on'));
+      await p.click('#accountMenu button:has-text("Payment")');
+      await p.waitForFunction(() => document.getElementById('payText').textContent.includes('$10 per month'));
+      await shot(p, 'account-payment');
       const saved = sent.filter((s) => s.startsWith('account/history'));
       assert.equal(saved.length, 1, 'samples are not recorded');
       assert.deepEqual(Object.keys(JSON.parse(saved[0].slice(saved[0].indexOf('{')))).sort(), ['kind', 'name', 'rows'], 'nothing from inside the file is sent');
@@ -347,9 +367,11 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
       await p2.reload();
       await proBadge(p2);
       await p2.click('#footAccount');
+      await shot(p2, 'account-details-phone');
+      await p2.click('#accountMenu button:has-text("History")');
       await p2.waitForFunction(() => document.getElementById('accountHistory').textContent.includes('chase'));
       await shot(p2, 'account-home-phone');
-      await p2.click('#accountHomeLinks button:has-text("Sign out")');
+      await p2.click('#accountMenu button:has-text("Sign out")');
       await p2.waitForFunction(() => document.getElementById('planBadge').textContent.startsWith('Free'));
       await p2.reload();
       assert.match(await p2.textContent('#planBadge'), /^Free/);
@@ -369,13 +391,14 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
 
       // The reset signed the first browser out; log back in there and delete the account.
       await p.reload();
-      await p.waitForFunction(() => document.getElementById('navLogin').textContent === 'Create account');
+      await p.waitForFunction(() => document.getElementById('navLogin').textContent === 'Account');
       await p.click('#navLogin');
+      await p.click('#payLinks button:has-text("Create an account")');
       await p.click('#accountLinks button:has-text("already have")');
       await p.fill('#acEmail', 'sam@example.com');
       await p.fill('#acPassword', 'another horse');
       await p.click('#accountSubmit');
-      await p.waitForFunction(() => document.getElementById('navLogin').textContent === 'Account');
+      await p.waitForSelector('#account', { state: 'hidden' });
       await p.click('#navLogin');
       await p.click('#accountHomeLinks button:has-text("Delete account")');
       await p.fill('#acPassword', 'another horse');
@@ -384,7 +407,7 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
       assert.equal(acc.db.prepare('SELECT COUNT(*) n FROM users').get().n, 0);
       await p.click('#navLogin');
       await p.click('#accountLinks button:has-text("different email")');
-      await p.waitForSelector('#unlockForm:not(.hidden)');
+      await p.waitForSelector('#unlockForm', { state: 'visible' });
       assert.deepEqual(errs, []);
       await c.close();
       accountEnv = {};
@@ -718,7 +741,8 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
 
       // Login form toggles.
       await p4.click('#unlockToggle');
-      await p4.waitForSelector('#unlockForm:not(.hidden)');
+      await p4.waitForSelector('#unlockForm', { state: 'visible' });
+      await p4.click('#accountClose');
 
       // Checkout buttons open Stripe in a new tab (not followed, so no real checkout).
       const targets = await p4.$$eval('.js-checkout', (as) => as.map((a) => [a.href, a.target]));

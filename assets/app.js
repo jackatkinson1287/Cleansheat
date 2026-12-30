@@ -101,8 +101,8 @@
     const u = usage();
     els.badge.textContent = u.isPro ? 'Pro · Unlimited' : 'Free: ' + u.remaining + ' file' + (u.remaining === 1 ? '' : 's') + ' left this month';
     els.badge.className = u.isPro ? 'badge pro' : 'badge';
-    document.querySelectorAll('.go-pro').forEach((b) => b.classList.toggle('hidden', u.isPro && !(b.id === 'navLogin' && (manageUrl || accountsOn || account.email()))));
-    if ($('navLogin')) $('navLogin').textContent = account.email() ? 'Account' : u.isPro && accountsOn ? 'Create account' : u.isPro && manageUrl ? 'Manage plan' : 'Log in';
+    document.querySelectorAll('.go-pro').forEach((b) => b.classList.toggle('hidden', u.isPro));
+    if ($('navLogin')) $('navLogin').textContent = account.email() || u.isPro ? 'Account' : 'Log in';
     els.unlockWrap.classList.toggle('hidden', u.isPro);
     renderClients();
     if (lastResult) { renderPaywall(); renderYear(); renderMemory(); renderPrices(); redecorate(); }
@@ -145,30 +145,28 @@
     'slow-down': 'Too many tries. Wait a minute, then try again.',
     invalid: 'Enter the email you paid with and the last 4 digits of your card.',
   };
-  function loginMessage(text) { els.unlockMsg.textContent = text; els.unlockMsg.style.color = text ? '#fca5a5' : ''; }
-  function openLogin() {
-    $('tool').scrollIntoView({ behavior: 'smooth', block: 'start' });
-    els.unlockForm.classList.remove('hidden');
-    setTimeout(() => els.loginEmail.focus({ preventScroll: true }), 400);
-  }
+  function loginMessage(text) { els.unlockMsg.textContent = text; }
+  function openLogin() { account.open('card'); }
   async function login(e) {
     e.preventDefault();
     const btn = els.unlockForm.querySelector('button');
     btn.disabled = true; loginMessage('');
     try {
       const r = await api('login', { email: els.loginEmail.value, proof: els.loginProof.value });
-      if (r.pro) { els.unlockForm.reset(); setPro(true); flash('Welcome back. Pro is unlocked in this browser.'); }
+      if (r.pro) { els.unlockForm.reset(); setPro(true); account.close(); flash('Welcome back. Pro is unlocked in this browser.'); }
       else loginMessage(LOGIN_ERRORS[r.reason] || LOGIN_ERRORS['no-match']);
     } catch (err) { loginMessage('We couldn’t reach Stripe to check your subscription. Try again in a minute.'); }
     btn.disabled = false;
   }
 
-  // Accounts may be switched off, and then "Log in" opens the form for the email and card you paid with.
   const account = window.ImportoroAccount.create({
     flash, setPro, renderPlan, setManageUrl,
-    isPro: () => proActive(), manageUrl: () => manageUrl, cardLogin: openLogin,
+    isPro: () => proActive(), manageUrl: () => manageUrl, filesLeft: () => usage().remaining,
+    mode: () => plainStore('io_mode') || preset(),
+    // Kept for next time, and used now unless a file is open.
+    setMode(mode) { plainStore('io_mode', mode); if (!current) { $('p-' + mode).checked = true; renderPreset(); } },
+    saved: savedHere, clearSaved, backup: saveBackup,
   });
-  async function openMyAccount(view) { if (!(await account.open(view))) openLogin(); }
   const KINDS = { shopify: 'Shopify', quickbooks: 'QuickBooks', general: 'General' };
   function remember(rows, kind) {
     if (Object.values(SAMPLES).some((s) => s.text === current.text)) return;
@@ -970,14 +968,24 @@
     clientMessage(c.name + ' deleted. ', undo);
   });
   function generalSettings() { const g = {}; K.SCOPED.forEach((k) => { const v = plainStore(k); if (v !== null) g[k] = v; }); return g; }
-  $('clientBackup').addEventListener('click', () => {
+  // What this browser remembers, for the sidebar's Settings.
+  function savedHere() {
+    const all = clients(), sets = [generalSettings(), ...Object.values(all).map((c) => c.data)];
+    const count = (k) => sets.reduce((n, d) => { try { return n + Object.values(JSON.parse(d[k] || '{}')).filter(Boolean).length; } catch (e) { return n; } }, 0);
+    return { clients: Object.keys(all).length, corrections: count('io_corrections'), setups: count('io_setups'), codes: count('cs_codes') };
+  }
+  function clearSaved() {
+    try { [...K.SCOPED, 'io_clients'].forEach((k) => localStorage.removeItem(k)); } catch (e) { /* storage blocked */ }
+    clientMessage(); chooseClient('');
+  }
+  function saveBackup() {
     const url = URL.createObjectURL(new Blob([K.backup(clients(), generalSettings())], { type: 'application/json' }));
     const a = document.createElement('a');
     a.href = url; a.download = 'importoro-settings-' + new Date().toISOString().slice(0, 10) + '.json';
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    clientMessage('Backup saved to your downloads. It holds your settings, not your bank files.');
-  });
+  }
+  $('clientBackup').addEventListener('click', () => { saveBackup(); clientMessage('Backup saved to your downloads. It holds your settings, not your bank files.'); });
   $('clientRestore').addEventListener('click', () => $('clientFile').click());
   $('clientFile').addEventListener('change', async () => {
     const f = $('clientFile').files[0]; $('clientFile').value = '';
@@ -1931,15 +1939,10 @@
     $('tool').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }));
 
-  els.unlockToggle.addEventListener('click', () => { if (els.unlockForm.classList.contains('hidden')) openMyAccount(); else els.unlockForm.classList.add('hidden'); });
-  if ($('footAccount')) $('footAccount').addEventListener('click', (e) => { e.preventDefault(); openMyAccount(); });
-  $('welcomeSignupBtn').addEventListener('click', () => setTimeout(() => openMyAccount('signup')));
-  const navLogin = $('navLogin');
-  if (navLogin) navLogin.addEventListener('click', () => {
-    if (account.email() || (usage().isPro && accountsOn)) openMyAccount('signup');
-    else if (usage().isPro && manageUrl) window.open(manageUrl, '_blank', 'noopener');
-    else openMyAccount();
-  });
+  els.unlockToggle.addEventListener('click', () => account.open('login'));
+  if ($('footAccount')) $('footAccount').addEventListener('click', (e) => { e.preventDefault(); account.open(); });
+  $('welcomeSignupBtn').addEventListener('click', () => setTimeout(() => account.open('signup')));
+  if ($('navLogin')) $('navLogin').addEventListener('click', () => account.open());
   // Tabs under the header: light up the part of the page being read, and keep that tab in view on a phone.
   const tabs = $('tabs');
   if (tabs && 'IntersectionObserver' in window) {
@@ -2002,4 +2005,6 @@
   if (params.get('session_id')) claimPurchase(params.get('session_id'));
   else refreshPro();
   account.restore();
+  // The other pages link here with ?account to open the sidebar.
+  if (params.has('account')) { history.replaceState(null, '', location.pathname); account.open(params.get('account')); }
 })();

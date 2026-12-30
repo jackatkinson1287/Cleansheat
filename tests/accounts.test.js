@@ -185,3 +185,36 @@ test('switched off, other sites, and too many tries', async () => {
   assert.equal((await s.browser()('account/login', { email: EMAIL, password: PW })).status, 429);
   assert.equal((await s.browser()('account/login', { email: EMAIL, password: PW }, { Origin: 'https://evil.example' })).status, 403);
 });
+
+test('history can be switched off, and account details come back', async () => {
+  const { browser, signUp } = await setup();
+  const a = browser();
+  await signUp(a);
+  const me = await a('account');
+  assert.equal(me.keepHistory, true);
+  assert.ok(Math.abs(me.since - Date.now() / 1000) < 60);
+  assert.equal((await a('account/settings', { keepHistory: 'no' })).reason, 'invalid');
+  assert.equal((await a('account/settings', { keepHistory: false })).ok, true);
+  await a('account/history', { name: 'march.csv', kind: 'QuickBooks', rows: 42 });
+  assert.deepEqual((await a('account/history')).items, [], 'nothing is saved while it is off');
+  assert.equal((await a('account')).keepHistory, false);
+  assert.equal((await browser()('account/settings', { keepHistory: true })).status, 401);
+});
+
+test('plan: when it renews or ends, and nothing about the card', async () => {
+  const { stripe, browser, signUp } = await setup();
+  const a = browser();
+  assert.equal((await a('plan')).pro, false);
+  await signUp(a);
+  const { set, status, ...first } = await a('plan');
+  assert.deepEqual(first, { pro: true, manageUrl: null, renews: null, ends: null, pastDue: false, count: 1 });
+  const sub = stripe.customer('cus_pat').subs[0], end = 1800000000;
+  sub.items.data[0].current_period_end = end;
+  assert.equal((await a('plan')).renews, end);
+  sub.cancel_at_period_end = true;
+  assert.deepEqual((({ renews, ends }) => ({ renews, ends }))(await a('plan')), { renews: null, ends: end });
+  sub.status = 'past_due';
+  assert.equal((await a('plan')).pastDue, true);
+  sub.status = 'canceled';
+  assert.equal((await a('plan')).pro, false);
+});

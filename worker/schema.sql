@@ -4,7 +4,8 @@ CREATE TABLE users (
   email TEXT NOT NULL UNIQUE,
   password TEXT NOT NULL,
   customer TEXT UNIQUE,            -- Stripe customer that pays for this account's Pro
-  created INTEGER NOT NULL
+  created INTEGER NOT NULL,
+  keep_history INTEGER NOT NULL DEFAULT 1 -- 0 when the customer has switched the history off
 );
 -- A sign-up or password reset waiting for its emailed code. Only the browser holding the ticket can use it.
 CREATE TABLE codes (

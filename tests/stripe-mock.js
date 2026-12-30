@@ -18,6 +18,7 @@ function mockStripe() {
     sessions[id] = { id, status: state, payment_status: payment, customer };
     return id;
   };
+  api.customer = (id) => customers[id];
   api.setStatus = (customer, status) => { customers[customer].subs[0].status = status; };
 
   api.fetch = async (url, init) => {

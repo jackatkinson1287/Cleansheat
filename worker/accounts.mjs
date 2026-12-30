@@ -11,6 +11,7 @@
    GET  /api/account/history
    POST /api/account/history { name, kind, rows }    one line per cleaned file, never its contents
    POST /api/account/history-clear
+   POST /api/account/settings { keepHistory }
 
    Answers never reveal whether an email address has an account. */
 import { scrypt, randomBytes, randomInt, timingSafeEqual, createHash } from 'node:crypto';
@@ -92,6 +93,7 @@ async function newCode(env, email, purpose, password) {
 }
 
 // ---- Routes ------------------------------------------------------------------------
+const profile = (user) => ({ email: user.email, since: user.created, keepHistory: !!user.keep_history });
 const findUser = (env, email) => env.DB.prepare('SELECT * FROM users WHERE email = ?').bind(email).first();
 
 /* `pro` is what index.mjs shares: json(), limited(), cookieCustomer(), forUser(), clearCookies. */
@@ -99,7 +101,7 @@ export async function accountRoute(request, env, ctx, route, body, pro) {
   const { json } = pro;
   if (route === '' && request.method === 'GET') {
     const user = await signedInUser(request, env);
-    return json({ enabled: accountsOn(env), email: user ? user.email : null }, 200, !user && sessionToken(request) ? cookies('', 0) : []);
+    return json({ enabled: accountsOn(env), email: null, ...(user && profile(user)) }, 200, !user && sessionToken(request) ? cookies('', 0) : []);
   }
   if (!accountsOn(env)) return json({ error: 'not-configured' }, 503);
   const no = (reason, status = 400) => json({ ok: false, reason }, status);
@@ -111,7 +113,7 @@ export async function accountRoute(request, env, ctx, route, body, pro) {
     if (paid && !user.customer) { await linkCustomer(env, user, paid); user = await findUser(env, user.email); }
     const session = await startSession(env, user);
     const p = await pro.forUser(user).catch(() => null); // Stripe being down mustn't stop anyone signing in
-    return json({ ok: true, email: user.email, pro: p ? p.pro : null, manageUrl: p && p.pro ? env.MANAGE_URL || null : null }, 200, [...session, ...((p && p.cookies) || [])]);
+    return json({ ok: true, ...profile(user), pro: p ? p.pro : null, manageUrl: p && p.pro ? env.MANAGE_URL || null : null }, 200, [...session, ...((p && p.cookies) || [])]);
   }
 
   if (request.method === 'POST' && ['signup', 'reset', 'login'].includes(route)) {
@@ -197,6 +199,7 @@ export async function accountRoute(request, env, ctx, route, body, pro) {
   if (route === 'history' && request.method === 'POST') {
     const name = String(body.name || '').trim().slice(0, 200), kind = String(body.kind || '').trim().slice(0, 40), rows = Number(body.rows);
     if (!name || !kind || !Number.isInteger(rows) || rows < 0 || rows > 1e8) return no('invalid');
+    if (!user.keep_history) return json({ ok: true });
     await env.DB.batch([
       env.DB.prepare('INSERT INTO history (user, at, name, kind, rows) VALUES (?, ?, ?, ?, ?)').bind(user.id, now(), name, kind, rows),
       env.DB.prepare('DELETE FROM history WHERE user = ?1 AND id <= (SELECT id FROM history WHERE user = ?1 ORDER BY id DESC LIMIT 1 OFFSET ?2)').bind(user.id, HISTORY_KEEP),
@@ -205,6 +208,11 @@ export async function accountRoute(request, env, ctx, route, body, pro) {
   }
   if (route === 'history-clear' && request.method === 'POST') {
     await env.DB.prepare('DELETE FROM history WHERE user = ?').bind(user.id).run();
+    return json({ ok: true });
+  }
+  if (route === 'settings' && request.method === 'POST') {
+    if (typeof body.keepHistory !== 'boolean') return no('invalid');
+    await env.DB.prepare('UPDATE users SET keep_history = ? WHERE id = ?').bind(body.keepHistory ? 1 : 0, user.id).run();
     return json({ ok: true });
   }
   return json({ error: 'not-found' }, 404);

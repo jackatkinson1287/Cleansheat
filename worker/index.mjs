@@ -6,6 +6,7 @@
    POST /api/claim  { sessionId }     straight after checkout: unlocks the browser that paid
    POST /api/login  { email, proof }  another browser: email + last 4 card digits (or a receipt's invoice number)
    GET  /api/pro                      is the subscription in this browser's cookie still running?
+   GET  /api/plan                     the same, with when it renews or ends (for the account sidebar)
    POST /api/help   { messages }      the help chat (see help.mjs), and /api/help/contact to ask a person to write back
 
    Secret:  STRIPE_KEY      a restricted Stripe key with read-only access (see README)
@@ -168,6 +169,23 @@ async function status(request, env) {
   return customer ? json({ pro: false, reason: 'ended' }, 200, clearCookies) : json({ pro: false });
 }
 
+// The running subscription's dates. No name, email, card or Stripe id.
+function planDates(running) {
+  const s = running[0], end = s.items?.data?.[0]?.current_period_end ?? s.current_period_end ?? null;
+  const ends = s.cancel_at || (s.cancel_at_period_end && end) || null;
+  return { renews: ends ? null : end, ends, pastDue: s.status === 'past_due', count: running.length };
+}
+async function plan(request, env) {
+  let customer = await customerFromCookie(request, env);
+  let subs = customer ? (await proSubscriptions(env, customer)).filter((s) => RUNNING.has(s.status)) : [];
+  if (!subs.length) {
+    const user = await signedInUser(request, env), p = user && await proForUser(env, user);
+    customer = p && p.pro ? p.customer : null;
+    if (customer) subs = (await proSubscriptions(env, customer)).filter((s) => RUNNING.has(s.status));
+  }
+  return subs.length ? json({ pro: true, manageUrl: env.MANAGE_URL || null, ...planDates(subs) }) : json({ pro: false });
+}
+
 // What the help chat may know about the visitor's own plan, in words. No name, email, card or Stripe id.
 async function planInWords(request, env) {
   const customer = env.STRIPE_KEY && await customerFromCookie(request, env);
@@ -176,11 +194,10 @@ async function planInWords(request, env) {
   const running = subs.filter((s) => RUNNING.has(s.status));
   const day = (t) => new Date(t * 1000).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
   if (!running.length) return subs.length ? 'logged in, but their Pro subscription has ended.' : null;
-  const s = running[0], end = s.items?.data?.[0]?.current_period_end ?? s.current_period_end;
-  const ends = s.cancel_at || (s.cancel_at_period_end && end);
+  const { renews, ends, pastDue } = planDates(running);
   return 'logged in to Pro. '
-    + (ends ? 'It is cancelled: Pro works until ' + day(ends) + ' and there are no more charges.' : 'It is running and not cancelled.' + (end ? ' Next charge: ' + day(end) + '.' : ''))
-    + (s.status === 'past_due' ? ' The last payment failed. They need to update the card in "Manage plan"; Stripe tries again by itself.' : '')
+    + (ends ? 'It is cancelled: Pro works until ' + day(ends) + ' and there are no more charges.' : 'It is running and not cancelled.' + (renews ? ' Next charge: ' + day(renews) + '.' : ''))
+    + (pastDue ? ' The last payment failed. They need to update the card in "Manage plan"; Stripe tries again by itself.' : '')
     + (running.length > 1 ? ' They have ' + running.length + ' Pro subscriptions running, so they are being charged ' + running.length + ' times. They should cancel the extra one in "Manage plan".' : '');
 }
 
@@ -196,6 +213,7 @@ export default {
       }
       if (!env.STRIPE_KEY) return json({ error: 'not-configured' }, 503);
       if (url.pathname === '/api/pro' && request.method === 'GET') return await status(request, env);
+      if (url.pathname === '/api/plan' && request.method === 'GET') return await plan(request, env);
       const account = /^\/api\/account(?:\/([a-z-]+))?$/.exec(url.pathname);
       const share = { json, clearCookies, limited: (keys) => limited(request, env, keys), cookieCustomer: () => customerFromCookie(request, env), forUser: (user) => proForUser(env, user) };
       if (account && request.method === 'GET') return await accountRoute(request, env, ctx, account[1] || '', null, share);

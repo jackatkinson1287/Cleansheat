@@ -133,7 +133,7 @@ test('bookkeeper-first top of the page', { skip: !chromium && 'Playwright not in
     await p.goto(base);
     assert.equal(await shown(p, '#navLogin'), true);
     await p.click('#navLogin');
-    assert.equal(await p.isVisible('#unlockForm'), true, 'Log in opens the Pro log-in form');
+    await p.waitForSelector('#unlockForm', { state: 'visible', timeout: 5000 }); // Log in opens the sidebar
     await ctx.close();
   });
 });
