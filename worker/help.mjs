@@ -97,7 +97,7 @@ export async function help(request, env, plan) {
   const [money, about] = await Promise.all([told ? false : isMoneyProblem(env, messages), plan().catch(() => null)]);
   const contact = money && !!(env.ALERT_EMAIL && env.ALERT_TO);
   const visitor = '\n\nThis visitor: ' + (about || 'not logged in to Pro in this browser, so you can’t see a plan. If the problem is about their plan, they can click Log in and ask again.')
-    + '\nHow to reach a person: ' + (told ? 'our team already has this chat. The customer can leave their email address in the box shown above, or email ' + SUPPORT_EMAIL + '.' : contact ? 'a box to leave their email address is shown under your answer. Tell them to use it if the steps don’t solve it. Don’t ask them to type their email in the chat.' : 'email ' + SUPPORT_EMAIL + '.');
+    + '\nHow to reach a person: ' + (told ? 'our team already has this chat. The customer can leave their email address in the box shown above, or email ' + SUPPORT_EMAIL + '.' : contact ? 'this is a payment problem, so a box to leave their email address appears under your answer. After the steps, always end by telling them to leave their email in the box below so a person can look into it. Don’t give the support email address, and don’t ask them to type their email in the chat.' : 'email ' + SUPPORT_EMAIL + '.');
 
   let reply = '';
   try { reply = tidy(await run(env, [{ role: 'system', content: SYSTEM + visitor }, ...messages], 400, 0.2)); } catch (e) {
