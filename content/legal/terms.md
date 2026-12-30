@@ -7,7 +7,7 @@ meta_description: The agreement for using Importoro, including what Pro costs, h
 
 Last updated: December 30, 2026
 
-These terms are an agreement between you and Importoro, P.O. Box 811, Barrington Passage, Nova Scotia B0W 1G0, Canada ("Importoro", "we"). By using importoro.com or buying Pro, you agree to them. If you use Importoro for a business, you confirm you're allowed to agree on its behalf.
+These terms are an agreement between you and Jack Atkinson, doing business as Importoro, P.O. Box 811, Barrington Passage, Nova Scotia B0W 1G0, Canada ("Importoro", "we"). By using importoro.com or buying Pro, you agree to them. If you use Importoro for a business, you confirm you're allowed to agree on its behalf.
 
 ## The short version
 

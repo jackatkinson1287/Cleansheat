@@ -16,7 +16,7 @@ Last updated: December 30, 2026
 
 ## Who we are
 
-Importoro is a business based in Nova Scotia, Canada. Our mailing address is P.O. Box 811, Barrington Passage, Nova Scotia B0W 1G0, Canada. We are responsible for the information described on this page. The person in charge of privacy can be reached at [support@importoro.com](mailto:support@importoro.com).
+Importoro is a business owned and run by Jack Atkinson in Nova Scotia, Canada. Our mailing address is P.O. Box 811, Barrington Passage, Nova Scotia B0W 1G0, Canada. We are responsible for the information described on this page. The person in charge of privacy can be reached at [support@importoro.com](mailto:support@importoro.com).
 
 ## What we collect and why
 
