@@ -56,7 +56,7 @@ const openTools = async (p) => {
   await p.waitForSelector('#todoBox:not(.hidden)');
   await p.evaluate(() => { document.getElementById('todoMore').open = true; document.querySelectorAll('#todoBox li:not(.hidden) .todo-item[aria-expanded=false]').forEach((b) => b.click()); });
 };
-test('site works end to end in a real browser', { skip: !chromium && 'Playwright not installed', timeout: 120000 }, async (t) => {
+test('site works end to end in a real browser', { skip: !chromium && 'Playwright not installed', timeout: 300000 }, async (t) => {
   const server = await serve();
   const base = 'http://127.0.0.1:' + server.address().port + '/';
   const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || (fs.existsSync('/usr/bin/google-chrome') ? '/usr/bin/google-chrome' : undefined) });

@@ -214,28 +214,111 @@
     });
   }
 
-  /* ---------- gold dust behind the hero ---------- */
+  /* ---------- gold dust behind the hero ----------
+     Three depths: fine dust far back, soft out-of-focus flecks up close, and a few motes that catch the light
+     as a four-point glint. The layers drift a little against the pointer, so the page feels deep, not busy. */
   const hero = document.querySelector('.hero');
   if (hero && !reduce.matches) {
     const d = document.createElement('canvas'); d.className = 'gl-dust'; d.setAttribute('aria-hidden', 'true'); hero.prepend(d);
-    const dx = d.getContext('2d'); let motes = [], dw = 0, dh = 0, visible = true;
+    const dx = d.getContext('2d'); let motes = [], dw = 0, dh = 0, visible = true, px = 0, py = 0, tx = 0, ty = 0;
+    const mk = (z) => ({ z, x: Math.random() * dw, y: Math.random() * dh, p: Math.random() * 6.28,
+      r: z === 0 ? Math.random() * 0.6 + 0.35 : z === 1 ? Math.random() * 0.8 + 0.8 : Math.random() * 2.2 + 2.2,
+      v: z === 0 ? Math.random() * 0.12 + 0.04 : z === 1 ? Math.random() * 0.22 + 0.08 : Math.random() * 0.32 + 0.16, g: 0 });
     const sz = () => { const r = hero.getBoundingClientRect(); const q = Math.min(devicePixelRatio || 1, 2); dw = r.width; dh = Math.min(r.height, 900); d.width = dw * q; d.height = dh * q; dx.setTransform(q, 0, 0, q, 0, 0);
-      motes = Array.from({ length: Math.round(Math.min(70, dw / 22)) }, () => ({ x: Math.random() * dw, y: Math.random() * dh, r: Math.random() * 0.7 + 0.4, v: Math.random() * 0.22 + 0.05, p: Math.random() * 6.28 })); };
+      const n = Math.round(Math.min(90, dw / 16)); motes = Array.from({ length: n }, (_, i) => mk(i % 9 === 0 ? 2 : i % 3 === 0 ? 1 : 0)); };
     sz(); addEventListener('resize', sz);
+    addEventListener('pointermove', (e) => { tx = e.clientX / innerWidth - 0.5; ty = e.clientY / innerHeight - 0.5; }, { passive: true });
     new IntersectionObserver((e) => { visible = e[0].isIntersecting; }).observe(hero);
+    const glint = (x, y, s, a) => {
+      dx.save(); dx.globalAlpha = a; dx.translate(x, y); dx.fillStyle = '#fff6da'; dx.beginPath();
+      dx.moveTo(0, -s); dx.quadraticCurveTo(0, 0, s * 0.8, 0); dx.quadraticCurveTo(0, 0, 0, s); dx.quadraticCurveTo(0, 0, -s * 0.8, 0); dx.quadraticCurveTo(0, 0, 0, -s); dx.fill(); dx.restore();
+    };
     const loop = (t) => {
       if (visible && !document.hidden) {
+        px += (tx - px) * 0.04; py += (ty - py) * 0.04;
         dx.clearRect(0, 0, dw, dh);
         for (const o of motes) {
-          o.y -= o.v; o.x += Math.sin(t / 2000 + o.p) * 0.15; if (o.y < -5) { o.y = dh + 5; o.x = Math.random() * dw; }
-          dx.fillStyle = 'rgba(245,181,68,' + Math.max(0.04, 0.2 + 0.16 * Math.sin(t / 900 + o.p * 3)).toFixed(3) + ')';
-          dx.beginPath(); dx.arc(o.x, o.y, o.r, 0, 6.283); dx.fill();
+          o.y -= o.v; o.x += Math.sin(t / 2200 + o.p) * 0.12 * (o.z + 1); if (o.y < -8) { o.y = dh + 8; o.x = Math.random() * dw; }
+          const k = (o.z + 1) * 9, x = o.x - px * k, y = o.y - py * k;
+          const tw = 0.5 + 0.5 * Math.sin(t / 900 + o.p * 3);
+          if (o.z === 2) {
+            const gr = dx.createRadialGradient(x, y, 0, x, y, o.r * 2.4);
+            gr.addColorStop(0, 'rgba(255,214,130,' + (0.09 + 0.07 * tw).toFixed(3) + ')'); gr.addColorStop(1, 'rgba(245,181,68,0)');
+            dx.fillStyle = gr; dx.beginPath(); dx.arc(x, y, o.r * 2.4, 0, 6.283); dx.fill();
+          } else {
+            dx.fillStyle = 'rgba(245,181,68,' + (o.z ? 0.16 + 0.22 * tw : 0.08 + 0.14 * tw).toFixed(3) + ')';
+            dx.beginPath(); dx.arc(x, y, o.r, 0, 6.283); dx.fill();
+            if (o.z === 1) { if (!o.g && Math.random() < 0.0009) o.g = 1; if (o.g) { o.g += 0.025; const a = Math.sin(Math.min(o.g - 1, 1) * Math.PI); glint(x, y, 5 + o.r * 2, a * 0.85); if (o.g >= 2) o.g = 0; } }
+          }
         }
       }
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
   }
+
+  /* ---------- the hero file that cleans itself ----------
+     A gold scan line runs down a messy bank export; each row it passes is fixed, the duplicate and the total line
+     fold away, and a hallmark is struck in the corner. It repeats while the hero is on screen. Without motion
+     (or without script) the card simply shows the finished file. */
+  const assay = document.getElementById('assay');
+  if (assay && theater()) {
+    const body = assay.querySelector('.assay-body'), scan = assay.querySelector('.assay-scan');
+    const rows = [...assay.querySelectorAll('.assay-row:not(.assay-th)')];
+    let onScreen = false, running = false, first = true;
+    new IntersectionObserver((e) => { onScreen = e[0].isIntersecting; if (onScreen && !running) run(); }, { threshold: 0.35 }).observe(assay);
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    assay.classList.add('raw');
+    async function run() {
+      running = true;
+      if (first && document.getElementById('gl-loader')) await wait(1900);
+      while (onScreen) {
+        assay.classList.remove('stamped'); rows.forEach((r) => r.classList.remove('done')); assay.classList.add('raw');
+        await wait(1100);
+        assay.classList.add('scanning');
+        const top = rows[0].offsetTop - 4, t0 = performance.now(), dur = 2600;
+        await new Promise((res) => {
+          const step = (now) => {
+            const k = Math.min(1, (now - t0) / dur), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+            const end = body.offsetHeight - 6, y = top + (end - top) * e;
+            scan.style.transform = 'translateY(' + y.toFixed(1) + 'px)';
+            for (const r of rows) if (!r.classList.contains('done') && r.offsetTop + r.offsetHeight * 0.55 < y) r.classList.add('done');
+            if (k < 1) requestAnimationFrame(step); else res();
+          };
+          requestAnimationFrame(step);
+        });
+        rows.forEach((r) => r.classList.add('done'));
+        assay.classList.remove('scanning');
+        await wait(220);
+        assay.classList.add('stamped');
+        const seal = assay.querySelector('.assay-seal');
+        if (seal && onScreen && first) setTimeout(() => burst(seal, innerWidth < 600 ? 10 : 16), 160);
+        first = false;
+        await wait(5200);
+      }
+      running = false;
+    }
+  }
+
+
+  /* ---------- the mine cart: rolls along the steps once, lighting each station ---------- */
+  const track = document.getElementById('track');
+  if (track && theater()) {
+    track.classList.add('live');
+    const lis = [...track.querySelectorAll('.steps li')];
+    const io = new IntersectionObserver((e) => {
+      if (!e[0].isIntersecting) return; io.disconnect();
+      requestAnimationFrame(() => track.classList.add('go'));
+      lis.forEach((li, i) => setTimeout(() => { li.classList.add('lit'); if (i === lis.length - 1) burst(li, innerWidth < 600 ? 8 : 12); }, 120 + i * 1150));
+    }, { threshold: 0.6 });
+    io.observe(track);
+  }
+
+  /* ---------- a few coins pop from the gold buttons when pressed ---------- */
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('.btn-primary');
+    if (b && theater() && !b.disabled) burst(b, innerWidth < 600 ? 8 : 12);
+  });
 
   window.ImportoroGold = { mine, progress, done, burst, dig, cancel: stop, active: () => !!m, theater };
 })();
