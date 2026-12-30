@@ -407,7 +407,8 @@ footer b { color: var(--ink-2); }
 }
 @media (max-width: 620px) {
   .wrap { padding: 0 16px; }
-  .nav .badge { display: none; }
+  .nav .badge { font-size: 0; padding: 5px 9px; }
+  .nav .badge::after { content: attr(data-short); font-size: 12px; }
   .hero-copy { padding-top: 56px; padding-bottom: 40px; }
   .hero-ctas .btn { width: 100%; }
   .app-bar .app-title { display: none; }
@@ -763,3 +764,6 @@ section + section::after { content: ""; position: absolute; left: 50%; top: 0; w
   .nav-login { font-size: 14px; padding: 7px 4px; }
 }
 @media (prefers-reduced-motion: reduce) { .tabs a::after { transition: none; } }
+.nav-login { white-space: nowrap; }
+@media (max-width: 620px) { .nav > .wrap { gap: 10px; } .nav .btn-sm { padding-left: 13px; padding-right: 13px; } }
+@media (max-width: 370px) { .nav .logo b { display: none; } }

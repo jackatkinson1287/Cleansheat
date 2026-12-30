@@ -128,10 +128,14 @@ test('bookkeeper-first top of the page', { skip: !chromium && 'Playwright not in
     await ctx.close();
   });
 
-  await t.test('Log in stays in the header on a phone', async () => {
+  await t.test('Log in and the free-files count stay in the header on a phone', async () => {
     const ctx = await browser.newContext({ viewport: { width: 375, height: 740 } }); const p = await ctx.newPage();
     await p.goto(base);
     assert.equal(await shown(p, '#navLogin'), true);
+    assert.equal(await shown(p, '#planBadge'), true, 'the free-files count shows on a phone');
+    assert.equal(await p.$eval('#planBadge', (el) => getComputedStyle(el, '::after').content), '"3 free left"');
+    const fits = await p.$$eval('.nav > .wrap > *', (els) => els.every((e) => { const r = e.getBoundingClientRect(); return r.width === 0 || (r.left >= 0 && r.right <= innerWidth); }));
+    assert.ok(fits, 'everything in the header fits at 375 px');
     await p.click('#navLogin');
     await p.waitForSelector('#unlockForm', { state: 'visible', timeout: 5000 }); // Log in opens the sidebar
     await ctx.close();
