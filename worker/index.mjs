@@ -1,17 +1,19 @@
-/* Importoro's only server code: it answers "is this browser Pro?".
-   Files never come here. Stripe is the single source of truth for who is Pro: every check asks Stripe
-   whether the subscription is still running, which also covers renewals, failed payments and
-   cancellations without a webhook. Customer accounts are in accounts.mjs.
+/* Importoro's server code: it answers "is this browser Pro?", and passes help questions to help.mjs.
+   Files never come here. Stripe is the single source of truth for who is Pro:
+   every check asks Stripe whether the subscription is still running, which also covers renewals,
+   failed payments and cancellations without a webhook. Customer accounts are in accounts.mjs.
 
    POST /api/claim  { sessionId }     straight after checkout: unlocks the browser that paid
    POST /api/login  { email, proof }  another browser: email + last 4 card digits (or a receipt's invoice number)
    GET  /api/pro                      is the subscription in this browser's cookie still running?
+   POST /api/help   { messages }      the help chat (see help.mjs), and /api/help/contact to ask a person to write back
 
    Secret:  STRIPE_KEY      a restricted Stripe key with read-only access (see README)
    Vars:    STRIPE_PRODUCT  the Pro product
             MANAGE_URL      Stripe's customer portal login page, once it is switched on */
 
 import { accountRoute, accountsOn, linkCustomer, signedInUser } from './accounts.mjs';
+import { help, askForReply } from './help.mjs';
 
 const COOKIE = '__Host-importoro_pro';
 // Readable by the page, holds nothing: tells it that asking /api/pro is worthwhile, even after a browser clears local storage.
@@ -166,11 +168,32 @@ async function status(request, env) {
   return customer ? json({ pro: false, reason: 'ended' }, 200, clearCookies) : json({ pro: false });
 }
 
+// What the help chat may know about the visitor's own plan, in words. No name, email, card or Stripe id.
+async function planInWords(request, env) {
+  const customer = env.STRIPE_KEY && await customerFromCookie(request, env);
+  if (!customer) return null;
+  const subs = await proSubscriptions(env, customer);
+  const running = subs.filter((s) => RUNNING.has(s.status));
+  const day = (t) => new Date(t * 1000).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
+  if (!running.length) return subs.length ? 'logged in, but their Pro subscription has ended.' : null;
+  const s = running[0], end = s.items?.data?.[0]?.current_period_end ?? s.current_period_end;
+  const ends = s.cancel_at || (s.cancel_at_period_end && end);
+  return 'logged in to Pro. '
+    + (ends ? 'It is cancelled: Pro works until ' + day(ends) + ' and there are no more charges.' : 'It is running and not cancelled.' + (end ? ' Next charge: ' + day(end) + '.' : ''))
+    + (s.status === 'past_due' ? ' The last payment failed. They need to update the card in "Manage plan"; Stripe tries again by itself.' : '')
+    + (running.length > 1 ? ' They have ' + running.length + ' Pro subscriptions running, so they are being charged ' + running.length + ' times. They should cancel the extra one in "Manage plan".' : '');
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (!url.pathname.startsWith('/api/')) return new Response('Not found', { status: 404 });
     try {
+      if ((url.pathname === '/api/help' || url.pathname === '/api/help/contact') && request.method === 'POST') {
+        const origin = request.headers.get('Origin');
+        if (origin !== url.origin) return json({ error: 'forbidden' }, 403);
+        return url.pathname === '/api/help' ? await help(request, env, () => planInWords(request, env)) : await askForReply(request, env);
+      }
       if (!env.STRIPE_KEY) return json({ error: 'not-configured' }, 503);
       if (url.pathname === '/api/pro' && request.method === 'GET') return await status(request, env);
       const account = /^\/api\/account(?:\/([a-z-]+))?$/.exec(url.pathname);

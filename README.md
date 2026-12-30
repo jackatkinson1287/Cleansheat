@@ -7,7 +7,9 @@ Served by the `cleansheet` Cloudflare Worker. Files are never uploaded: all clea
 - `index.html` – the page
 - `assets/cleaner.js` – the cleaning engine (no DOM, also loads in Node for tests)
 - `assets/app.js` – page logic: file reading, preview, free limit, Pro log-in. **Stripe link and price settings are at the top.**
-- `worker/index.mjs` – the only server code: checks Pro subscriptions with Stripe
+- `worker/index.mjs` – the server code: checks Pro subscriptions with Stripe, and passes on help questions
+- `worker/help.mjs`, `worker/help-facts.mjs`, `worker/help-fixes.mjs` – the help chat and what it knows. **Update the facts when prices or features change.**
+- `assets/help.js`, `assets/help.css`, `assets/mask.mjs` – the Help button and chat on every page
 - `assets/styles.css` – styles
 - `tests/` – tests and sample files (not served; see `.assetsignore`)
 
@@ -39,3 +41,9 @@ Accounts stay hidden until the Worker has all three settings below. Until then "
 "d1_databases": [{ "binding": "DB", "database_name": "importoro-accounts", "database_id": "<id>" }],
 "send_email": [{ "name": "EMAIL" }]
 ```
+
+## Help chat
+The Help button sends the visitor's typed question, and nothing else from the page, to `/api/help`. Card, account and phone numbers and email addresses are blanked out in the browser first, and again in the Worker. Cloudflare Workers AI answers from `worker/help-facts.mjs` (what Importoro does) and `worker/help-fixes.mjs` (how to fix each problem); the text isn't stored or logged. When a message in `assets/messages.js` changes, change its fix too. If the visitor is logged in to Pro, the AI is also told whether the plan is running, cancelled or has a failed payment, never a name, card or id.
+It uses the `AI` binding, so there is no key. An answer costs about 30 neurons and Cloudflare includes 10,000 a day. On the Workers Free plan the chat stops for the day when they're used up and offers support@importoro.com instead. On Workers Paid, extra use is billed at $0.011 per 1,000 neurons.
+
+**Money problems** (refunds, wrong charges, failed payments) are emailed to `ALERT_TO`, once for each conversation, and the customer gets a box to leave an email address for a reply. This uses Cloudflare Email Service, which is free when sending to an address verified on the account. Until `support@importoro.com` is verified under Email Service > Destination addresses, nothing is sent and customers are asked to email instead. Alerts from a test copy start with "[Test copy]".

@@ -10,11 +10,34 @@
   "vars": {
     "STRIPE_PRODUCT": "prod_VmXk04KBr6fUAu",
     // Stripe's customer portal login page (https://billing.stripe.com/p/login/...). Customers cancel there. Empty hides "Manage plan".
-    "MANAGE_URL": "https://billing.stripe.com/p/login/5kQ4gA9CRbyug3AdODfnO00"
+    "MANAGE_URL": "https://billing.stripe.com/p/login/5kQ4gA9CRbyug3AdODfnO00",
+    // The help chat emails money problems here. The address has to be verified in Cloudflare (Email Service > Destination addresses).
+    "ALERT_TO": "support@importoro.com",
+    // Sent from the free workers.dev address, so importoro.com's own email settings stay as they are.
+    "ALERT_FROM": "help-chat@cleansheet.workers.dev"
   },
+  "send_email": [{ "name": "ALERT_EMAIL", "allowed_destination_addresses": ["support@importoro.com"] }],
   // Slows down guessing at the last 4 card digits when logging in.
-  "ratelimits": [{ "name": "LOGIN_LIMIT", "namespace_id": "4101", "simple": { "limit": 5, "period": 60 } }],
+  // HELP_LIMIT is per visitor and HELP_TOTAL_LIMIT is for everyone together, so nobody can use up the help chat for others. Both count per Cloudflare location.
+  "ratelimits": [
+    { "name": "LOGIN_LIMIT", "namespace_id": "4101", "simple": { "limit": 5, "period": 60 } },
+    { "name": "HELP_LIMIT", "namespace_id": "4102", "simple": { "limit": 6, "period": 60 } },
+    { "name": "HELP_TOTAL_LIMIT", "namespace_id": "4103", "simple": { "limit": 30, "period": 60 } },
+    // Keeps a prankster from filling the inbox.
+    { "name": "ALERT_LIMIT", "namespace_id": "4104", "simple": { "limit": 5, "period": 60 } }
+  ],
+  // Answers the help chat (worker/help.mjs). The free plan includes a daily allowance and stops when it's used up.
+  "ai": { "binding": "AI" },
   // Lets Cloudflare build a preview of each pull request (`wrangler preview`).
   // Previews have no Stripe key, so they show Pro as unavailable rather than touching real customers.
-  "previews": {}
+  "previews": {
+    "ai": { "binding": "AI" },
+    "vars": { "ALERT_TO": "support@importoro.com", "ALERT_FROM": "help-chat@cleansheet.workers.dev" },
+    "send_email": [{ "name": "ALERT_EMAIL", "allowed_destination_addresses": ["support@importoro.com"] }],
+    "ratelimits": [
+      { "name": "HELP_LIMIT", "namespace_id": "4202", "simple": { "limit": 6, "period": 60 } },
+      { "name": "HELP_TOTAL_LIMIT", "namespace_id": "4203", "simple": { "limit": 30, "period": 60 } },
+      { "name": "ALERT_LIMIT", "namespace_id": "4204", "simple": { "limit": 5, "period": 60 } }
+    ]
+  }
 }
