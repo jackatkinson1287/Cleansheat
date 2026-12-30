@@ -211,11 +211,12 @@ export default {
         if (origin !== url.origin) return json({ error: 'forbidden' }, 403);
         return url.pathname === '/api/help' ? await help(request, env, () => planInWords(request, env)) : await askForReply(request, env);
       }
-      if (!env.STRIPE_KEY) return json({ error: 'not-configured' }, 503);
+      const account = /^\/api\/account(?:\/([a-z-]+))?$/.exec(url.pathname);
+      // Accounts work without Stripe, as in previews. Everything else here is about Pro.
+      if (!env.STRIPE_KEY && !account) return json({ error: 'not-configured' }, 503);
       if (url.pathname === '/api/pro' && request.method === 'GET') return await status(request, env);
       if (url.pathname === '/api/plan' && request.method === 'GET') return await plan(request, env);
-      const account = /^\/api\/account(?:\/([a-z-]+))?$/.exec(url.pathname);
-      const share = { json, clearCookies, limited: (keys) => limited(request, env, keys), cookieCustomer: () => customerFromCookie(request, env), forUser: (user) => proForUser(env, user) };
+      const share = { json, clearCookies, limited: (keys) => limited(request, env, keys), cookieCustomer: () => (env.STRIPE_KEY ? customerFromCookie(request, env) : null), forUser: async (user) => (env.STRIPE_KEY ? proForUser(env, user) : null) };
       if (account && request.method === 'GET') return await accountRoute(request, env, ctx, account[1] || '', null, share);
       if (request.method === 'POST' && (account || url.pathname === '/api/claim' || url.pathname === '/api/login')) {
         const origin = request.headers.get('Origin');
