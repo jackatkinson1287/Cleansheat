@@ -138,6 +138,13 @@ test('a logged-in customer’s plan reaches the AI in words, without ids', async
   assert.equal((await help(req(), { AI }, async () => { throw new Error('Stripe down'); })).status, 200);
 });
 
+test('after two answers the AI is told to hand over to a person', async () => {
+  const told = async (messages) => { const AI = moneyAI('NO'); await ask({ messages }, { AI }); return /already answered twice/.test(AI.calls.find((c) => c.max_tokens !== 5).messages[0].content); };
+  const turn = [{ role: 'user', content: 'no' }, { role: 'assistant', content: 'Try this.' }], last = { role: 'user', content: 'still no' };
+  assert.equal(await told([...turn, last]), false);
+  assert.equal(await told([...turn, ...turn, last]), true);
+});
+
 test('made-up links and addresses are replaced with real ones', async () => {
   const reply = async (text) => (await ask(q('hi'), { AI: fakeAI(text) })).body.reply;
   assert.equal(await reply('See https://importoro.com/made-up/.'), 'See https://importoro.com/guides/.');
