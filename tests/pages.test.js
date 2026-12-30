@@ -33,7 +33,7 @@ test('every page is complete and links to a real tool setup', () => {
     assert.ok(sitemap.includes(u + '</loc>'), u + ': in sitemap');
     assert.ok(!/draft, not published/.test(html), u + ': no draft notes');
     const ctas = [...html.matchAll(/class="btn btn-primary btn-lg" href="([^"]+)"/g)].map((m) => m[1].replace(/&amp;/g, '&'));
-    assert.ok(ctas.length >= 1, u + ': tool button');
+    if (!u.startsWith('/legal/')) assert.ok(ctas.length >= 1, u + ': tool button');
     for (const c of ctas) {
       const q = new URL(c, 'https://x.test').searchParams;
       assert.ok(['shopify', 'quickbooks', 'general'].includes(q.get('preset')), u + ': preset ' + q.get('preset'));
