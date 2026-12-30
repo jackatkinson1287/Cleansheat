@@ -8,7 +8,7 @@
   const FREE_MONTHLY_LIMIT = 3;
   // -----------------------------------------------------------------------
 
-  const C = window.Importoro;
+  const C = window.Importoro, O = window.ImportoroOrder;
   const $ = (id) => document.getElementById(id);
   const els = {
     badge: $('planBadge'), drop: $('dropZone'), input: $('fileInput'), chip: $('fileChip'),
@@ -236,7 +236,7 @@
     if (opt.qbLayout === 'xero-coded') opt.qbLayout = 'xero';
     const cleaned = parts.map((p) => ({ p, r: C.cleanCsv(p.text, Object.assign({}, opt, { card: isCard(p) })) })).filter((x) => x.r.rows.length);
     if (opt.preset === 'quickbooks') {
-      const first = (x) => { const d = x.r.rows[0] && x.r.rows[0][0]; const m = /^(\d{1,4})[/-](\d{1,2})[/-](\d{2,4})/.exec(d || ''); if (!m) return 0; return opt.dateFormat === 'DMY' ? +m[3] * 400 + +m[2] * 32 + +m[1] : (m[1].length === 4 ? +m[1] * 400 + +m[2] * 32 + +m[3] : +m[3] * 400 + +m[1] * 32 + +m[2]); };
+      const first = (x) => O.firstDay(x.r, opt.dateFormat) || 0;
       cleaned.sort((a, b) => first(a) - first(b));
     }
     const headers = [];
@@ -246,12 +246,15 @@
     const accounts = opt.preset === 'quickbooks' && cleaned.length > 1 ? window.ImportoroTransfers.sort(cleaned.map((x) => ({ name: x.p.name, result: x.r })), opt.dateFormat) : null;
     const each = !!accounts && $('optDedupe').checked, seen = new Set(), from = [];
     let removed = 0;
-    cleaned.forEach(({ r }, n) => r.rows.forEach((row) => {
+    // One account after another, each oldest first, so the running balance can be followed; run() then sorts it all by date.
+    const inTurn = cleaned.map((_, n) => n);
+    if (accounts) inTurn.sort((a, b) => accounts.of.indexOf(accounts.of[a]) - accounts.of.indexOf(accounts.of[b]) || a - b);
+    inTurn.forEach((n) => { const r = cleaned[n].r; (opt.preset === 'quickbooks' && O.newestFirst(r, opt.dateFormat) ? r.rows.slice().reverse() : r.rows).forEach((row) => {
       const out = headers.map((h) => { const i = r.headers.indexOf(h); return i === -1 ? '' : row[i]; });
       if (each) { const key = accounts.of[n] + JSON.stringify(out); if (seen.has(key)) { removed++; return; } seen.add(key); }
       rows.push(out);
       if (accounts) from.push(accounts.of[n]);
-    }));
+    }); });
     // What was decided about each file is shown with the combined one.
     const notes = [], warnings = [];
     cleaned.forEach(({ p, r }) => {
@@ -498,6 +501,11 @@
     return s;
   }
 
+  // One file in the bank's newest-first order is turned around; any other order is left as the bank had it.
+  function oldestFirst(r) {
+    const order = $('dateFormat').value;
+    if (isBankResult(r) && O.newestFirst(r, order) && O.sort(r, order, { backwards: true })) r.stats.notes.push('Your bank lists the newest payment first, so the rows were put in date order, oldest first.');
+  }
   function run() {
     if (!current) return;
     if (/^PK/.test(current.text) || current.text.slice(0, 5000).includes('\u0000')) {
@@ -513,7 +521,8 @@
         r.stats.notes.unshift(...combined.decided.notes); r.stats.warnings.unshift(...combined.decided.warnings);
         r.accounts = combined.accounts && combined.accounts.from.length === r.rows.length ? combined.accounts : null;
         r.stats.cardFlipped = combined.decided.card; r.stats.fees = combined.decided.fees;
-      }
+        if (isBankResult(r)) O.sort(r, $('dateFormat').value, { from: r.accounts && r.accounts.from });
+      } else oldestFirst(r);
     } catch (e) { showError('Something went wrong reading this file: ' + e.message); return; }
     lastResult = r;
     const s = r.stats;
@@ -634,7 +643,8 @@
   function recheck() {
     const r = lastResult;
     if (!r || !r.balances) return;
-    r.stats.balanceCheck = C.checkBalances(r.rows.map(rowAmount), r.balances, r.opening) || r.stats.balanceCheck;
+    const amounts = r.rows.map(rowAmount);
+    r.stats.balanceCheck = (r.ledger ? O.check(r, amounts) : C.checkBalances(amounts, r.balances, r.opening)) || r.stats.balanceCheck;
   }
   function totalsMatch() {
     const r = lastResult;
@@ -664,7 +674,7 @@
       if (!bc.bad.length) {
         n = notice('ok', '✓ Verified: every amount adds up with the running balance on your statement (' +
           bc.ok.toLocaleString() + ' of ' + (bc.ok + bc.unchecked).toLocaleString() + ' rows checked' +
-          (bc.unchecked ? '; the first row has no earlier balance to check against' : '') + ').');
+          (bc.unchecked ? (r.accounts ? '; the others have no earlier balance to check against' : '; the first row has no earlier balance to check against') : '') + ').');
       } else {
         n = notice('warn', bc.bad.length + ' row' + (bc.bad.length > 1 ? 's don’t' : ' doesn’t') +
           ' add up with the running balance on your statement. They’re highlighted in red below. Compare them with your original and click a cell to fix it; the check reruns as you type.');
@@ -1797,6 +1807,7 @@
     const files = [];
     for (const p of current.parts) {
       let r; try { r = C.cleanCsv(p.text, Object.assign({}, opt, { card: isCard(p) })); } catch (e) { continue; }
+      oldestFirst(r);
       decorate(r);
       if (r.rows.length) files.push({ name: p.name.replace(/\.[a-z0-9]{2,5}$/i, '') + '_cleaned.csv', text: csvOf(r) });
     }
