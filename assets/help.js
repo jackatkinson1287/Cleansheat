@@ -1,6 +1,6 @@
 /* The Help button and chat on every page. It sends only what the visitor types here (with long numbers and
    email addresses blanked out) and never reads their file, their clients or anything else on the page.
-   The chat isn't saved anywhere: closing or reloading the page clears it. */
+   The chat isn't saved: closing or reloading the page clears it. A money problem is emailed to our own inbox (see worker/help.mjs). */
 import { mask } from '/assets/mask.mjs';
 
 const EMAIL = 'support@importoro.com';
@@ -18,7 +18,7 @@ const SORRY = {
 
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
 const history = [];
-let busy = false;
+let busy = false, alerted = false, box = null;
 
 // Text only, with our own pages and support address made clickable. Page links stay on whichever address the site is on.
 function withLinks(text) {
@@ -45,7 +45,7 @@ input.setAttribute('aria-label', 'Your question');
 const send = el('button', { type: 'submit', className: 'help-send', textContent: 'Send' });
 const form = el('form', { className: 'help-form' }, input, send);
 const person = el('a', { href: mailto(), textContent: 'Email a person' });
-const note = el('p', { className: 'help-note' }, 'This is an AI and it can be wrong. Questions go to Cloudflare’s AI to be answered and aren’t saved. Please leave out card and bank details. ', person);
+const note = el('p', { className: 'help-note' }, 'This is an AI and it can be wrong. Questions go to Cloudflare’s AI to be answered and aren’t saved, but if you have a payment problem our team gets a copy so we can fix it. Please leave out card and bank details. ', person);
 const close = el('button', { type: 'button', className: 'help-close', textContent: '✕' });
 close.setAttribute('aria-label', 'Close help');
 const panel = el('div', { id: 'helpPanel', className: 'help-panel', hidden: true },
@@ -69,6 +69,28 @@ function toggle(show) {
   document.documentElement.classList.toggle('help-is-open', show);
   (show ? input : open).focus();
 }
+// Shown under the answer to a money problem, so a person can write back.
+function offerContact() {
+  if (box) { log.append(box); return; }
+  const email = el('input', { type: 'email', required: true, autocomplete: 'email', placeholder: 'you@example.com', maxLength: 200 });
+  email.setAttribute('aria-label', 'Your email address');
+  const go = el('button', { type: 'submit', textContent: 'Ask for a reply' });
+  const said = el('p', { textContent: (alerted ? 'I’ve told our team about this. ' : '') + 'Want a person to write back? Leave the email you paid with:' });
+  said.setAttribute('role', 'status');
+  box = el('form', { className: 'help-contact' }, said, el('div', {}, email, go));
+  box.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (go.getAttribute('aria-disabled')) return;
+    go.setAttribute('aria-disabled', 'true');
+    let ok = false;
+    try {
+      ok = (await fetch('/api/help/contact', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: email.value.trim(), messages: history.slice(-6) }), signal: AbortSignal.timeout(20000) })).ok;
+    } catch { /* offline or too slow */ }
+    if (ok) { box.replaceChildren(el('p', { textContent: 'Thanks. A person will reply to ' + email.value.trim() + '.' })); input.focus(); }
+    else { go.removeAttribute('aria-disabled'); said.replaceChildren(withLinks('That didn’t send. Please email ' + EMAIL + ' instead.')); }
+  });
+  log.append(box);
+}
 function remember(role, content) { history.push({ role, content }); person.href = mailto(); }
 
 async function ask(question) {
@@ -79,16 +101,18 @@ async function ask(question) {
   const wait = say('bot', '');
   wait.classList.add('help-wait');
   wait.append(el('span', { className: 'help-dots', textContent: 'Thinking' }));
-  let reply = '', error = 'other';
+  let reply = '', error = 'other', contact = false;
   try {
-    const r = await fetch('/api/help', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: history.slice(-5) }), signal: AbortSignal.timeout(30000) });
+    const r = await fetch('/api/help', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: history.slice(-5), alerted }), signal: AbortSignal.timeout(30000) });
     const data = await r.json();
+    contact = data.contact === true; alerted = alerted || data.alerted === true;
     if (r.ok && data.reply) reply = data.reply; else error = data.error;
   } catch { /* offline, blocked or too slow */ }
   wait.remove();
   say('bot', reply || SORRY[error] || SORRY.other);
+  if (contact) offerContact();
   // A failed question is dropped, so the next one isn't sent with it.
-  if (reply) remember('assistant', reply); else history.pop();
+  if (reply) remember('assistant', reply); else if (!contact) history.pop();
   busy = false; send.removeAttribute('aria-disabled');
 }
 
