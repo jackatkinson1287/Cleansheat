@@ -34,16 +34,16 @@ An account gets Pro when the subscription was bought or proven while signed in, 
 
 Everything opens in one sidebar from "Log in" or "Account" in the header (`/?account` opens it from other pages): account, log in, create account, payment, history and settings. Payment and settings work without an account.
 
-Accounts stay hidden until the Worker has all three settings below. Until then the sidebar leaves out Create account and History, and "Log in" asks for the email and card someone paid with.
+Accounts are switched on. They need all three settings below; without any one of them the sidebar leaves out Create account and History, and "Log in" asks for the email and card someone paid with.
 1. Onboard the domain in Cloudflare under Compute > Email Service. Emailing customers needs the Workers Paid plan, which also gives password hashing the processor time it needs.
 2. Create the database: `wrangler d1 create importoro-accounts`, then `wrangler d1 execute importoro-accounts --remote --file worker/schema.sql`.
 3. Add to `wrangler.jsonc`:
 ```
-"vars": { "MAIL_FROM": "hello@<domain>" },
+"vars": { "MAIL_FROM": "<address on the domain>" },
 "d1_databases": [{ "binding": "DB", "database_name": "importoro-accounts", "database_id": "<id>" }],
 "send_email": [{ "name": "EMAIL" }]
 ```
-4. In the same change, say in the privacy and cookies text what an account stores (email, scrambled password, Stripe customer number, history, two cookies). It's left out while accounts are off.
+4. If what an account stores changes, change what we say in the privacy and cookies text (now: email, scrambled password, Stripe customer number, history, two cookies). Previews use their own database, `importoro-accounts-test`, and can only email support@importoro.com.
 
 ## Help chat
 The Help button sends the visitor's typed question, and nothing else from the page, to `/api/help`. Card, account and phone numbers and email addresses are blanked out in the browser first, and again in the Worker. Cloudflare Workers AI answers from `worker/help-facts.mjs` (what Importoro does) and `worker/help-fixes.mjs` (how to fix each problem); the text isn't stored or logged. When a message in `assets/messages.js` changes, change its fix too. If the visitor is logged in to Pro, the AI is also told whether the plan is running, cancelled or has a failed payment, never a name, card or id.
