@@ -191,6 +191,7 @@
     els.qbOptions.classList.toggle('hidden', p !== 'quickbooks');
     els.qbOnlyWrap.classList.toggle('hidden', p !== 'quickbooks');
     $('extrasWrap').classList.toggle('hidden', p !== 'shopify');
+    $('qbOnlyApp').textContent = /^xero/.test($('qbLayout').value) ? 'Xero' : 'QuickBooks';
     $('catWrap').classList.toggle('hidden', p !== 'quickbooks');
     $('swapWrap').classList.toggle('hidden', p !== 'quickbooks');
     $('clientBar').classList.toggle('hidden', p !== 'quickbooks');
@@ -1673,9 +1674,10 @@
   function feeLine() {
     return usage().isPro && $('optFees').checked ? ['done', 'Sales and fees are on separate lines'] : ['extra', 'List ' + C.formatMoney(lastResult.stats.fees.total) + ' in fees separately from sales'];
   }
+  // Free for everyone, so it isn't tucked away with the Pro reports.
   function billLine() {
     const n = Bills.checks(bills);
-    return ['extra', plural(bills.bills.length, 'repeating bill', 'repeating bills') + ' found', n ? n + ' worth checking' : ''];
+    return ['done', plural(bills.bills.length, 'repeating bill', 'repeating bills') + ' found', n ? n + ' worth checking' : ''];
   }
   function receiptLine() {
     const n = receiptState().missing.length;
@@ -1692,7 +1694,7 @@
       const [state, title, detail] = show ? TOOLS[x.id]() : ['extra', ''];
       if (show) count[state]++;
       x.title.textContent = title;
-      x.tool.textContent = $(x.id).querySelector('strong').textContent + (detail ? ' · ' + detail : '') + (usage().isPro || !$(x.id).querySelector('.pro-tag') ? '' : ' · Pro');
+      x.tool.textContent = $(x.id).querySelector('strong').textContent + (detail ? ' · ' + detail : '') + (usage().isPro || !$(x.id).querySelector('.pro-tag') ? '' : ' · Pro') + (x.id === 'billBox' && !usage().isPro ? ' · Free' : '');
       x.button.className = 'todo-item ' + state;
       x.button.setAttribute('aria-expanded', x.open);
       x.panel.classList.toggle('hidden', !x.open);
