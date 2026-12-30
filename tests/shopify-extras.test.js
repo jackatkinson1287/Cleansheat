@@ -43,5 +43,28 @@ test('repairs image links it can, and flags the ones Shopify can’t download', 
     'https://cdn.shop.com/my%20photo.png',
     '',
   ]);
-  assert.ok(r.stats.warnings.some((w) => /^1 image link isn’t a web address Shopify can download \(row 5\)/.test(w)));
+  assert.ok(r.stats.warnings.some((w) => /^1 image link isn’t a web address Shopify can download \(row 4\)/.test(w)));
+});
+
+const M = require('../assets/messages.js');
+test('a row with no product name is pointed out, and never joined to the product above', () => {
+  const r = run('Title,Size,SKU,Price,Image\nCreme Candle,Small,CC-1,12,https://a.com/a.jpg\n,,CC-9,9,\n,,CC-10,8,photo.jpg\nTee,S,T1,5,\n,M,T2,5,\n');
+  assert.deepEqual(col(r, 'URL handle'), ['creme-candle', '', '', 'tee', 'tee']);
+  assert.match(r.stats.warnings[0], /^2 products have no name \(rows 2, 3\)\. Shopify needs a Title/);
+  assert.ok(r.stats.warnings.some((w) => /\(row 3\)/.test(w)), 'the image warning uses the same row numbers as the preview');
+  assert.equal(M.explain(r.stats.warnings[0]).title, '2 products have no name');
+});
+
+test('no-name rows are found without the extras, and by handle in a Shopify export', () => {
+  const plain = C.cleanCsv('Title,Price\nMug,12\n,9\n', { preset: 'shopify' });
+  assert.match(plain.stats.warnings[0], /^1 product has no name \(row 2\)/);
+  const ex = C.cleanCsv('Handle,Title,Option1 Name,Option1 Value,Variant Price,Image Src\nmug,Mug,Color,Red,5,https://a.com/a.jpg\nmug,,,Blue,5,\nmug,,,,,https://a.com/b.jpg\ncup,,Color,Red,5,\n', { preset: 'shopify' });
+  assert.deepEqual(ex.stats.warnings.filter((w) => /no name/.test(w)), ['1 product has no name (row 4). Shopify needs a Title for every product.']);
+});
+
+test('the duplicate variants notice names the product, even with no options or with brackets in the name', () => {
+  const r = run('Title,Size,Colour,Price\nTee (new),S,Blue,5\nTee (new),S,Blue,5.50\nMug,,,3\nMug,,,4\n');
+  const w = r.stats.warnings.find((x) => /same options/.test(x));
+  assert.match(w, /“Tee \(new\)” S \/ Blue, “Mug” with no size or colour/);
+  assert.match(M.explain(w).happened, /“Tee \(new\)” S \/ Blue, “Mug” with no size or colour\.$/);
 });

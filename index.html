@@ -195,7 +195,7 @@
               <label><input type="checkbox" id="optDedupe" checked /> Remove duplicate rows</label>
               <label><input type="checkbox" id="optEmpty" checked /> Drop blank rows</label>
               <label class="hidden" id="extrasWrap"><input type="checkbox" id="optExtras" checked /> Fill in handles, SEO titles and tags, and check image links</label>
-              <label class="hidden" id="qbOnlyWrap"><input type="checkbox" id="optQbOnly" checked /> Keep only QuickBooks columns</label>
+              <label class="hidden" id="qbOnlyWrap"><input type="checkbox" id="optQbOnly" checked /> Keep only <span id="qbOnlyApp">QuickBooks</span> columns</label>
               <label class="hidden" id="catWrap"><input type="checkbox" id="optCategories" /> Add a Category column <span class="opt-eg">(Starbucks → Meals)</span></label>
               <label class="hidden" id="swapWrap"><input type="checkbox" id="optSwap" /> Swap money in and money out <span class="opt-eg">(if purchases show as income)</span></label>
             </div>
@@ -655,7 +655,7 @@
         <details><summary>How do I know the numbers are right?</summary><p>When your statement prints a running balance, Importoro checks every amount against it and tells you “Verified”, or highlights the rows that don’t add up. It also checks your money in and money out against totals printed on the statement. If a photo or scan misreads a digit and the balance proves what it should be, Importoro fixes it and marks the row in blue. You can click any cell in the preview to correct it before downloading.</p></details>
         <details><summary>Does it work with Excel files?</summary><p>Yes. Drop in an .xlsx file and Importoro reads the sheet with your data, including dates, and gives you back a clean CSV ready to import. It also reads semicolon and tab-separated files and older Excel CSVs that show characters like “Ã©”. For very old .xls files, save them as .xlsx or CSV first.</p></details>
         <details><summary>How does Pro work, and how do I cancel?</summary><p>Pay through Stripe’s secure checkout and you’re brought straight back to Importoro with Pro unlocked. To use Pro on another computer or browser, click Log in and enter the email you paid with and the last 4 digits of your card. You can cancel anytime through Stripe: you keep Pro until the end of the period you paid for, and you won’t be charged again.</p></details>
-        <details><summary>Is Importoro made by Shopify or Intuit?</summary><p>No. Importoro is an independent tool. Shopify and QuickBooks are trademarks of their respective owners.</p></details>
+        <details><summary>Is Importoro made by Shopify, Intuit or Xero?</summary><p>No. Importoro is an independent tool. Shopify, QuickBooks and Xero are trademarks of their respective owners.</p></details>
     </div>
   </section>
 
@@ -690,7 +690,7 @@
     <div class="wrap">
       <div>
         <a class="logo" href="/"><svg width="24" height="24"><use href="#logo"/></svg><b>Import<span>oro</span></b></a>
-        <p style="margin-top:10px">Import-ready CSVs for Shopify and QuickBooks, cleaned privately in your browser.</p>
+        <p style="margin-top:10px">Import-ready CSVs for Shopify, QuickBooks and Xero, cleaned privately in your browser.</p>
         <p>© <span id="year">2026</span> Importoro</p>
       </div>
       <nav class="foot-links" aria-label="Footer">
@@ -703,9 +703,10 @@
       </nav>
       <div class="legal">
         <h2 class="foot-h">Privacy policy &amp; terms</h2>
-        <p><b>Local-only processing.</b> Importoro processes CSV files entirely in your browser’s memory. File contents are never uploaded to, stored on or logged by any server. Your free-file count, saved setups, saved corrections and client names are kept in your browser’s local storage. If you have Pro, a cookie remembers your subscription so we can check with Stripe that it’s active.</p>
+        <p><b>Local-only processing.</b> Importoro reads and cleans your files (CSV, Excel, PDF, Word and photos) entirely in your browser’s memory. File contents are never uploaded to, stored on or logged by any server. Your free-file count, saved setups, saved corrections and client names are kept in your browser’s local storage. If you have Pro, a cookie remembers your subscription so we can check with Stripe that it’s active.</p>
+        <p><b>Help chat.</b> Questions you type in the help chat are sent to Cloudflare’s AI, which writes the answer. If you have Pro, it’s also told whether your plan is active and when it renews. Your files are never sent, and we don’t save the chat. The exception is a payment problem: a copy of that chat is emailed to our support inbox so a person can help, with your email address if you choose to leave it. Please don’t type card or bank details in the chat.</p>
         <p><b>Billing.</b> Pro is an optional subscription of $10 per month, processed by Stripe. We never see your card details. You can cancel anytime and keep Pro until the end of the period you paid for.</p>
-        <p><b>No warranty.</b> Importoro is provided as is. Always review the preview and keep your original file. Shopify and QuickBooks are trademarks of their respective owners; Importoro is not affiliated with them.</p>
+        <p><b>No warranty.</b> Importoro is provided as is. Always review the preview and keep your original file. Shopify, QuickBooks and Xero are trademarks of their respective owners; Importoro is not affiliated with them.</p>
       </div>
     </div>
   </footer>
@@ -740,5 +741,6 @@
   <script src="/assets/gold.js"></script>
   <script src="/assets/beforeafter.js"></script>
   <script src="/assets/app.js"></script>
+  <script type="module" src="/assets/help.js"></script>
 </body>
 </html>
