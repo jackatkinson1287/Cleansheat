@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fix Shopify CSV import error &quot;Weight isn't a number&quot; | Importoro</title>
+  <meta name="description" content="Shopify only takes weights as whole grams, so &quot;2 lb&quot; or &quot;1.5 kg&quot; in a supplier list stops the import. Convert every weight to grams in seconds." />
+  <link rel="canonical" href="https://importoro.com/fix/shopify-weight-isnt-a-number/" />
+  <meta property="og:title" content="Fix Shopify CSV import error &quot;Weight isn't a number&quot; | Importoro" />
+  <meta property="og:description" content="Shopify only takes weights as whole grams, so &quot;2 lb&quot; or &quot;1.5 kg&quot; in a supplier list stops the import. Convert every weight to grams in seconds." />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://importoro.com/fix/shopify-weight-isnt-a-number/" />
+  <meta property="og:site_name" content="Importoro" />
+  <meta property="og:image" content="https://importoro.com/assets/og.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="theme-color" content="#070a14" />
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
+  <link rel="preload" href="/assets/fonts/inter-var.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="/assets/styles.css" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Importoro","item":"https://importoro.com/"},{"@type":"ListItem","position":2,"name":"Guides","item":"https://importoro.com/guides/"},{"@type":"ListItem","position":3,"name":"Fix \"Weight isn't a number\" in a Shopify product import","item":"https://importoro.com/fix/shopify-weight-isnt-a-number/"}]},{"@type":"WebPage","name":"Fix Shopify CSV import error \"Weight isn't a number\"","description":"Shopify only takes weights as whole grams, so \"2 lb\" or \"1.5 kg\" in a supplier list stops the import. Convert every weight to grams in seconds.","url":"https://importoro.com/fix/shopify-weight-isnt-a-number/"}]}</script>
+</head>
+<body class="lp-body">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe6a0"/><stop offset=".45" stop-color="#f5b544"/><stop offset="1" stop-color="#c98a24"/></linearGradient></defs>
+    <linearGradient id="lg-t" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1a2142"/><stop offset="1" stop-color="#080b18"/></linearGradient><linearGradient id="lg-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3cc"/><stop offset=".32" stop-color="#f7c25a"/><stop offset=".68" stop-color="#d4901f"/><stop offset="1" stop-color="#8f5c12"/></linearGradient><symbol id="logo" viewBox="0 0 96 96"><rect width="96" height="96" rx="24" fill="url(#lg-t)"/><rect x="1" y="1" width="94" height="94" rx="23" fill="none" stroke="#f5b544" stroke-opacity=".28" stroke-width="1.5"/><circle cx="48" cy="50" r="22" fill="none" stroke="url(#lg-g)" stroke-width="9"/><path d="M33.5 37.5a22 22 0 0 1 21-9.3" fill="none" stroke="#fff8e0" stroke-opacity=".75" stroke-width="2" stroke-linecap="round"/><path d="M38 43l10 10 10-10" fill="none" stroke="url(#lg-g)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 20 20"><path d="M4 10h11M10.5 5.5L15 10l-4.5 4.5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </svg>
+  <a class="skip" href="#main">Skip to content</a>
+  <nav class="nav lp-nav" aria-label="Main">
+    <div class="wrap nav-inner">
+      <a class="logo" href="/" aria-label="Importoro home"><svg width="28" height="28"><use href="#logo"/></svg><b>Import<span>oro</span></b></a>
+      <div class="nav-links"><a href="/#features">Features</a><a href="/#pricing">Pricing</a><a href="/guides/">Guides</a></div>
+      <a class="btn btn-primary btn-sm" href="/#tool">Start free</a>
+    </div>
+  </nav>
+  <main id="main" class="lp">
+    <div class="wrap lp-wrap">
+      <nav class="lp-crumbs" aria-label="Breadcrumb"><a href="/">Importoro</a><span aria-hidden="true">/</span><a href="/guides/">Guides</a><span aria-hidden="true">/</span><span aria-current="page">Fix &quot;Weight isn't a number&quot; in a Shopify product import</span></nav>
+      <article class="lp-article">
+<h1>Fix &quot;Weight isn't a number&quot; in a Shopify product import</h1>
+<p class="lp-lede">Shopify only takes weights as whole grams, so &quot;2 lb&quot; or &quot;1.5 kg&quot; in a supplier list stops the import. Convert every weight to grams in seconds.</p>
+<div class="lp-cta"><a class="btn btn-primary btn-lg" href="/?preset=shopify&amp;utm_source=seo&amp;utm_medium=errors&amp;utm_campaign=shopify-weight-isnt-a-number#tool">Clean my file free<svg class="btn-ic" width="18" height="18" aria-hidden="true"><use href="#i-arrow"/></svg></a><p>No sign-up. Your file never leaves your browser. 3 free files every month.</p></div>
+<blockquote><strong>Error:</strong> There was an error importing your CSV file. Weight isn't a number.</blockquote>
+<p><strong>Quick answer:</strong> Shopify's weight column only takes whole grams, with no unit. Change &quot;2 lb&quot; to 907 and &quot;1.5 kg&quot; to 1500, then import again.</p>
+<h2>Why it happens</h2>
+<p>Shopify's grams column takes a plain whole number of grams and nothing else. Supplier lists often write weights with a unit, like &quot;2 lb&quot;, or in kilograms with decimals, like &quot;5.125&quot;. Shopify can't read either.</p>
+<h2>Fix it by hand</h2>
+<ol><li>Find the grams column: Variant Grams in older templates, Weight value (grams) in the current one.</li><li>Convert each weight to grams. For example, 5.125 kg becomes 5125, and 2 lb becomes 907.</li><li>Remove the units and any decimals, save as CSV and import again.</li></ol>
+<h2>Fix it in seconds with Importoro</h2>
+<p>Importoro reads the unit from the column heading, like &quot;Weight (lb)&quot;, or from each cell, like &quot;2 lb&quot;, and converts every weight to the grams Shopify imports. If a column doesn't say its unit, Importoro leaves it as it is and tells you, so nothing is guessed. Your file never leaves your browser, and there's no sign-up. Your first 3 files each month are free.</p>
+<p>Source: <a href="https://community.shopify.com/t/why-does-my-csv-file-import-show-a-weight-error/178991" rel="noopener nofollow" target="_blank">&quot;Weight isn't a number&quot; and the grams fix, Shopify Community</a></p>
+<div class="lp-cta"><a class="btn btn-primary btn-lg" href="/?preset=shopify&amp;utm_source=seo&amp;utm_medium=errors&amp;utm_campaign=shopify-weight-isnt-a-number#tool">Clean my file free<svg class="btn-ic" width="18" height="18" aria-hidden="true"><use href="#i-arrow"/></svg></a><p>No sign-up. Your file never leaves your browser. 3 free files every month.</p></div>
+<section class="lp-related"><h2>More guides</h2><ul><li><a href="/tools/1099-contractor-totals-from-bank-statements/">1099 contractor totals from your bank statements</a></li><li><a href="/tools/bank-statement-to-xero/">Bank statement to Xero, in seconds</a></li><li><a href="/tools/categorize-bank-transactions/">Categorize bank transactions in seconds</a></li><li><a href="/fix/quickbooks-bank-csv-amount-currency-symbols/">QuickBooks bank CSV import fails on amounts: how to fix it</a></li><li><a href="/fix/quickbooks-bank-csv-date-format/">Fix the date format in a QuickBooks bank CSV import</a></li><li><a href="/fix/quickbooks-bank-csv-special-characters/">QuickBooks CSV upload blocked by special characters</a></li><li><a href="/fix/quickbooks-credit-card-upload-signs-reversed/">Fix purchases showing as deposits after a QuickBooks upload</a></li><li><a href="/fix/shopify-handle-already-exists/">Shopify CSV: &quot;handle already exists&quot; and ignored lines</a></li></ul></section>
+      </article>
+    </div>
+  </main>
+  <footer class="lp-foot">
+    <div class="wrap">
+      <a class="logo" href="/"><svg width="22" height="22"><use href="#logo"/></svg><b>Import<span>oro</span></b></a>
+      <p>Import-ready CSVs for Shopify, QuickBooks and Xero, cleaned privately in your browser. Importoro is an independent tool and is not affiliated with Shopify, Intuit or Xero.</p>
+      <p><a href="/guides/">All guides</a> · <a href="/#pricing">Pricing</a> · <a href="/#privacy">Privacy &amp; terms</a></p>
+    </div>
+  </footer>
+  <script type="module" src="/assets/help.js"></script>
+</body>
+</html>
