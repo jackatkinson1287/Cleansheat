@@ -569,15 +569,15 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
       for (const h of new Set(anchors)) assert.ok(await p4.$(h), 'missing target ' + h);
 
       // Nav links scroll to their section.
-      for (const h of ['#features', '#how', '#pricing', '#faq']) {
-        await p4.click(`.nav-links a[href="${h}"]`);
+      for (const h of ['#tool', '#features', '#how', '#pricing', '#faq']) {
+        await p4.click(`.tabs a[href="${h}"]`);
         await p4.waitForFunction((sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return r.top >= -2 && r.top < 160; }, h);
       }
       // Hero buttons.
       await p4.click('.hero-ctas a[href="#tool"]');
       await p4.waitForFunction(() => { const r = document.getElementById('tool').getBoundingClientRect(); return r.top >= -2 && r.top < 160; });
       await p4.evaluate(() => scrollTo(0, 0));
-      await p4.click('.nav-links a[href="#pricing"]');
+      await p4.click('.tabs a[href="#pricing"]');
       await p4.waitForFunction(() => { const r = document.getElementById('pricing').getBoundingClientRect(); return r.top >= -2 && r.top < 160; });
 
       // Preset tabs switch the help text and options.
