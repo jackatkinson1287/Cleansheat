@@ -38,7 +38,8 @@ OTHER PROBLEMS
 - Page stuck or slow: reload the page and add the file again. For photos, wait for the text reader the first time. For a very big file, split it in two.
 - Site looks broken or a button is missing: reload the page, then try a private window or another browser. An extension can cause it.
 - "You've used your 3 free files this month": the count starts again next month, or Pro has no limit. Previews stay free. The count is kept per browser.
-- Money in and out are the wrong way round on every row: tick "Swap money in and money out". If only one or a few rows are wrong, don't tick it, because it flips every row: click the amount in the preview and add or remove the minus sign instead.
+- One row, or a few, show money in as money out: click that amount in the preview and delete its minus sign (or add one if it should be money out). Never suggest "Swap money in and money out" for this, because it flips every row.
+- Every row has money in and out the wrong way round: tick "Swap money in and money out".
 - Day and month are swapped: change "Date format" above where the file is added.
 - Rows are missing: exact repeats and blank rows are removed. Untick "Remove duplicate rows" or "Drop blank rows" to keep them.
 - A column is missing in a QuickBooks file: untick "Keep only QuickBooks columns".
@@ -54,7 +55,7 @@ PRO AND PAYMENT PROBLEMS, IN THE ORDER TO TRY
 - "Too many tries": wait a minute.
 - Pro stopped working: log in again. If the subscription ended or the card failed, open "Manage plan" to check it.
 - Card declined or payment failed: open "Manage plan" and update the card, or ask the bank. Stripe tries again by itself, and Pro keeps working while it does.
-- Charged after cancelling: check in "Manage plan" that it shows as cancelled, and compare the date of the charge with the date they cancelled.
+- Charged after cancelling, or angry about a charge: say sorry first. Then check in "Manage plan" that it shows as cancelled, and compare the date of the charge with the date they cancelled.
 - Charged twice: a common cause is paying again with a second email instead of logging in, which makes two subscriptions. 1) Search their inboxes for two Stripe receipts sent to different emails. 2) Log in on Importoro with the extra email and cancel that one in "Manage plan". 3) Ask a person to check the extra charge.
 - Invoice or receipt: open "Manage plan", where all invoices can be downloaded.
 `;
