@@ -671,3 +671,7 @@ section + section::after { content: ""; position: absolute; left: 50%; top: 0; w
 .video-thumb:hover .vt-play { transform: rotate(45deg) scale(1.08); }
 .vt-label { border-radius: var(--r-sm) !important; border-left: 2px solid #f5b544 !important; }
 .ba-handle span::before, .ba-handle span::after { display: none; }
+
+.renew-note { font-size: 13px; color: var(--muted); margin: 10px 0 0; text-align: center; }
+.renew-note a, footer .legal a { color: var(--ink-2); }
+@media (max-width: 640px) { .lp-table td { min-width: 170px; } }
