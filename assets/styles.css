@@ -693,4 +693,4 @@ section + section::after { content: ""; position: absolute; left: 50%; top: 0; w
 @media (prefers-reduced-motion: reduce) { .tabs a::after { transition: none; } }
 .nav-login { white-space: nowrap; }
 @media (max-width: 620px) { .nav > .wrap { gap: 10px; } .nav .btn-sm { padding-left: 13px; padding-right: 13px; } }
-@media (max-width: 370px) { .nav .logo b { display: none; } }
+@media (max-width: 415px) { .nav .badge ~ .btn-sm { flex: none; } .nav:has(.badge) .logo b { display: none; } }
