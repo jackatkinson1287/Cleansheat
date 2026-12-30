@@ -163,6 +163,7 @@ window.ImportoroAccount = { create(app) {
     $('payName').textContent = pro ? 'Pro' : 'Free';
     $('payText').textContent = pro ? 'Unlimited files.' : left ? plural(left, 'free file', 'free files') + ' left this month.' : 'You’ve used this month’s free files.';
     $('payBuy').classList.toggle('hidden', pro);
+    $('payRenew').classList.toggle('hidden', pro);
     manage(app.manageUrl());
     links($('payLinks'), [!pro && ['Already paid? Log in to Pro', () => show(signedIn || !enabled ? 'card' : 'login')],
       pro && enabled && !signedIn && ['Create an account to use Pro on your other computers', () => show('signup')]]);
@@ -180,7 +181,7 @@ window.ImportoroAccount = { create(app) {
     const on = app.isPro() && !!url;
     $('payManage').classList.toggle('hidden', !on);
     if (on) $('payManage').href = url;
-    $('payNote').textContent = on ? 'Change your card, get receipts or cancel. This opens Stripe, which asks for the email you paid with.' : app.isPro() ? '' : 'Unlimited files and .QBO downloads. Paid through Stripe. Cancel anytime.';
+    $('payNote').textContent = on ? 'Change your card, get receipts or cancel. This opens Stripe, which asks for the email you paid with.' : app.isPro() ? '' : 'Unlimited files and .QBO downloads. Paid through Stripe.';
   }
 
   async function past() {

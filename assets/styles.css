@@ -241,6 +241,7 @@ select option { background: #0f1424; }
 .acct .link-btn:hover { color: #fff; }
 .acct-note { margin-top: 16px; font-size: 13.5px; color: #98a1b5; }
 .acct .btn-secondary { margin-top: 0; }
+.acct-note a { color: var(--ink-2); }
 .acct-rows { margin: 0; border-top: 1px solid var(--line); }
 .acct-rows > div { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 4px 12px; align-items: baseline; padding: 14px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
 .acct-rows dt { color: #98a1b5; font-size: 14px; }
