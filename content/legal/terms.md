@@ -7,7 +7,7 @@ meta_description: The agreement for using Importoro, including what Pro costs, h
 
 Last updated: [TO FILL IN: date this goes live]
 
-These terms are an agreement between you and [TO FILL IN: legal or registered business name], [TO FILL IN: business mailing address], Canada ("Importoro", "we"). By using importoro.com or buying Pro, you agree to them. If you use Importoro for a business, you confirm you're allowed to agree on its behalf.
+These terms are an agreement between you and Importoro, P.O. Box 811, Barrington Passage, Nova Scotia [TO FILL IN: postal code], Canada ("Importoro", "we"). By using importoro.com or buying Pro, you agree to them. If you use Importoro for a business, you confirm you're allowed to agree on its behalf.
 
 ## The short version
 
@@ -80,7 +80,7 @@ Some places don't allow limits like these, and some rights can't be waived, espe
 
 ## Law and disputes
 
-If something goes wrong, email us first and give us 30 days to fix it. These terms follow the laws of the Province of [TO FILL IN: province] and the laws of Canada that apply there, and its courts will hear any dispute. If you're a consumer, you keep the protections and courts of the place where you live.
+If something goes wrong, email us first and give us 30 days to fix it. These terms follow the laws of the Province of Nova Scotia and the laws of Canada that apply there, and its courts will hear any dispute. If you're a consumer, you keep the protections and courts of the place where you live.
 
 ## Changes
 
@@ -88,4 +88,4 @@ We may update these terms and will change the date at the top. If a change matte
 
 ## Contact
 
-[support@importoro.com](mailto:support@importoro.com)
+[support@importoro.com](mailto:support@importoro.com), or by mail at the address at the top of this page.

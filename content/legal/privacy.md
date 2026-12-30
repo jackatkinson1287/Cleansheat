@@ -16,7 +16,7 @@ Last updated: [TO FILL IN: date this goes live]
 
 ## Who we are
 
-Importoro is run by [TO FILL IN: legal or registered business name], [TO FILL IN: business mailing address], Canada. We are responsible for the information described on this page. The person in charge of privacy can be reached at [support@importoro.com](mailto:support@importoro.com).
+Importoro is a business based in Nova Scotia, Canada. Our mailing address is P.O. Box 811, Barrington Passage, Nova Scotia [TO FILL IN: postal code], Canada. We are responsible for the information described on this page. The person in charge of privacy can be reached at [support@importoro.com](mailto:support@importoro.com).
 
 ## What we collect and why
 
