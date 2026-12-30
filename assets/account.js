@@ -104,10 +104,10 @@ window.ImportoroAccount = { create(app) {
       note: 'We save the date, name, type and number of rows of each file you clean. The file itself never leaves your computer.' }),
     reset: () => ({ title: 'Reset your password', intro: 'We’ll email you a code.', submit: 'Send code', fields: ['Email'], links: [['Back to log in', () => show('login')]] }),
     code: () => ({ title: 'Check your email',
-      intro: pending.purpose === 'signup' ? 'We’ve sent an email to ' + pending.email + '. Enter the code in it to finish.' : (signedIn ? 'We’ve emailed a code to ' + pending.email + '.' : 'If ' + pending.email + ' has an account, we’ve emailed it a code.') + ' Enter the code and choose a new password.',
+      intro: pending.purpose === 'signup' ? 'We’ve sent an email to ' + pending.email + '. Enter the code in it to finish. If you don’t see it, look in your junk or spam folder.' : (signedIn ? 'We’ve emailed a code to ' + pending.email + '.' : 'If ' + pending.email + ' has an account, we’ve emailed it a code.') + ' If you don’t see it, look in your junk or spam folder. Enter the code and choose a new password.',
       submit: pending.purpose === 'signup' ? 'Finish' : 'Save password', fields: pending.purpose === 'signup' ? ['Code'] : ['Code', 'Password'], newPassword: true,
       links: [['Send a new code', () => { const p = pending; keep(null); if (signedIn) changePassword(); else { show(p.purpose); $('acEmail').value = p.email; } }]],
-      note: 'No email after a minute? Check your spam folder.' }),
+      note: 'Found it in junk? Mark it “Not junk” so our next email reaches your inbox.' }),
     remove: () => ({ title: 'Delete your account', intro: 'This deletes your login and your history.' + (app.isPro() ? ' It doesn’t cancel Pro. To stop paying, cancel under Payment first.' : ''),
       submit: 'Delete account', fields: ['Password'], links: [['Keep my account', () => show('account')], app.isPro() && ['Go to Payment', () => show('payment')]] }),
   };

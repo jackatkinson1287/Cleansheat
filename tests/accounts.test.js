@@ -75,6 +75,11 @@ test('answers never reveal who has an account, and codes per address are limited
   const shape = (r) => [r.status, Object.keys(r).sort().join(), r.ticket.length].join();
   assert.equal(shape(await x('account/signup', { email: EMAIL, password: PW })), shape(await x('account/signup', { email: 'free@example.com', password: PW })));
   assert.match(acc.mail.filter((m) => m.to === EMAIL).pop().subject, /already have/);
+  for (const m of acc.mail) { // a complete message with a reply address, linking only to our own site
+    assert.equal(m.replyTo, m.from.email);
+    assert.match(m.html, /^<!DOCTYPE html>[\s\S]+<\/html>$/);
+    assert.deepEqual([...new Set((m.html + m.text).match(/https?:\/\/[^\s"<]+/g))], ['https://importoro.com']);
+  }
   const sent = acc.mail.length;
   const none = await x('account/reset', { email: 'nobody@example.com' });
   assert.equal(shape(none), shape(await x('account/reset', { email: EMAIL })));
