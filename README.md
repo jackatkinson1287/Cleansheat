@@ -43,6 +43,7 @@ Accounts stay hidden until the Worker has all three settings below. Until then t
 "d1_databases": [{ "binding": "DB", "database_name": "importoro-accounts", "database_id": "<id>" }],
 "send_email": [{ "name": "EMAIL" }]
 ```
+4. In the same change, say in the privacy and cookies text what an account stores (email, scrambled password, Stripe customer number, history, two cookies). It's left out while accounts are off.
 
 ## Help chat
 The Help button sends the visitor's typed question, and nothing else from the page, to `/api/help`. Card, account and phone numbers and email addresses are blanked out in the browser first, and again in the Worker. Cloudflare Workers AI answers from `worker/help-facts.mjs` (what Importoro does) and `worker/help-fixes.mjs` (how to fix each problem); the text isn't stored or logged. When a message in `assets/messages.js` changes, change its fix too. If the visitor is logged in to Pro, the AI is also told whether the plan is running, cancelled or has a failed payment, never a name, card or id.

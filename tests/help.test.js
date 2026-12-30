@@ -225,6 +225,28 @@ test('the help panel works in a browser', { skip: !chromium && 'Playwright not i
     await page.goto(base + '/fix/shopify-options-are-not-unique/');
     await page.click('#helpOpen');
     assert.equal(await page.isVisible('#helpInput'), true);
+
+    // On a phone the button steps aside while it would cover another button, and comes back after.
+    const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+    await phone.goto(base + '/');
+    await phone.waitForSelector('#helpOpen', { state: 'attached' });
+    await phone.addStyleTag({ content: '#splash, .splash { display: none !important } html { scroll-behavior: auto !important }' });
+    const over = () => phone.evaluate(async () => {
+      const open = document.getElementById('helpOpen'), wrong = []; let aside = 0, shown = 0;
+      for (let y = 0; y < document.documentElement.scrollHeight - innerHeight; y += 160) {
+        scrollTo(0, y);
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r))));
+        const b = open.getBoundingClientRect(), hidden = open.classList.contains('help-aside');
+        const hit = document.elementsFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2).some((n) => n !== open && !open.contains(n) && n.closest('a, button, input, select, summary, label'));
+        if (hidden) aside++; else shown++;
+        if (hit && !hidden) wrong.push(y);
+      }
+      return { wrong, aside, shown };
+    });
+    const r = await over();
+    assert.deepEqual(r.wrong, []);
+    assert.ok(r.aside > 0 && r.shown > r.aside, JSON.stringify(r));
+    await phone.close();
     assert.deepEqual(errors, []);
     assert.deepEqual(await page.context().cookies(), []);
   } finally { await browser.close(); server.close(); }

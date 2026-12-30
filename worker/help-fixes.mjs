@@ -18,6 +18,7 @@ Opening a file
 - "You seem to be offline" / text reader couldn't be downloaded: check the internet connection and try again. A work network or ad blocker can also block it.
 - "Clipboard access was blocked": click "paste your data" and paste into the box, or choose the file.
 - "Something went wrong": save the file again as CSV and try once more.
+- "Check the column names": the first line looks like a title, not column names. Delete the lines above the real column names and add the file again. For a bank statement, choose QuickBooks instead.
 Bank files
 - "No date / description / amount column found": rename that column in the file to Date, Description or Amount (or Debit and Credit), then add it again.
 - "Dates couldn't be read" / "amount isn't a number": click the cell in the preview and type it correctly, for example 01/31/2026 or 45.00.
@@ -28,6 +29,7 @@ Bank files
 - "Extra values" in a row: usually a comma inside a value. Save the file again as CSV from Excel and try again.
 Shopify files
 - "No product name column found": rename that column to Title.
+- "Product has no name": click the empty Title in the preview and type the name, or delete the row if it isn't a product.
 - "Price isn't a number" / "quantity isn't a whole number": click it in the preview and type a number like 19.99 or 12.
 - "Repeated SKUs": delete the extra rows if they are the same product, or give each size or colour its own SKU.
 - "Duplicate variants": delete the extra row, or change its size or colour.
@@ -40,9 +42,9 @@ OTHER PROBLEMS
 - "You've used your 3 free files this month": the count starts again next month, or Pro has no limit. Previews stay free. The count is kept per browser.
 - One row, or a few, show money in as money out: click that amount in the preview and delete its minus sign (or add one if it should be money out). Never suggest "Swap money in and money out" for this, because it flips every row.
 - Every row has money in and out the wrong way round: tick "Swap money in and money out".
-- Day and month are swapped: change "Date format" above where the file is added.
+- Day and month are swapped: change "Date format" in the tool, shown after choosing QuickBooks.
 - Rows are missing: exact repeats and blank rows are removed. Untick "Remove duplicate rows" or "Drop blank rows" to keep them.
-- A column is missing in a QuickBooks file: untick "Keep only QuickBooks columns".
+- A column is missing in a QuickBooks file: untick "Keep only QuickBooks columns" (it says Xero when a Xero layout is chosen).
 - Saved corrections, setups or clients are gone: they live in one browser. Clearing browser data, a private window or another computer has none of them. Use "Add from a backup" if they saved one. They can't be got back without a backup.
 - QuickBooks says duplicates: Pro can leave out payments already there, under "Skip what's already in QuickBooks".
 - QuickBooks still rejects the file: check that they added the downloaded file and not the original, didn't open and save it in Excel first (that can change the dates), and picked the same date format in QuickBooks.

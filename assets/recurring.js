@@ -18,6 +18,9 @@
   const NOT_BILLS = new Set(['Transfer', 'Credit card payment', 'Owner draw']);
   // Places people simply go back to. Only the same price every time makes these a bill.
   const SHOPS = new Set(['Meals', 'Groceries', 'Fuel & auto', 'Parking & tolls', 'Travel', 'Shipping & postage', 'Office supplies', 'Equipment']);
+  // Names that only ever charge by the month or year. Two charges are enough to call these a bill.
+  const BILLED = new Set(['Software & subscriptions', 'Phone & internet', 'Utilities', 'Insurance', 'Rent', 'Loan payment', 'Dues & memberships']);
+  const BILLER = /\b(fitness|gym|ymca|crossfit|peloton|membership|subscription|hulu|disney ?(plus|\+)|hbo|paramount ?(plus|\+)|peacock|crunchyroll|youtube|patreon|substack|audible|siriusxm|playstation|xbox)\b/i;
   const MOST = 1500; // a payee with more charges than this is a shop, not a bill
   const DAY = 86400000;
 
@@ -44,6 +47,8 @@
   const tidy = (name) => (name === name.toUpperCase() ? name.replace(/\p{L}[\p{L}'’]*/gu, (w) => (w.length < 4 && !/^(inc|ltd|the|and|of)$/i.test(w) ? w : w[0] + w.slice(1).toLowerCase())) : name);
   const middle = (list) => { const s = list.slice().sort((a, b) => a - b); return s[Math.floor(s.length / 2)]; };
 
+  // The charge after list[i] is on time and for the same price, so list[i] is a new price and not an odd one.
+  const settled = (list, i, r) => { const due = after(list[i].day, r, 1); return list.some((c, j) => j > i && c.cents === list[i].cents && Math.abs(c.day - due) <= r.tol); };
   // The charges that follow one another at this rhythm, starting from list[i].
   function follow(list, i, r, used) {
     const chain = [list[i]], missed = [];
@@ -62,7 +67,7 @@
           if (cost < best) { best = cost; next = j; }
         }
         // A bigger price change: a steady bill, and nothing else from this payee it could be.
-        const steady = chain.length > 1 && chain[chain.length - 2].cents === last.cents;
+        const steady = chain.length > 1 && chain[chain.length - 2].cents === last.cents || only !== -1 && settled(list, only, r);
         if (next === -1 && n === 1 && others === 1 && steady && list[only].cents < last.cents * 1.6 && list[only].cents > last.cents * 0.6) next = only;
         if (next !== -1) skipped = n - 1;
       }
@@ -83,12 +88,15 @@
   }
   function regular(s) {
     const { r, chain, missed } = s, n = chain.length;
-    if (n < r.least || missed.length > (n - 1) / 2) return false;
+    if (n < (r.id === 'month' ? 2 : r.least) || missed.length > (n - 1) / 2) return false;
     const mean = (chain[n - 1].day - chain[0].day) / (n - 1 + missed.length);
     if (mean < r.mean[0] || mean > r.mean[1]) return false;
     s.runs = prices(chain);
     s.fixed = s.runs.length <= 1 + Math.floor(n / 3);
     if (s.runs.some((x) => x.count >= r.least)) return true;
+    // A short statement: the old price twice and the new one twice, or a known biller that charged two or three times.
+    if (r.months && s.runs.length === 2 && s.runs.every((x) => x.count > 1)) return true;
+    if (r.id === 'month' && !missed.length && chain.every((c) => c.billed) && (n === 2 ? s.runs.length === 1 : n === 3 && s.runs.length === 2)) return true;
     let run = 1, most = 1;
     for (let i = 1; i < n; i++) { run = similar(chain[i].cents, chain[i - 1].cents) ? run + 1 : 1; most = Math.max(most, run); }
     return most >= r.least;
@@ -162,7 +170,7 @@
       if (!key) return;
       const g = groups.get(key) || { key, names: new Map(), typed: '', list: [] };
       if (typed) g.typed = typed; else g.names.set(name, (g.names.get(name) || 0) + 1);
-      g.list.push({ day, date: x.date, cents, account, category: x.category });
+      g.list.push({ day, date: x.date, cents, account, category: x.category, billed: BILLED.has(x.category) || BILLER.test(name) });
       groups.set(key, g);
     });
 

@@ -133,7 +133,7 @@ p { margin: 0; }
 .options { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-bottom: 20px; font-size: 13.5px; color: var(--ink-2); }
 .options label { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
 .options input[type=checkbox] { accent-color: #8b5cf6; width: 15px; height: 15px; }
-.qb-options { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+.qb-options { display: grid; grid-template-columns: 1fr; gap: 10px; margin-bottom: 14px; }
 .qb-options label { font-size: 12.5px; font-weight: 600; color: var(--ink-2); display: grid; gap: 5px; }
 select, #taxRate { width: 100%; padding: 10px 11px; border: 1px solid var(--line-2); border-radius: 10px; background: rgba(0,0,0,.35); font: 14px var(--font); color: var(--ink); }
 select option { background: #0f1424; }
@@ -416,7 +416,6 @@ footer b { color: var(--ink-2); }
   .app-left, .app-right { padding: 18px; }
   .segmented label { font-size: 13px; padding: 9px 4px; }
   .segmented label small { font-size: 10.5px; }
-  .qb-options { grid-template-columns: 1fr; }
   .demo-row { grid-template-columns: 1.4fr 1fr .9fr; gap: 6px; padding: 6px 4px; font-size: 11px; }
   footer .wrap { grid-template-columns: 1fr; }
   .ww-list li { font-size: 13px; padding: 6px 12px; }

@@ -7,7 +7,7 @@ const EMAIL = 'support@importoro.com';
 // Answered on the spot, without the AI, so the most common questions work even when it's unavailable.
 const QUICK = [
   ['Is my file uploaded anywhere?', 'No. Your file is read and cleaned inside your own browser, and it’s never sent to us or anyone else. This chat can’t see it either.'],
-  ['Pro isn’t unlocked', 'Pro unlocks by itself in the browser you paid with. On another computer or browser, click Log in at the top, then enter the email you paid with and the last 4 digits of your card. If you didn’t pay by card, use the invoice number on your Stripe receipt. Still stuck? Email ' + EMAIL + '.'],
+  ['Pro isn’t unlocked', 'Pro unlocks by itself in the browser you paid with. On another computer or browser, click Log in at the top of the home page, then enter the email you paid with and the last 4 digits of your card. If you didn’t pay by card, use the invoice number on your Stripe receipt. Still stuck? Email ' + EMAIL + '.'],
   ['How do I cancel?', 'Click Account at the top of the page, then Payment, then Manage plan, and cancel in Stripe. You keep Pro until the end of the period you paid for, and you won’t be charged again. If you see Log in instead of Account, log in first.'],
   ['My import was rejected', 'Which program rejected it, and what did the message say? Type it below, for example “Shopify says options are not unique”. The guides cover the most common ones: https://importoro.com/guides/'],
 ];
@@ -130,6 +130,21 @@ panel.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropa
 // On a phone the panel covers the page, so following a link to somewhere on this page closes it.
 log.addEventListener('click', (e) => { if (e.target.closest('a[href^="/#"]') && matchMedia('(max-width: 600px)').matches) toggle(false); });
 
+// On a phone the button can land on top of another one. It fades out until the page has scrolled past.
+const phone = matchMedia('(max-width: 600px)');
+let waiting = false;
+function stepAside() {
+  waiting = false;
+  const b = open.getBoundingClientRect();
+  const covers = phone.matches && [b.left, (b.left + b.right) / 2, b.right - 1].some((x) => [b.top, (b.top + b.bottom) / 2, b.bottom - 1].some((y) =>
+    document.elementsFromPoint(x, y).some((n) => n !== open && n.closest('a, button, input, select, textarea, summary, label'))));
+  open.classList.toggle('help-aside', covers);
+}
+const look = () => { if (!waiting) { waiting = true; requestAnimationFrame(stepAside); } };
+['scroll', 'resize'].forEach((type) => addEventListener(type, look, { passive: true }));
+// The page also changes under it without scrolling, such as when a file has been cleaned.
+new ResizeObserver(look).observe(document.body);
+
 say('bot', 'Hi! Ask me anything about using Importoro, or pick one of these:');
 const quick = el('div', { className: 'help-quick' });
 for (const [q, a] of QUICK) {
@@ -140,5 +155,5 @@ for (const [q, a] of QUICK) {
 log.append(quick);
 
 const css = el('link', { rel: 'stylesheet', href: '/assets/help.css' });
-css.addEventListener('load', () => document.body.append(open, panel));
+css.addEventListener('load', () => { document.body.append(open, panel); stepAside(); });
 document.head.append(css);
