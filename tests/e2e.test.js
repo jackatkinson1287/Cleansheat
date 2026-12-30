@@ -693,6 +693,37 @@ test('site works end to end in a real browser', { skip: !chromium && 'Playwright
       await ctx8.close();
     });
 
+    await t.test('newest-first downloads come out oldest first, and only the row that is wrong is marked', async () => {
+      const ctxO = await browser.newContext(), pO = await ctxO.newPage(), errs = [];
+      pO.on('pageerror', (e) => errs.push(e.message));
+      await pO.goto(base);
+      await pO.click('label[for=p-quickbooks]');
+      const file = (name, rows) => ({ name, mimeType: 'text/csv', buffer: Buffer.from('Date,Description,Withdrawals,Deposits,Balance\n' + rows.join('\n') + '\n') });
+      const early = file('early.csv', ['08/06/2026,CAFE,10.00,,810.00', '08/05/2026,GAS,30.00,,820.00', '08/04/2026,GROCER,50.00,,850.00', '08/03/2026,CHECK 101,100.00,,900.00']);
+      const late = file('late.csv', ['08/09/2026,HOTEL,99.00,,700.00', '08/08/2026,BOOKS,20.00,,780.00', '08/07/2026,TAXI,10.00,,800.00', '08/06/2026,CAFE,10.00,,810.00', '08/05/2026,GAS,30.00,,820.00']);
+      const saved = async () => {
+        const [dl] = await Promise.all([pO.waitForEvent('download'), pO.click('#downloadBtn')]);
+        return fs.readFileSync(await dl.path(), 'utf8').trim().split(/\r?\n/).slice(1).map((l) => l.split(',').slice(0, 2).join(' '));
+      };
+      const inOrder = ['08/03/2026 CHECK 101', '08/04/2026 GROCER', '08/05/2026 GAS', '08/06/2026 CAFE'];
+      await pO.setInputFiles('#fileInput', [early]);
+      await pO.waitForFunction(() => /Verified/.test(document.getElementById('notices').innerText));
+      assert.match(await pO.textContent('#result'), /oldest first/);
+      assert.deepEqual((await saved()).map((x) => x.toUpperCase()), inOrder);
+
+      await pO.setInputFiles('#fileInput', [late, early]);
+      await pO.waitForFunction(() => /combined-2-files/.test(document.getElementById('fileChip').innerText));
+      await pO.waitForFunction(() => /doesn’t add up/.test(document.getElementById('checkNotice') ? document.getElementById('checkNotice').textContent : ''));
+      assert.match(await pO.textContent('#checkNotice'), /1 row/);
+      assert.deepEqual((await saved()).map((x) => x.toUpperCase()), inOrder.concat('08/07/2026 TAXI', '08/08/2026 BOOKS', '08/09/2026 HOTEL'));
+      // Fixing the marked amount in the table settles the check.
+      const cell = pO.locator('#preview tbody tr').nth(6).locator('td').nth(3); // row number, date, description, amount
+      await cell.click(); await cell.fill('-80.00'); await cell.press('Tab');
+      await pO.waitForFunction(() => /Verified/.test(document.getElementById('notices').innerText));
+      assert.deepEqual(errs, []);
+      await ctxO.close();
+    });
+
     await t.test('Shopify: size and colour rows become one product with variants', async () => {
       const ctx9 = await browser.newContext();
       const p9 = await ctx9.newPage();
