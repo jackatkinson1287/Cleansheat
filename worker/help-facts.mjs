@@ -77,6 +77,7 @@ SHOPIFY
 
 PRICES
 - Free: $0, 3 cleaned files each month, unlimited previews, all three cleaning modes.
+- Repeating bills list, free for everyone: add a few months of bank or card statements and Importoro lists payments that come back every week, 2 weeks, month, 3 months or year, with the usual amount, last date and yearly cost. It points out bills that went up, are new, stopped, were missed or might be paid twice. The list can be printed or downloaded. Bills that change a lot, like electricity, may be missing. It can't cancel a bill.
 - Pro: $10 US a month, unlimited files and every Pro feature. Paid through Stripe. Importoro never sees card details. No yearly plan or free trial is listed.
 
 WHAT PRO ADDS
