@@ -1,0 +1,48 @@
+/* The Help button and chat (help.js). Kept apart from styles.css so it works on every page and design. */
+.help-open { position: fixed; right: 20px; bottom: 20px; z-index: 40; border: 0; border-radius: 6px; padding: 12px 20px; font: 600 15px/1 var(--font); color: #1a1204; background: var(--metal); box-shadow: 0 10px 30px -8px rgba(0,0,0,.7), 0 0 0 1px rgba(0,0,0,.25); cursor: pointer; }
+.help-open:hover { filter: brightness(1.07); }
+.help-is-open .help-open { visibility: hidden; }
+/* On a phone it steps aside while it would cover a button, link or box (see help.js). */
+.help-open { transition: opacity .15s; }
+.help-aside:not(:focus-visible) { opacity: 0; pointer-events: none; }
+.help-panel { position: fixed; right: 20px; bottom: 20px; z-index: 41; width: 380px; height: min(600px, calc(100dvh - 40px)); display: flex; flex-direction: column; overflow: hidden; border: 1px solid rgba(245,181,68,.35); border-radius: 10px; background: #0d111d; color: #f4f6fb; font: 400 15px/1.5 var(--font); box-shadow: 0 30px 80px -20px rgba(0,0,0,.85); color-scheme: dark; }
+.help-panel[hidden] { display: none; }
+.help-panel header { display: flex; align-items: center; justify-content: space-between; padding: 12px 8px 12px 16px; border-bottom: 1px solid rgba(255,255,255,.09); }
+.help-panel header b { font-size: 16px; }
+.help-panel header span { margin-left: 10px; font-size: 13px; color: #f5c66a; }
+.help-close { width: 44px; height: 44px; margin: -6px 0; border: 0; border-radius: 6px; background: none; color: #b4bccd; font-size: 16px; cursor: pointer; }
+.help-close:hover { background: rgba(255,255,255,.07); color: #fff; }
+.help-log { position: relative; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.help-msg { max-width: 88%; padding: 10px 13px; border-radius: 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.help-bot { align-self: flex-start; background: rgba(255,255,255,.07); }
+.help-you { align-self: flex-end; background: #f5b544; color: #1a1204; }
+.help-you a { color: inherit; }
+.help-who { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.help-bot a, .help-note a { color: #fcd77a; }
+.help-dots { color: #b4bccd; animation: help-pulse 1.2s ease-in-out infinite; }
+@keyframes help-pulse { 50% { opacity: .45; } }
+.help-quick { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.help-quick button { min-height: 40px; padding: 8px 13px; border: 1px solid rgba(245,181,68,.4); border-radius: 6px; background: none; color: #fcd77a; font: 500 14px/1.3 var(--font); text-align: left; cursor: pointer; }
+.help-quick button:hover { background: rgba(245,181,68,.12); }
+/* Shown after a money problem, so a person can write back. */
+.help-contact { padding: 12px 13px; border: 1px solid rgba(245,181,68,.4); border-radius: 10px; }
+.help-contact p { margin: 0; overflow-wrap: anywhere; }
+.help-contact a { color: #fcd77a; }
+.help-contact div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.help-contact input { flex: 1 1 180px; min-width: 0; height: 44px; padding: 0 12px; border: 1px solid rgba(255,255,255,.2); border-radius: 6px; background: #070a14; color: #f4f6fb; font: 400 16px/1.4 var(--font); }
+.help-contact button { height: 44px; padding: 0 14px; border: 0; border-radius: 6px; background: var(--metal); color: #1a1204; font: 600 14px/1 var(--font); cursor: pointer; }
+.help-contact button[aria-disabled] { opacity: .5; cursor: default; }
+.help-form { display: flex; gap: 8px; padding: 12px 16px 0; border-top: 1px solid rgba(255,255,255,.09); }
+/* 16px keeps iPhones from zooming in when the box is tapped. */
+.help-form textarea { flex: 1; min-width: 0; height: 44px; max-height: 120px; field-sizing: content; padding: 10px 12px; resize: none; border: 1px solid rgba(255,255,255,.2); border-radius: 6px; background: #070a14; color: #f4f6fb; font: 400 16px/1.4 var(--font); }
+.help-form textarea::placeholder { color: #98a1b5; }
+.help-send { height: 44px; padding: 0 16px; border: 0; border-radius: 6px; background: var(--metal); color: #1a1204; font: 600 15px/1 var(--font); cursor: pointer; }
+.help-send[aria-disabled] { opacity: .5; cursor: default; }
+.help-note { margin: 0; padding: 10px 16px 14px; font-size: 12.5px; line-height: 1.45; color: #a7b0c3; }
+@media (max-width: 600px) {
+  .help-open { right: 14px; bottom: 14px; }
+  .help-panel { inset: 0; width: auto; height: 100dvh; border: 0; border-radius: 0; }
+  .help-is-open, .help-is-open body { overflow: hidden; }
+}
+@media (prefers-reduced-motion: reduce) { .help-dots { animation: none; } .help-open { transition: none; } }
+@media print { .help-open, .help-panel { display: none !important; } }
