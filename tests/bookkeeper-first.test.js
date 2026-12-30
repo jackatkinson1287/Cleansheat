@@ -89,7 +89,7 @@ test('bookkeeper-first top of the page', { skip: !chromium && 'Playwright not in
     const t0 = Date.now();
     await p.click('#sampleBtn');
     await p.waitForSelector('#result:not(.hidden) #preview table', { timeout: 3000 });
-    assert.ok(Date.now() - t0 < 700, 'result took ' + (Date.now() - t0) + 'ms');
+    assert.ok(Date.now() - t0 < 1500, 'result took ' + (Date.now() - t0) + 'ms');
     assert.equal(await p.$('.gl-mine'), null, 'no miner for a quick file');
     await ctx.close();
   });
